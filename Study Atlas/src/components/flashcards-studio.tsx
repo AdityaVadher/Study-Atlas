@@ -1,0 +1,842 @@
+"use client";
+
+import { formatDistanceToNow } from "date-fns";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+
+import { cardRanks, type CardRank, type FlashcardsPageData, type StudyCardRecord } from "@/lib/types";
+
+const ratings = {
+  left: { label: "Need Work", value: 2 },
+  right: { label: "I Know This", value: 4 },
+};
+
+const rankMeta: Record<CardRank, { label: string; hint: string; glass: string; board: string }> = {
+  N: {
+    label: "Neutral",
+    hint: "Unmarked",
+    glass:
+      "border-white/35 bg-[linear-gradient(135deg,rgba(255,255,255,0.64),rgba(226,232,240,0.20),rgba(255,255,255,0.20))] shadow-[0_35px_110px_rgba(100,116,139,0.16)] backdrop-blur-2xl dark:bg-[linear-gradient(135deg,rgba(255,255,255,0.16),rgba(226,232,240,0.10),rgba(255,255,255,0.06))]",
+    board: "border-slate-400/20 bg-slate-500/5",
+  },
+  S: {
+    label: "S",
+    hint: "Super Card",
+    glass:
+      "border-white/45 bg-[linear-gradient(135deg,rgba(255,255,255,0.72),rgba(255,213,128,0.32),rgba(255,255,255,0.22))] shadow-[0_35px_110px_rgba(245,158,11,0.28)] backdrop-blur-2xl dark:bg-[linear-gradient(135deg,rgba(255,255,255,0.22),rgba(245,158,11,0.20),rgba(255,255,255,0.08))]",
+    board: "border-amber-400/35 bg-amber-500/10",
+  },
+  A: {
+    label: "A",
+    hint: "High Priority",
+    glass:
+      "border-white/40 bg-[linear-gradient(135deg,rgba(255,255,255,0.68),rgba(99,102,241,0.22),rgba(255,255,255,0.22))] shadow-[0_35px_110px_rgba(99,102,241,0.22)] backdrop-blur-2xl dark:bg-[linear-gradient(135deg,rgba(255,255,255,0.20),rgba(99,102,241,0.20),rgba(255,255,255,0.08))]",
+    board: "border-indigo-400/35 bg-indigo-500/10",
+  },
+  B: {
+    label: "B",
+    hint: "Important",
+    glass:
+      "border-white/35 bg-[linear-gradient(135deg,rgba(255,255,255,0.66),rgba(45,212,191,0.20),rgba(255,255,255,0.22))] shadow-[0_35px_110px_rgba(20,184,166,0.18)] backdrop-blur-2xl dark:bg-[linear-gradient(135deg,rgba(255,255,255,0.18),rgba(20,184,166,0.16),rgba(255,255,255,0.08))]",
+    board: "border-teal-400/30 bg-teal-500/10",
+  },
+  C: {
+    label: "C",
+    hint: "Supporting",
+    glass:
+      "border-white/35 bg-[linear-gradient(135deg,rgba(255,255,255,0.62),rgba(148,163,184,0.20),rgba(255,255,255,0.20))] shadow-[0_35px_110px_rgba(100,116,139,0.18)] backdrop-blur-2xl dark:bg-[linear-gradient(135deg,rgba(255,255,255,0.16),rgba(148,163,184,0.12),rgba(255,255,255,0.08))]",
+    board: "border-slate-400/25 bg-slate-500/10",
+  },
+};
+
+export function FlashcardsStudio({ data }: { data: FlashcardsPageData }) {
+  const router = useRouter();
+  const importRef = useRef<HTMLFormElement>(null);
+  const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const longPressOpenedEditor = useRef(false);
+  const [mode, setMode] = useState<"manage" | "study">("manage");
+  const [rankFilter, setRankFilter] = useState<CardRank | "all">("all");
+  const [studySubject, setStudySubject] = useState("all");
+  const [studyMaterialId, setStudyMaterialId] = useState("all");
+  const [editing, setEditing] = useState<StudyCardRecord | null>(null);
+  const [previewCard, setPreviewCard] = useState<StudyCardRecord | null>(null);
+  const [revealed, setRevealed] = useState(false);
+  const [dragX, setDragX] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+  const [isGeneratingAiCards, setIsGeneratingAiCards] = useState(false);
+  const [isToolsOpen, setIsToolsOpen] = useState(false);
+  const [activeCardId, setActiveCardId] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
+  const materialsById = useMemo(
+    () => new Map(data.materials.map((material) => [material.id, material])),
+    [data.materials],
+  );
+  const subjects = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          data.materials
+            .map((material) => material.subject?.trim())
+            .filter((subject): subject is string => Boolean(subject)),
+        ),
+      ).sort((left, right) => left.localeCompare(right)),
+    [data.materials],
+  );
+  const studyMaterials = useMemo(
+    () =>
+      studySubject === "all"
+        ? data.materials
+        : data.materials.filter((material) => material.subject === studySubject),
+    [data.materials, studySubject],
+  );
+  const filterStudyCards = (cards: StudyCardRecord[]) =>
+    cards.filter((card) => {
+      const material = materialsById.get(card.materialId);
+      const subjectMatches = studySubject === "all" || material?.subject === studySubject;
+      const materialMatches = studyMaterialId === "all" || card.materialId === studyMaterialId;
+      return subjectMatches && materialMatches;
+    });
+  const filteredDueCards = filterStudyCards(data.dueCards);
+  const filteredAllCards = filterStudyCards(data.allCards);
+  const activeDeck =
+    filteredDueCards.length > 0 ? filteredDueCards : filteredAllCards.slice(0, 12);
+  const topCard = activeDeck[0] ?? null;
+  const nextCards = activeDeck.slice(1, 4);
+  const filteredCards = useMemo(
+    () =>
+      rankFilter === "all"
+        ? data.allCards
+        : data.allCards.filter((card) => card.rank === rankFilter),
+    [data.allCards, rankFilter],
+  );
+  const rankCounts = useMemo(
+    () =>
+      cardRanks.reduce<Record<CardRank, number>>(
+        (counts, rank) => ({
+          ...counts,
+          [rank]: data.allCards.filter((card) => card.rank === rank).length,
+        }),
+        { N: 0, S: 0, A: 0, B: 0, C: 0 },
+      ),
+    [data.allCards],
+  );
+  const stats = useMemo(
+    () => [
+      ["Due", data.dueCards.length],
+      ["Library", data.allCards.length],
+      ["Streak", data.calendar.currentStreak],
+    ],
+    [data.allCards.length, data.calendar.currentStreak, data.dueCards.length],
+  );
+
+  useEffect(() => {
+    return () => {
+      if (longPressTimer.current) {
+        clearTimeout(longPressTimer.current);
+      }
+    };
+  }, []);
+
+  function beginCardPress(card: StudyCardRecord) {
+    longPressOpenedEditor.current = false;
+    if (longPressTimer.current) {
+      clearTimeout(longPressTimer.current);
+    }
+
+    longPressTimer.current = setTimeout(() => {
+      longPressOpenedEditor.current = true;
+      setPreviewCard(null);
+      setIsToolsOpen(true);
+      setEditing(card);
+      setMode("manage");
+    }, 600);
+  }
+
+  function endCardPress(card: StudyCardRecord) {
+    if (longPressTimer.current) {
+      clearTimeout(longPressTimer.current);
+      longPressTimer.current = null;
+    }
+
+    if (!longPressOpenedEditor.current) {
+      setPreviewCard(card);
+    }
+  }
+
+  function cancelCardPress() {
+    if (longPressTimer.current) {
+      clearTimeout(longPressTimer.current);
+      longPressTimer.current = null;
+    }
+  }
+
+  function submitCard(form: HTMLFormElement) {
+    const formData = new FormData(form);
+    const payload = {
+      materialId: formData.get("materialId") || undefined,
+      topic: formData.get("topic"),
+      prompt: formData.get("prompt"),
+      answer: formData.get("answer"),
+      sourceExcerpt: formData.get("sourceExcerpt"),
+      rank: formData.get("rank"),
+    };
+
+    setError(null);
+    startTransition(() => {
+      void fetch(editing ? `/api/cards/${editing.id}` : "/api/cards", {
+        method: editing ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      })
+        .then(async (response) => {
+          if (!response.ok) {
+            const body = (await response.json().catch(() => null)) as { error?: string } | null;
+            throw new Error(body?.error ?? "Flashcard save failed.");
+          }
+          setEditing(null);
+          form.reset();
+          router.refresh();
+        })
+        .catch((saveError: unknown) => {
+          setError(saveError instanceof Error ? saveError.message : "Flashcard save failed.");
+        });
+    });
+  }
+
+  function deleteCard(cardId: string) {
+    if (!window.confirm("Delete this flashcard?")) {
+      return;
+    }
+
+    setError(null);
+    startTransition(() => {
+      void fetch(`/api/cards/${cardId}`, { method: "DELETE" })
+        .then(async (response) => {
+          if (!response.ok) {
+            const body = (await response.json().catch(() => null)) as { error?: string } | null;
+            throw new Error(body?.error ?? "Flashcard delete failed.");
+          }
+          router.refresh();
+        })
+        .catch((deleteError: unknown) => {
+          setError(deleteError instanceof Error ? deleteError.message : "Flashcard delete failed.");
+        });
+    });
+  }
+
+  function clearLibrary() {
+    if (!window.confirm("Clear every flashcard? Your textbooks and notes will stay saved.")) {
+      return;
+    }
+
+    setError(null);
+    startTransition(() => {
+      void fetch("/api/cards", { method: "DELETE" })
+        .then(async (response) => {
+          if (!response.ok) {
+            const body = (await response.json().catch(() => null)) as { error?: string } | null;
+            throw new Error(body?.error ?? "Flashcard library clear failed.");
+          }
+          router.refresh();
+        })
+        .catch((clearError: unknown) => {
+          setError(
+            clearError instanceof Error ? clearError.message : "Flashcard library clear failed.",
+          );
+        });
+    });
+  }
+
+  function moveCardRank(cardId: string, rank: CardRank) {
+    setError(null);
+    startTransition(() => {
+      void fetch(`/api/cards/${cardId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ rank }),
+      })
+        .then(async (response) => {
+          if (!response.ok) {
+            const body = (await response.json().catch(() => null)) as { error?: string } | null;
+            throw new Error(body?.error ?? "Card category update failed.");
+          }
+          router.refresh();
+        })
+        .catch((rankError: unknown) => {
+          setError(rankError instanceof Error ? rankError.message : "Card category update failed.");
+        });
+    });
+  }
+
+  function generateAiCards(form: HTMLFormElement) {
+    const formData = new FormData(form);
+    const materialId = String(formData.get("materialId") ?? "");
+
+    if (!materialId) {
+      setError("Choose a textbook before generating flashcards.");
+      return;
+    }
+
+    setError(null);
+    setIsGeneratingAiCards(true);
+    startTransition(() => {
+      void fetch(`/api/materials/${materialId}/generate-cards`, { method: "POST" })
+        .then(async (response) => {
+          if (!response.ok) {
+            const body = (await response.json().catch(() => null)) as { error?: string } | null;
+            throw new Error(body?.error ?? "AI flashcard generation failed.");
+          }
+          router.refresh();
+        })
+        .catch((generationError: unknown) => {
+          setError(
+            generationError instanceof Error
+              ? generationError.message
+              : "AI flashcard generation failed.",
+          );
+        })
+        .finally(() => setIsGeneratingAiCards(false));
+    });
+  }
+
+  function review(card: StudyCardRecord, rating: number) {
+    setError(null);
+    setActiveCardId(card.id);
+    setRevealed(false);
+    setDragX(0);
+    startTransition(() => {
+      void fetch("/api/review", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cardId: card.id, rating }),
+      })
+        .then(async (response) => {
+          if (!response.ok) {
+            const body = (await response.json().catch(() => null)) as { error?: string } | null;
+            throw new Error(body?.error ?? "Review failed.");
+          }
+          router.refresh();
+        })
+        .catch((reviewError: unknown) => {
+          setError(reviewError instanceof Error ? reviewError.message : "Review failed.");
+        })
+        .finally(() => setActiveCardId(null));
+    });
+  }
+
+  return (
+    <div className="grid gap-6">
+      <div className="grid gap-3 md:grid-cols-[1fr_auto] md:items-center">
+        <div className="grid gap-3 sm:grid-cols-3">
+          {stats.map(([label, value]) => (
+            <div key={label} className="rounded-[1.2rem] border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] p-4">
+              <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[color:var(--muted)]">{label}</p>
+              <p className="mt-2 text-3xl font-semibold">{value}</p>
+            </div>
+          ))}
+        </div>
+        <div className="flex rounded-full border border-[color:var(--border-soft)] bg-[color:var(--panel)] p-1">
+          {(["manage", "study"] as const).map((option) => (
+            <button
+              key={option}
+              type="button"
+              onClick={() => setMode(option)}
+              className={`rounded-full px-5 py-2 text-sm font-semibold capitalize transition ${
+                mode === option ? "bg-[color:var(--accent)] text-white" : "text-[color:var(--muted)]"
+              }`}
+            >
+              {option}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {mode === "manage" ? (
+        <section className="grid gap-6">
+          <div className="overflow-hidden rounded-[1.5rem] border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] shadow-[0_24px_70px_var(--shadow-color)]">
+            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[color:var(--border-soft)] bg-[radial-gradient(circle_at_top_left,var(--accent-soft),transparent_42%),var(--panel-strong)] p-5">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-[0.24em] text-[color:var(--muted)]">
+                  Flashcard library
+                </p>
+                <h3 className="mt-2 text-3xl font-semibold">Manage Cards</h3>
+                <p className="mt-2 max-w-2xl text-sm leading-6 text-[color:var(--foreground-soft)]">
+                  Click to preview. Long press to edit. Filter by priority and keep the board moving.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={clearLibrary}
+                className="rounded-full border border-rose-400/30 px-4 py-2 text-xs font-semibold text-rose-500 transition hover:bg-rose-500/10"
+              >
+                Clear Flashcard Library
+              </button>
+            </div>
+            <div className="flex flex-wrap gap-2 px-5 py-4">
+              <button
+                type="button"
+                onClick={() => setRankFilter("all")}
+                className={`rounded-full border px-4 py-2 text-xs font-semibold ${
+                  rankFilter === "all"
+                    ? "border-[color:var(--accent)] bg-[color:var(--accent)] text-white"
+                    : "border-[color:var(--border-soft)]"
+                }`}
+              >
+                All · {data.allCards.length}
+              </button>
+              {cardRanks.map((rank) => (
+                <button
+                  key={rank}
+                  type="button"
+                  onClick={() => setRankFilter(rank)}
+                  className={`rounded-full border px-4 py-2 text-xs font-semibold ${
+                    rankFilter === rank
+                      ? "border-[color:var(--accent)] bg-[color:var(--accent)] text-white"
+                      : "border-[color:var(--border-soft)]"
+                  }`}
+                >
+                  {rankMeta[rank].label} · {rankCounts[rank]}
+                </button>
+              ))}
+            </div>
+            <div className="max-h-[calc(100vh-260px)] min-h-[460px] overflow-auto px-5 pb-5">
+              {data.allCards.length === 0 ? (
+                <p className="rounded-xl border border-dashed border-[color:var(--border-strong)] p-4 text-sm text-[color:var(--muted)]">
+                  No flashcards yet. Generate AI cards from a textbook or import your own spreadsheet.
+                </p>
+              ) : null}
+              {data.allCards.length > 0 && filteredCards.length === 0 ? (
+                <p className="rounded-xl border border-dashed border-[color:var(--border-strong)] p-4 text-sm text-[color:var(--muted)]">
+                  No cards in this filter yet.
+                </p>
+              ) : null}
+              <div className="grid auto-rows-fr grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-3">
+                {filteredCards.map((card) => (
+                  <article
+                        key={card.id}
+                        role="button"
+                        tabIndex={0}
+                        onPointerDown={() => beginCardPress(card)}
+                        onPointerUp={() => endCardPress(card)}
+                        onPointerCancel={cancelCardPress}
+                        onPointerLeave={cancelCardPress}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter" || event.key === " ") {
+                            event.preventDefault();
+                            setPreviewCard(card);
+                          }
+                        }}
+                        className={`flex min-h-[260px] cursor-pointer flex-col rounded-xl border p-4 shadow-[0_16px_45px_var(--shadow-color)] backdrop-blur-xl transition hover:-translate-y-0.5 hover:border-[color:var(--accent)] ${rankMeta[card.rank].board}`}
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div>
+                            <div className="flex flex-wrap gap-2">
+                              <span className="rounded-full bg-[color:var(--accent)] px-2.5 py-1 text-[0.65rem] font-bold uppercase tracking-[0.18em] text-white">
+                                {card.origin === "ai" ? "AI" : "Human"}
+                              </span>
+                              <span className="rounded-full border border-[color:var(--border-soft)] px-2.5 py-1 text-[0.65rem] font-bold uppercase tracking-[0.18em]">
+                                {rankMeta[card.rank].label}
+                              </span>
+                            </div>
+                            <p className="mt-3 text-xs font-semibold uppercase tracking-[0.22em] text-[color:var(--muted)]">{card.topic}</p>
+                            <h5 className="mt-2 font-semibold">{card.prompt}</h5>
+                          </div>
+                          <span className="text-xs text-[color:var(--muted)]">due {formatDistanceToNow(new Date(card.dueAt), { addSuffix: true })}</span>
+                        </div>
+                        <p className="mt-3 line-clamp-4 text-sm leading-6 text-[color:var(--foreground-soft)]">{card.answer}</p>
+                        <div className="mt-auto flex flex-wrap gap-2 pt-4">
+                          {cardRanks.map((targetRank) => (
+                            <button
+                              key={targetRank}
+                              type="button"
+                              disabled={card.rank === targetRank || isPending}
+                              onPointerDown={(event) => event.stopPropagation()}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                moveCardRank(card.id, targetRank);
+                              }}
+                              className="rounded-full border border-[color:var(--border-soft)] px-3 py-1.5 text-xs font-semibold disabled:opacity-40"
+                            >
+                              {targetRank === "N" ? "Neutral" : targetRank}
+                            </button>
+                          ))}
+                          <button
+                            type="button"
+                            onPointerDown={(event) => event.stopPropagation()}
+                          onClick={(event) => {
+                              event.stopPropagation();
+                              setIsToolsOpen(true);
+                              setEditing(card);
+                            }}
+                            className="rounded-full border border-[color:var(--border-soft)] px-4 py-2 text-xs font-semibold"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            onPointerDown={(event) => event.stopPropagation()}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              deleteCard(card.id);
+                            }}
+                            className="rounded-full border border-rose-400/30 px-4 py-2 text-xs font-semibold text-rose-500"
+                          >
+                            Delete
+                          </button>
+                        </div>
+                  </article>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <section className="no-panel-motion overflow-hidden rounded-[1.25rem] border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] shadow-[0_16px_45px_var(--shadow-color)]">
+            <button
+              type="button"
+              onClick={() => setIsToolsOpen((open) => !open)}
+              className="no-control-motion flex w-full items-center justify-between gap-4 px-5 py-4 text-left"
+              aria-expanded={isToolsOpen}
+            >
+              <div>
+                <p className="text-xs font-bold uppercase tracking-[0.22em] text-[color:var(--muted)]">
+                  Card tools
+                </p>
+                <h3 className="mt-1 text-xl font-semibold">
+                  {editing ? "Editing a card" : "Create, import, or generate cards"}
+                </h3>
+              </div>
+              <span className="rounded-full border border-[color:var(--border-soft)] bg-[color:var(--panel)] px-4 py-2 text-xs font-semibold text-[color:var(--foreground-soft)]">
+                {isToolsOpen ? "Hide tools" : "Open tools"}
+              </span>
+            </button>
+            {isToolsOpen ? (
+            <div className="grid min-w-0 grid-cols-1 gap-4 border-t border-[color:var(--border-soft)] p-5 xl:grid-cols-[minmax(0,1.12fr)_minmax(0,0.88fr)]">
+              <form
+                key={editing?.id ?? "new-card"}
+                className="min-w-0 rounded-[1.25rem] border border-[color:var(--border-soft)] bg-[color:var(--panel)] p-5"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  submitCard(event.currentTarget);
+                }}
+              >
+                <h3 className="text-xl font-semibold">{editing ? "Edit Flashcard" : "Create Flashcard"}</h3>
+                <div className="mt-4 grid gap-3">
+                  <select
+                    name="materialId"
+                    defaultValue={editing?.materialId ?? ""}
+                    className="w-full min-w-0 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] px-4 py-3 text-base"
+                  >
+                    <option value="">Personal Flashcards</option>
+                    {data.materials.map((material) => (
+                      <option key={material.id} value={material.id}>
+                        {material.title}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    name="rank"
+                    defaultValue={editing?.rank ?? "N"}
+                    className="w-full min-w-0 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] px-4 py-3 text-base"
+                  >
+                    {cardRanks.map((rank) => (
+                      <option key={rank} value={rank}>
+                        {rankMeta[rank].label} - {rankMeta[rank].hint}
+                      </option>
+                    ))}
+                  </select>
+                  <input name="topic" required defaultValue={editing?.topic ?? ""} placeholder="Topic" className="w-full min-w-0 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] px-4 py-3 text-base" />
+                  <textarea name="prompt" required rows={3} defaultValue={editing?.prompt ?? ""} placeholder="Exam-style question" className="w-full min-w-0 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] px-4 py-3 text-base" />
+                  <textarea name="answer" required rows={5} defaultValue={editing?.answer ?? ""} placeholder="Detailed answer for revision" className="w-full min-w-0 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] px-4 py-3 text-base leading-6" />
+                  <textarea name="sourceExcerpt" required rows={2} defaultValue={editing?.sourceExcerpt ?? ""} placeholder="Textbook source line or reference" className="w-full min-w-0 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] px-4 py-3 text-base" />
+                </div>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <button type="submit" disabled={isPending} className="rounded-full bg-[color:var(--accent)] px-5 py-3 text-sm font-semibold text-white">
+                    {isPending ? "Saving..." : editing ? "Save Changes" : "Create Card"}
+                  </button>
+                  {editing ? (
+                    <button
+                      type="button"
+                      onClick={() => setEditing(null)}
+                      className="rounded-full border border-[color:var(--border-soft)] px-5 py-3 text-sm font-semibold"
+                    >
+                      Cancel
+                    </button>
+                  ) : null}
+                </div>
+              </form>
+
+              <div className="grid min-w-0 content-start gap-4">
+              <form
+                ref={importRef}
+                className="min-w-0 rounded-[1.25rem] border border-[color:var(--border-soft)] bg-[color:var(--panel)] p-5"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const formData = new FormData(event.currentTarget);
+                  setError(null);
+                  startTransition(() => {
+                    void fetch("/api/cards/import", { method: "POST", body: formData })
+                      .then(async (response) => {
+                        if (!response.ok) {
+                          const body = (await response.json().catch(() => null)) as { error?: string } | null;
+                          throw new Error(body?.error ?? "Spreadsheet import failed.");
+                        }
+                        importRef.current?.reset();
+                        router.refresh();
+                      })
+                      .catch((importError: unknown) => {
+                        setError(importError instanceof Error ? importError.message : "Spreadsheet import failed.");
+                      });
+                  });
+                }}
+              >
+                <h3 className="text-xl font-semibold">Bulk Import</h3>
+                <div className="mt-4 grid gap-3">
+                  <select name="materialId" defaultValue="" className="w-full min-w-0 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] px-4 py-3 text-base">
+                    <option value="">Personal Flashcards</option>
+                    {data.materials.map((material) => (
+                      <option key={material.id} value={material.id}>{material.title}</option>
+                    ))}
+                  </select>
+                  <input name="file" required type="file" accept=".xlsx,.xls,.csv" className="w-full min-w-0 rounded-xl border border-dashed border-[color:var(--border-strong)] bg-[color:var(--panel-strong)] px-4 py-3 text-base file:mr-3 file:rounded-full file:border-0 file:bg-[color:var(--accent)] file:px-4 file:py-2 file:text-sm file:font-medium file:text-white" />
+                </div>
+                <p className="mt-3 text-sm leading-6 text-[color:var(--muted)]">Use columns: topic, question, answer, source.</p>
+                <button type="submit" disabled={isPending} className="mt-4 rounded-full border border-[color:var(--border-soft)] px-5 py-3 text-sm font-semibold">
+                  Import Excel / CSV
+                </button>
+              </form>
+
+              <form
+                className="min-w-0 rounded-[1.25rem] border border-[color:var(--border-soft)] bg-[color:var(--panel)] p-5"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  generateAiCards(event.currentTarget);
+                }}
+              >
+                <h3 className="text-xl font-semibold leading-tight">Generate With Gemini</h3>
+                <div className="mt-4 grid gap-3">
+                  <select name="materialId" defaultValue="" className="w-full min-w-0 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] px-4 py-3 text-base">
+                    <option value="">Choose textbook</option>
+                    {data.materials.map((material) => (
+                      <option key={material.id} value={material.id}>{material.title}</option>
+                    ))}
+                  </select>
+                  <button
+                    type="submit"
+                    disabled={isGeneratingAiCards}
+                    className="rounded-full bg-[color:var(--accent)] px-5 py-3 text-sm font-semibold text-white disabled:opacity-60"
+                  >
+                    {isGeneratingAiCards ? "Generating flashcards..." : "Generate AI Flashcards"}
+                  </button>
+                </div>
+                {isGeneratingAiCards ? (
+                  <p className="mt-3 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] px-3 py-2 text-xs text-[color:var(--muted)]">
+                    Gemini is building descriptive cards. They will be neutral until you rank them.
+                  </p>
+                ) : null}
+              </form>
+              </div>
+            </div>
+            ) : null}
+          </section>
+        </section>
+      ) : (
+        <section className="rounded-[1.5rem] border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] p-6">
+          <div className="mx-auto max-w-2xl">
+            <h3 className="text-center text-2xl font-semibold">Swipe Study Stack</h3>
+            <p className="mt-2 text-center text-sm text-[color:var(--muted)]">Swipe left for “need work”, right for “I know this”. Tap the card to reveal the answer.</p>
+            <div className="mt-6 grid min-w-0 gap-3 rounded-[1.25rem] border border-[color:var(--border-soft)] bg-white/20 p-4 backdrop-blur-xl dark:bg-white/10 sm:grid-cols-2">
+              <label className="grid min-w-0 gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--muted)]">
+                Subject
+                <select
+                  value={studySubject}
+                  onChange={(event) => {
+                    setStudySubject(event.target.value);
+                    setStudyMaterialId("all");
+                    setRevealed(false);
+                    setDragX(0);
+                  }}
+                  className="w-full min-w-0 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] px-4 py-3 text-base normal-case tracking-normal text-[color:var(--foreground)] transition focus:border-[color:var(--accent)] focus:ring-4 focus:ring-[color:var(--accent-soft)]"
+                >
+                  <option value="all">All subjects</option>
+                  {subjects.map((subject) => (
+                    <option key={subject} value={subject}>
+                      {subject}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="grid min-w-0 gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--muted)]">
+                Textbook
+                <select
+                  value={studyMaterialId}
+                  onChange={(event) => {
+                    setStudyMaterialId(event.target.value);
+                    setRevealed(false);
+                    setDragX(0);
+                  }}
+                  className="w-full min-w-0 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] px-4 py-3 text-base normal-case tracking-normal text-[color:var(--foreground)] transition focus:border-[color:var(--accent)] focus:ring-4 focus:ring-[color:var(--accent-soft)]"
+                >
+                  <option value="all">All textbooks</option>
+                  {studyMaterials.map((material) => (
+                    <option key={material.id} value={material.id}>
+                      {material.title}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <p className="text-xs leading-5 text-[color:var(--muted)] sm:col-span-2">
+                {activeDeck.length} card{activeDeck.length === 1 ? "" : "s"} in this study stack
+                {filteredDueCards.length > 0 ? ` · ${filteredDueCards.length} due now` : " · using available cards"}.
+              </p>
+            </div>
+            <div className="relative mt-8 h-[520px]">
+              {nextCards.map((card, index) => (
+                <div
+                  key={card.id}
+                  className="absolute inset-x-4 top-8 rounded-[1.5rem] border border-[color:var(--border-soft)] bg-[color:var(--panel)] p-6 shadow-[0_20px_60px_var(--shadow-color)]"
+                  style={{ transform: `translateY(${(index + 1) * 18}px) scale(${1 - (index + 1) * 0.04})`, opacity: 0.7 - index * 0.18 }}
+                />
+              ))}
+              {topCard ? (
+                <button
+                  type="button"
+                  disabled={isPending && activeCardId === topCard.id}
+                  onClick={() => setRevealed((current) => !current)}
+                  onPointerDown={(event) => {
+                    event.currentTarget.setPointerCapture(event.pointerId);
+                    setDragX(0);
+                  }}
+                  onPointerMove={(event) => {
+                    if (event.buttons === 1) {
+                      setDragX(Math.max(-170, Math.min(170, dragX + event.movementX)));
+                    }
+                  }}
+                  onPointerUp={() => {
+                    if (dragX < -90) review(topCard, ratings.left.value);
+                    if (dragX > 90) review(topCard, ratings.right.value);
+                    setDragX(0);
+                  }}
+                  className={`absolute inset-0 w-full touch-none rounded-[1.5rem] border p-7 text-left transition ${rankMeta[topCard.rank].glass}`}
+                  style={{ transform: `translateX(${dragX}px) rotate(${dragX / 18}deg)` }}
+                >
+                  <div className="flex items-start justify-between gap-4">
+                    <div>
+                      <div className="flex flex-wrap gap-2">
+                        <span className="rounded-full bg-[color:var(--accent)] px-3 py-1 text-[0.65rem] font-bold uppercase tracking-[0.18em] text-white">
+                          {topCard.origin === "ai" ? "AI" : "Human"}
+                        </span>
+                        <span className="rounded-full border border-white/45 bg-white/25 px-3 py-1 text-[0.65rem] font-bold uppercase tracking-[0.18em] backdrop-blur-xl">
+                          {topCard.rank} · {rankMeta[topCard.rank].hint}
+                        </span>
+                      </div>
+                      <p className="mt-5 text-xs font-semibold uppercase tracking-[0.26em] text-[color:var(--muted)]">{topCard.topic}</p>
+                      <h4 className="mt-4 text-2xl font-semibold leading-tight">{topCard.prompt}</h4>
+                    </div>
+                    <span className="rounded-full border border-[color:var(--border-soft)] px-3 py-1 text-xs text-[color:var(--muted)]">{topCard.materialTitle}</span>
+                  </div>
+                  <div className="mt-8 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] p-5">
+                    {revealed ? (
+                      <div className="grid gap-4">
+                        <p className="whitespace-pre-line text-sm leading-7 text-[color:var(--foreground-soft)]">{topCard.answer}</p>
+                        <p className="text-xs leading-5 text-[color:var(--muted)]">Source: {topCard.sourceExcerpt}</p>
+                      </div>
+                    ) : (
+                      <p className="text-sm text-[color:var(--muted)]">Tap to reveal the detailed answer.</p>
+                    )}
+                  </div>
+                </button>
+              ) : (
+                <div className="absolute inset-0 grid place-items-center rounded-[1.5rem] border border-dashed border-[color:var(--border-strong)] bg-[color:var(--panel)] p-6 text-center text-[color:var(--muted)]">
+                  No cards available for the stack yet.
+                </div>
+              )}
+            </div>
+            {topCard ? (
+              <div className="mt-6 flex justify-center gap-3">
+                <button type="button" onClick={() => review(topCard, ratings.left.value)} className="rounded-full border border-rose-400/30 px-6 py-3 text-sm font-semibold text-rose-500">{ratings.left.label}</button>
+                <button type="button" onClick={() => setRevealed((current) => !current)} className="rounded-full border border-[color:var(--border-soft)] px-6 py-3 text-sm font-semibold">Reveal</button>
+                <button type="button" onClick={() => review(topCard, ratings.right.value)} className="rounded-full bg-[color:var(--accent)] px-6 py-3 text-sm font-semibold text-white">{ratings.right.label}</button>
+              </div>
+            ) : null}
+          </div>
+        </section>
+      )}
+
+      {error ? (
+        <p className="rounded-xl border border-rose-400/20 bg-rose-500/10 px-4 py-3 text-sm text-rose-500">
+          {error}
+        </p>
+      ) : null}
+
+      {previewCard ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 grid place-items-center bg-black/45 p-4 backdrop-blur-sm"
+          onClick={() => setPreviewCard(null)}
+        >
+          <article
+            className="max-h-[86vh] w-full max-w-3xl overflow-auto rounded-[1.5rem] border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] p-6 shadow-[0_30px_100px_rgba(0,0,0,0.35)]"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <div className="mb-3 flex flex-wrap gap-2">
+                  <span className="rounded-full bg-[color:var(--accent)] px-3 py-1 text-[0.65rem] font-bold uppercase tracking-[0.18em] text-white">
+                    {previewCard.origin === "ai" ? "AI" : "Human"}
+                  </span>
+                  <span className="rounded-full border border-[color:var(--border-soft)] px-3 py-1 text-[0.65rem] font-bold uppercase tracking-[0.18em]">
+                    {previewCard.rank} · {rankMeta[previewCard.rank].hint}
+                  </span>
+                </div>
+                <p className="text-xs font-semibold uppercase tracking-[0.24em] text-[color:var(--muted)]">
+                  {previewCard.topic}
+                </p>
+                <h3 className="mt-3 text-2xl font-semibold leading-tight">{previewCard.prompt}</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewCard(null)}
+                className="rounded-full border border-[color:var(--border-soft)] px-4 py-2 text-sm font-semibold"
+              >
+                Close
+              </button>
+            </div>
+            <div className="mt-6 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] p-5">
+              <p className="whitespace-pre-line text-sm leading-7 text-[color:var(--foreground-soft)]">
+                {previewCard.answer}
+              </p>
+            </div>
+            <p className="mt-4 text-xs leading-5 text-[color:var(--muted)]">
+              Source: {previewCard.sourceExcerpt}
+            </p>
+            <div className="mt-5 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsToolsOpen(true);
+                  setEditing(previewCard);
+                  setPreviewCard(null);
+                }}
+                className="rounded-full bg-[color:var(--accent)] px-5 py-3 text-sm font-semibold text-white"
+              >
+                Edit This Card
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const id = previewCard.id;
+                  setPreviewCard(null);
+                  deleteCard(id);
+                }}
+                className="rounded-full border border-rose-400/30 px-5 py-3 text-sm font-semibold text-rose-500"
+              >
+                Delete
+              </button>
+            </div>
+          </article>
+        </div>
+      ) : null}
+    </div>
+  );
+}

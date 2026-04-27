@@ -1,0 +1,289 @@
+@import "tailwindcss";
+
+:root {
+  --font-space-grotesk: "Space Grotesk", "Avenir Next", "Trebuchet MS", sans-serif;
+  --font-cormorant-garamond: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+  --background: #f6f9ff;
+  --foreground: #111827;
+  --foreground-soft: #475569;
+  --card: rgba(255, 255, 255, 0.9);
+  --panel: rgba(255, 255, 255, 0.84);
+  --panel-strong: rgba(255, 255, 255, 0.98);
+  --muted: #68758a;
+  --accent: #2f5fe8;
+  --accent-soft: #e4edff;
+  --border-soft: rgba(28, 45, 78, 0.11);
+  --border-strong: rgba(28, 45, 78, 0.22);
+  --hero-start: rgba(255, 255, 255, 0.98);
+  --hero-end: rgba(231, 241, 255, 0.96);
+  --page-bg: radial-gradient(circle at 10% 0%, rgba(62, 113, 255, 0.18), transparent 30%),
+    radial-gradient(circle at 86% 10%, rgba(255, 154, 86, 0.22), transparent 26%),
+    linear-gradient(135deg, #f8fbff 0%, #edf5ff 48%, #fff3e7 100%);
+  --shadow-color: rgba(38, 60, 102, 0.13);
+  --heat-1: rgba(251, 146, 60, 0.18);
+  --heat-2: rgba(251, 146, 60, 0.36);
+  --heat-3: rgba(37, 99, 235, 0.52);
+}
+
+html[data-theme="dark"] {
+  --background: #000000;
+  --foreground: #f6f6f6;
+  --foreground-soft: #c8c8c8;
+  --card: rgba(13, 13, 16, 0.9);
+  --panel: rgba(10, 10, 12, 0.86);
+  --panel-strong: rgba(18, 18, 22, 0.96);
+  --muted: #989898;
+  --accent: #7aa7ff;
+  --accent-soft: rgba(122, 167, 255, 0.16);
+  --border-soft: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(255, 255, 255, 0.2);
+  --hero-start: rgba(18, 18, 22, 0.98);
+  --hero-end: rgba(0, 0, 0, 0.98);
+  --page-bg: #000000;
+  --shadow-color: rgba(0, 0, 0, 0.72);
+  --heat-1: rgba(122, 167, 255, 0.14);
+  --heat-2: rgba(122, 167, 255, 0.3);
+  --heat-3: rgba(122, 167, 255, 0.52);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-panel: var(--panel);
+  --color-panel-strong: var(--panel-strong);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-border-soft: var(--border-soft);
+  --color-border-strong: var(--border-strong);
+  --font-sans: var(--font-space-grotesk);
+  --font-display: var(--font-cormorant-garamond);
+}
+
+html {
+  background: var(--page-bg);
+}
+
+body {
+  min-height: 100vh;
+  background: var(--page-bg);
+  color: var(--foreground);
+  font-family: var(--font-space-grotesk), sans-serif;
+  transition:
+    background 160ms ease,
+    color 160ms ease;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--accent) 42%, transparent);
+  outline-offset: 3px;
+}
+
+input,
+select,
+textarea {
+  font-size: 1rem;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  outline: none;
+}
+
+.atlas-card {
+  border: 1px solid var(--border-soft);
+  background: var(--panel-strong);
+  box-shadow: 0 18px 50px var(--shadow-color);
+}
+
+.atlas-subcard {
+  border: 1px solid var(--border-soft);
+  background: var(--panel);
+}
+
+.atlas-modal-backdrop {
+  background:
+    radial-gradient(circle at top left, rgba(47, 95, 232, 0.18), transparent 32%),
+    rgba(3, 5, 10, 0.86);
+}
+
+.atlas-modal-panel {
+  background: #fbfdff;
+  color: var(--foreground);
+}
+
+html[data-theme="dark"] .atlas-modal-panel {
+  background: #101014;
+}
+
+::selection {
+  background: rgba(36, 87, 214, 0.24);
+  color: var(--foreground);
+}
+
+@keyframes atlas-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.992);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .app-content > :where(section, details, header) {
+    animation: atlas-rise-in 220ms ease-out both;
+    transform-origin: center top;
+  }
+
+  .app-content > :where(section, details, header):nth-child(2) {
+    animation-delay: 24ms;
+  }
+
+  .app-content > :where(section, details, header):nth-child(3) {
+    animation-delay: 48ms;
+  }
+
+  .app-content > :where(section, details, header):nth-child(4) {
+    animation-delay: 72ms;
+  }
+
+  .app-content > :where(section, details, header):nth-child(n + 5) {
+    animation-delay: 96ms;
+  }
+
+  .app-content > :where(section, details, header),
+  aside {
+    transition:
+      transform 140ms ease-out,
+      border-color 140ms ease-out,
+      background-color 140ms ease-out,
+      box-shadow 140ms ease-out;
+  }
+
+  a,
+  button,
+  summary {
+    transition:
+      transform 110ms ease-out,
+      border-color 110ms ease-out,
+      background-color 110ms ease-out,
+      color 110ms ease-out,
+      opacity 110ms ease-out;
+  }
+
+  @media (hover: hover) {
+    .app-content > :where(section, details):not(.no-panel-motion):hover {
+      transform: translateY(-1px);
+    }
+
+    a:hover,
+    button:not(.no-control-motion):not(:disabled):hover,
+    summary:hover {
+      transform: translateY(-1px) scale(1.004);
+    }
+
+    button:not(.no-control-motion):not(:disabled):active,
+    a:active {
+      transform: translateY(0) scale(0.992);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+.notebook-prose .ProseMirror {
+  color: var(--foreground);
+  font-family: var(--font-space-grotesk), sans-serif;
+}
+
+.notebook-prose .ProseMirror h1 {
+  margin: 0 0 1.35rem;
+  color: var(--foreground);
+  font-size: clamp(2rem, 4vw, 2.8rem);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.08;
+}
+
+.notebook-prose .ProseMirror h2 {
+  margin: 2rem 0 0.8rem;
+  color: var(--foreground);
+  font-size: clamp(1.45rem, 2.5vw, 1.9rem);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.16;
+}
+
+.notebook-prose .ProseMirror h3 {
+  margin: 1.5rem 0 0.65rem;
+  color: var(--foreground);
+  font-size: clamp(1.15rem, 2vw, 1.35rem);
+  font-weight: 750;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+
+.notebook-prose .ProseMirror p {
+  margin: 0.7rem 0;
+  color: var(--foreground-soft);
+  font-size: 1rem;
+  line-height: 1.75;
+}
+
+.notebook-prose .ProseMirror ul,
+.notebook-prose .ProseMirror ol {
+  margin: 0.85rem 0 1.25rem 1.25rem;
+  padding-left: 1.25rem;
+}
+
+.notebook-prose .ProseMirror ul {
+  list-style: disc;
+}
+
+.notebook-prose .ProseMirror ol {
+  list-style: decimal;
+}
+
+.notebook-prose .ProseMirror li {
+  margin: 0.6rem 0;
+  padding-left: 0.3rem;
+  color: var(--foreground-soft);
+  font-size: 1rem;
+  line-height: 1.75;
+}
+
+.notebook-prose .ProseMirror li::marker {
+  color: var(--accent);
+}
+
+.notebook-prose .ProseMirror strong {
+  font-weight: 800;
+  color: var(--foreground);
+}
+
+.notebook-prose .ProseMirror p.is-editor-empty:first-child::before {
+  color: var(--muted);
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+}
