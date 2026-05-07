@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { requireCurrentAccountUser } from "@/lib/auth";
 import { editFlashcard, moveFlashcardRank, removeFlashcard } from "@/lib/materials";
 
 export const runtime = "nodejs";
@@ -9,6 +10,7 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
+    const user = await requireCurrentAccountUser();
     const { id } = await params;
     const body = (await request.json()) as {
       topic?: string;
@@ -20,11 +22,11 @@ export async function PATCH(
     };
 
     if (body.rank && !body.topic && !body.prompt && !body.answer && !body.sourceExcerpt) {
-      moveFlashcardRank({ id, rank: body.rank });
+      await moveFlashcardRank(user.id, { id, rank: body.rank });
       return NextResponse.json({ ok: true });
     }
 
-    editFlashcard({
+    await editFlashcard(user.id, {
       id,
       topic: body.topic ?? "",
       prompt: body.prompt ?? "",
@@ -48,8 +50,9 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
+    const user = await requireCurrentAccountUser();
     const { id } = await params;
-    removeFlashcard(id);
+    await removeFlashcard(user.id, id);
     return NextResponse.json({ ok: true });
   } catch (error) {
     return NextResponse.json(

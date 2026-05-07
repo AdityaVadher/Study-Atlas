@@ -15,6 +15,16 @@ export type CardOrigin = (typeof cardOrigins)[number];
 export const chapterDifficulties = ["easy", "medium", "difficult"] as const;
 export type ChapterDifficulty = (typeof chapterDifficulties)[number];
 
+export const llmProviders = ["gemini", "openrouter", "groq"] as const;
+export type LlmProvider = (typeof llmProviders)[number];
+
+export interface LlmProviderStatus {
+  provider: LlmProvider;
+  label: string;
+  connected: boolean;
+  model: string;
+}
+
 export interface MaterialRecord {
   id: string;
   title: string;
@@ -244,6 +254,14 @@ export interface AppSettings {
   weeklyPomodoroTarget: number;
 }
 
+export interface AccountUser {
+  id: string;
+  name: string;
+  email: string;
+  createdAt: string;
+  lastSignedInAt: string | null;
+}
+
 export interface DashboardData {
   stats: {
     textbooks: number;
@@ -253,9 +271,10 @@ export interface DashboardData {
     dueCards: number;
   };
   llm: {
-    provider: "gemini";
+    provider: LlmProvider | null;
     connected: boolean;
     model: string | null;
+    providers: LlmProviderStatus[];
   };
   materials: MaterialRecord[];
   studyGuides: StudyGuide[];

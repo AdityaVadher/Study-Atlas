@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpenCheck, Check, ChevronDown, Flame, Plus, RotateCcw } from "lucide-react";
+import { BookOpenCheck, Check, ChevronDown, Flame, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
@@ -81,6 +81,7 @@ export function CourseTrackBoard({ data }: { data: CourseTrackData }) {
   const router = useRouter();
   const [subjectName, setSubjectName] = useState("");
   const [chapterTitles, setChapterTitles] = useState<Record<string, string>>({});
+  const [selectedChapterIds, setSelectedChapterIds] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
@@ -93,6 +94,7 @@ export function CourseTrackBoard({ data }: { data: CourseTrackData }) {
             const payload = (await response.json().catch(() => null)) as { error?: string } | null;
             throw new Error(payload?.error ?? "Course track update failed.");
           }
+          setSelectedChapterIds([]);
           router.refresh();
         })
         .catch((requestError: unknown) => {
@@ -157,6 +159,48 @@ export function CourseTrackBoard({ data }: { data: CourseTrackData }) {
         }),
       }),
     );
+  }
+
+  function deleteSubject(subjectId: string, subjectNameToDelete: string) {
+    if (!window.confirm(`Delete ${subjectNameToDelete} and all of its chapters?`)) {
+      return;
+    }
+
+    refreshAfter(
+      fetch(`/api/course-track/subjects/${subjectId}`, {
+        method: "DELETE",
+      }),
+    );
+  }
+
+  function deleteChapter(chapterId: string, chapterTitle: string) {
+    if (!window.confirm(`Delete ${chapterTitle}?`)) {
+      return;
+    }
+
+    refreshAfter(
+      fetch(`/api/course-track/chapters/${chapterId}`, {
+        method: "DELETE",
+      }),
+    );
+  }
+
+  function toggleChapterSelection(chapterId: string) {
+    setSelectedChapterIds((current) =>
+      current.includes(chapterId)
+        ? current.filter((id) => id !== chapterId)
+        : [...current, chapterId],
+    );
+  }
+
+  function toggleSubjectSelection(chapterIds: string[]) {
+    const selectedInSubject = chapterIds.filter((id) => selectedChapterIds.includes(id));
+    const shouldSelectAll = selectedInSubject.length !== chapterIds.length;
+
+    setSelectedChapterIds((current) => {
+      const withoutSubject = current.filter((id) => !chapterIds.includes(id));
+      return shouldSelectAll ? [...withoutSubject, ...chapterIds] : withoutSubject;
+    });
   }
 
   const heatCells = data.subjects.flatMap((subject) =>
@@ -256,6 +300,11 @@ export function CourseTrackBoard({ data }: { data: CourseTrackData }) {
           const progress = subjectCompletion(subject.chapters);
           const lectureProgress = subjectLectureCompletion(subject.chapters);
           const revisionProgress = subjectRevisionCompletion(subject.chapters);
+          const subjectChapterIds = subject.chapters.map((chapter) => chapter.id);
+          const selectedSubjectChapterIds = subjectChapterIds.filter((id) =>
+            selectedChapterIds.includes(id),
+          );
+          const hasSelectedChapters = selectedSubjectChapterIds.length > 0;
 
           return (
             <details
@@ -275,10 +324,26 @@ export function CourseTrackBoard({ data }: { data: CourseTrackData }) {
                       </p>
                     </div>
                   </div>
-                  <div className="inline-flex shrink-0 items-center gap-2 rounded-full border border-[color:var(--border-soft)] bg-[color:var(--panel)] px-3 py-2 text-xs font-semibold text-[color:var(--foreground-soft)]">
-                    <span className="hidden group-open:inline">Hide chapters</span>
-                    <span className="group-open:hidden">Show chapters</span>
-                    <ChevronDown className="h-4 w-4 transition group-open:rotate-180" />
+                  <div className="flex shrink-0 items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        deleteSubject(subject.id, subject.name);
+                      }}
+                      disabled={isPending}
+                      className="inline-flex aspect-square h-9 items-center justify-center rounded-full border border-rose-400/30 bg-rose-500/10 text-rose-600 transition hover:border-rose-500 disabled:opacity-60"
+                      title={`Delete ${subject.name}`}
+                      aria-label={`Delete ${subject.name}`}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                    <div className="inline-flex items-center gap-2 rounded-full border border-[color:var(--border-soft)] bg-[color:var(--panel)] px-3 py-2 text-xs font-semibold text-[color:var(--foreground-soft)]">
+                      <span className="hidden group-open:inline">Hide chapters</span>
+                      <span className="group-open:hidden">Show chapters</span>
+                      <ChevronDown className="h-4 w-4 transition group-open:rotate-180" />
+                    </div>
                   </div>
                 </div>
                 <div className="mt-4 grid gap-2 sm:grid-cols-2">
@@ -310,7 +375,7 @@ export function CourseTrackBoard({ data }: { data: CourseTrackData }) {
               </summary>
 
               <div className="border-t border-[color:var(--border-soft)] p-5 pt-4">
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <input
                     value={chapterTitles[subject.id] ?? ""}
                     onChange={(event) =>
@@ -330,6 +395,43 @@ export function CourseTrackBoard({ data }: { data: CourseTrackData }) {
                   >
                     Add chapter
                   </button>
+                  {subject.chapters.length > 0 ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => toggleSubjectSelection(subjectChapterIds)}
+                        className="rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] px-4 py-2 text-sm font-semibold disabled:opacity-60"
+                      >
+                        {selectedSubjectChapterIds.length === subject.chapters.length
+                          ? "Clear selection"
+                          : "Select all"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const count = selectedSubjectChapterIds.length;
+                          if (count === 0) {
+                            return;
+                          }
+                          if (!window.confirm(`Delete ${count} selected chapter${count === 1 ? "" : "s"} from ${subject.name}?`)) {
+                            return;
+                          }
+                          refreshAfter(
+                            fetch("/api/course-track/chapters", {
+                              method: "DELETE",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({ ids: selectedSubjectChapterIds }),
+                            }),
+                          );
+                        }}
+                        disabled={!hasSelectedChapters || isPending}
+                        className="inline-flex items-center gap-2 rounded-xl border border-rose-400/30 bg-rose-500/10 px-4 py-2 text-sm font-semibold text-rose-600 transition hover:border-rose-500 disabled:opacity-50"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                        Delete selected ({selectedSubjectChapterIds.length})
+                      </button>
+                    </>
+                  ) : null}
                 </div>
 
                 <div className="mt-4 max-h-[360px] overflow-y-auto pr-2">
@@ -343,6 +445,15 @@ export function CourseTrackBoard({ data }: { data: CourseTrackData }) {
                       <div key={chapter.id} className="grid gap-3 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] p-4 lg:grid-cols-[1fr_auto] lg:items-center">
                         <div>
                           <div className="flex flex-wrap items-center gap-2">
+                            <label className="inline-flex items-center" title={`Select ${chapter.title}`}>
+                              <input
+                                type="checkbox"
+                                checked={selectedChapterIds.includes(chapter.id)}
+                                onChange={() => toggleChapterSelection(chapter.id)}
+                                className="h-4 w-4 accent-[color:var(--accent)]"
+                                aria-label={`Select ${chapter.title}`}
+                              />
+                            </label>
                             <h4 className="font-semibold">{chapter.title}</h4>
                             <span className={`rounded-full border px-2.5 py-1 text-[0.65rem] font-bold uppercase tracking-[0.12em] ${difficultyClass(chapter.difficulty)}`}>
                               {chapter.difficulty}
@@ -387,6 +498,16 @@ export function CourseTrackBoard({ data }: { data: CourseTrackData }) {
                               {stepLabels[index]}
                             </button>
                           ))}
+                          <button
+                            type="button"
+                            onClick={() => deleteChapter(chapter.id, chapter.title)}
+                            disabled={isPending}
+                            className="inline-flex aspect-square h-9 items-center justify-center rounded-full border border-rose-400/30 bg-rose-500/10 text-rose-600 transition hover:border-rose-500 disabled:opacity-60"
+                            title={`Delete ${chapter.title}`}
+                            aria-label={`Delete ${chapter.title}`}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
                         </div>
                       </div>
                     ))}

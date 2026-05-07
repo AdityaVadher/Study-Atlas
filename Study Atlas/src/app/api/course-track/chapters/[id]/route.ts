@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
-import { saveCourseChapterProgress } from "@/lib/materials";
+import { requireCurrentAccountUser } from "@/lib/auth";
+import { removeCourseChapter, saveCourseChapterProgress } from "@/lib/materials";
 
 export const runtime = "nodejs";
 
@@ -9,6 +10,7 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> },
 ) {
   try {
+    const user = await requireCurrentAccountUser();
     const { id } = await context.params;
     const body = (await request.json()) as {
       difficulty?: "easy" | "medium" | "difficult";
@@ -18,7 +20,7 @@ export async function PATCH(
       revision3Done?: boolean;
     };
 
-    saveCourseChapterProgress({
+    await saveCourseChapterProgress(user.id, {
       id,
       difficulty: body.difficulty,
       lectureDone: Boolean(body.lectureDone),
@@ -31,6 +33,24 @@ export async function PATCH(
   } catch (error) {
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Progress could not be saved." },
+      { status: 400 },
+    );
+  }
+}
+
+export async function DELETE(
+  _request: Request,
+  context: { params: Promise<{ id: string }> },
+) {
+  try {
+    const user = await requireCurrentAccountUser();
+    const { id } = await context.params;
+    await removeCourseChapter(user.id, id);
+
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : "Chapter could not be deleted." },
       { status: 400 },
     );
   }

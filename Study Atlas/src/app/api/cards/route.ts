@@ -1,11 +1,13 @@
 import { NextResponse } from "next/server";
 
+import { requireCurrentAccountUser } from "@/lib/auth";
 import { clearFlashcardLibrary, createManualFlashcard } from "@/lib/materials";
 
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
   try {
+    const user = await requireCurrentAccountUser();
     const body = (await request.json()) as {
       topic?: string;
       prompt?: string;
@@ -15,7 +17,7 @@ export async function POST(request: Request) {
       rank?: "N" | "S" | "A" | "B" | "C";
     };
 
-    createManualFlashcard({
+    await createManualFlashcard(user.id, {
       topic: body.topic ?? "",
       prompt: body.prompt ?? "",
       answer: body.answer ?? "",
@@ -40,7 +42,8 @@ export async function POST(request: Request) {
 
 export async function DELETE() {
   try {
-    clearFlashcardLibrary();
+    const user = await requireCurrentAccountUser();
+    await clearFlashcardLibrary(user.id);
     return NextResponse.json({ ok: true });
   } catch (error) {
     return NextResponse.json(

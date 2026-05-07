@@ -69,6 +69,9 @@ function Panel(props: {
 
 export function StudyHub({ dashboardData }: { dashboardData: DashboardData }) {
   const router = useRouter();
+  const activeProvider =
+    dashboardData.llm.providers.find((provider) => provider.provider === dashboardData.llm.provider)
+      ?.label ?? "LLM";
   const formRef = useRef<HTMLFormElement>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [reviewError, setReviewError] = useState<string | null>(null);
@@ -150,8 +153,8 @@ export function StudyHub({ dashboardData }: { dashboardData: DashboardData }) {
             </div>
             <div className="mt-5 inline-flex rounded-full border border-emerald-900/12 bg-white/80 px-4 py-2 text-sm text-emerald-950/78">
               {dashboardData.llm.connected
-                ? `Gemini connected: ${dashboardData.llm.model}`
-                : "Gemini not connected yet. Set GEMINI_API_KEY to switch from local heuristics to LLM generation."}
+                ? `${activeProvider} connected: ${dashboardData.llm.model}`
+                : "No LLM provider connected yet. Set GEMINI_API_KEY, OPENROUTER_API_KEY, or GROQ_API_KEY to switch from local heuristics to LLM generation."}
             </div>
           </div>
           <div className="grid gap-3 rounded-[2rem] border border-white/70 bg-white/70 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)]">

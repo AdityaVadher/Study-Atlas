@@ -10,6 +10,7 @@ import type {
   CardRank,
   ChapterDifficulty,
   AppSettings,
+  AccountUser,
   CourseChapterRecord,
   CourseSubjectRecord,
   FolderRecord,
@@ -40,6 +41,7 @@ function createDatabase() {
   database.exec(`
     CREATE TABLE IF NOT EXISTS materials (
       id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
       title TEXT NOT NULL,
       subject TEXT,
       category TEXT NOT NULL,
@@ -50,18 +52,23 @@ function createDatabase() {
       preview TEXT NOT NULL,
       content TEXT NOT NULL,
       word_count INTEGER NOT NULL DEFAULT 0,
-      created_at TEXT NOT NULL
+      created_at TEXT NOT NULL,
+      FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
     );
 
     CREATE TABLE IF NOT EXISTS folders (
       id TEXT PRIMARY KEY,
-      name TEXT NOT NULL UNIQUE,
+      user_id TEXT NOT NULL,
+      name TEXT NOT NULL,
       description TEXT,
-      created_at TEXT NOT NULL
+      created_at TEXT NOT NULL,
+      UNIQUE(user_id, name),
+      FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
     );
 
     CREATE TABLE IF NOT EXISTS lecture_notes (
       id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
       title TEXT NOT NULL,
       folder_id TEXT,
       material_id TEXT,
@@ -71,6 +78,7 @@ function createDatabase() {
       local_path TEXT,
       preview TEXT NOT NULL,
       created_at TEXT NOT NULL,
+      FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE,
       FOREIGN KEY(folder_id) REFERENCES folders(id) ON DELETE SET NULL,
       FOREIGN KEY(material_id) REFERENCES materials(id) ON DELETE SET NULL
     );
@@ -119,8 +127,11 @@ function createDatabase() {
 
     CREATE TABLE IF NOT EXISTS course_subjects (
       id TEXT PRIMARY KEY,
-      name TEXT NOT NULL UNIQUE,
-      created_at TEXT NOT NULL
+      user_id TEXT NOT NULL,
+      name TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      UNIQUE(user_id, name),
+      FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
     );
 
     CREATE TABLE IF NOT EXISTS course_chapters (
@@ -137,28 +148,87 @@ function createDatabase() {
     );
 
     CREATE TABLE IF NOT EXISTS study_days (
-      date TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      date TEXT NOT NULL,
       target TEXT NOT NULL DEFAULT '',
       studied TEXT NOT NULL DEFAULT '',
       tasks TEXT NOT NULL DEFAULT '[]',
       completed INTEGER NOT NULL DEFAULT 0,
       rolled_from_date TEXT,
-      updated_at TEXT NOT NULL
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY(user_id, date),
+      FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
     );
 
     CREATE TABLE IF NOT EXISTS pomodoro_sessions (
       id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
       intention TEXT,
       focus_minutes INTEGER NOT NULL,
       break_minutes INTEGER NOT NULL,
-      completed_at TEXT NOT NULL
+      completed_at TEXT NOT NULL,
+      FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
     );
 
     CREATE TABLE IF NOT EXISTS app_settings (
-      key TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      key TEXT NOT NULL,
       value TEXT NOT NULL,
-      updated_at TEXT NOT NULL
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY(user_id, key),
+      FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
     );
+
+    CREATE TABLE IF NOT EXISTS users (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      email TEXT NOT NULL UNIQUE,
+      password_hash TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      last_signed_in_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS email_verifications (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      email TEXT NOT NULL,
+      password_hash TEXT NOT NULL,
+      otp_hash TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      consumed_at TEXT,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS email_verifications_email_idx
+      ON email_verifications(email);
+
+    CREATE INDEX IF NOT EXISTS email_verifications_expires_at_idx
+      ON email_verifications(expires_at);
+
+    CREATE TABLE IF NOT EXISTS user_drive_connections (
+      user_id TEXT PRIMARY KEY,
+      refresh_token TEXT NOT NULL,
+      folder_id TEXT NOT NULL,
+      connected_email TEXT,
+      connected_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS user_sessions (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      token_hash TEXT NOT NULL UNIQUE,
+      expires_at TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE INDEX IF NOT EXISTS user_sessions_user_id_idx
+      ON user_sessions(user_id);
+
+    CREATE INDEX IF NOT EXISTS user_sessions_expires_at_idx
+      ON user_sessions(expires_at);
   `);
 
   const materialColumns = database
@@ -216,6 +286,7 @@ function getDb() {
 
 type MaterialRow = {
   id: string;
+  user_id: string;
   title: string;
   subject: string | null;
   category: MaterialCategory;
@@ -232,6 +303,7 @@ type MaterialRow = {
 
 type FolderRow = {
   id: string;
+  user_id: string;
   name: string;
   description: string | null;
   created_at: string;
@@ -239,6 +311,7 @@ type FolderRow = {
 
 type LectureNoteRow = {
   id: string;
+  user_id: string;
   title: string;
   folder_id: string | null;
   folder_name: string | null;
@@ -299,6 +372,7 @@ type PomodoroTotalRow = {
 
 type PomodoroSessionRow = {
   id: string;
+  user_id: string;
   intention: string | null;
   focus_minutes: number;
   break_minutes: number;
@@ -306,6 +380,7 @@ type PomodoroSessionRow = {
 };
 
 type StudyDayRow = {
+  user_id: string;
   date: string;
   target: string;
   studied: string;
@@ -317,6 +392,7 @@ type StudyDayRow = {
 
 type CourseSubjectRow = {
   id: string;
+  user_id: string;
   name: string;
   created_at: string;
 };
@@ -331,6 +407,40 @@ type CourseChapterRow = {
   revision2_done: number;
   revision3_done: number;
   created_at: string;
+};
+
+type UserRow = {
+  id: string;
+  name: string;
+  email: string;
+  password_hash: string;
+  created_at: string;
+  last_signed_in_at: string | null;
+};
+
+type SessionUserRow = UserRow & {
+  session_id: string;
+  expires_at: string;
+};
+
+type EmailVerificationRow = {
+  id: string;
+  name: string;
+  email: string;
+  password_hash: string;
+  otp_hash: string;
+  expires_at: string;
+  consumed_at: string | null;
+  created_at: string;
+};
+
+type UserDriveConnectionRow = {
+  user_id: string;
+  refresh_token: string;
+  folder_id: string;
+  connected_email: string | null;
+  connected_at: string;
+  updated_at: string;
 };
 
 function toMaterialRecord(row: MaterialRow): MaterialRecord {
@@ -454,6 +564,16 @@ function toStudyDayRecord(row: StudyDayRow): StudyDayRecord {
   };
 }
 
+function toAccountUser(row: UserRow): AccountUser {
+  return {
+    id: row.id,
+    name: row.name,
+    email: row.email,
+    createdAt: row.created_at,
+    lastSignedInAt: row.last_signed_in_at,
+  };
+}
+
 export function getUploadsDirectory() {
   return uploadsDirectory;
 }
@@ -463,6 +583,7 @@ export function getNotesDirectory() {
 }
 
 export function insertMaterial(input: {
+  userId: string;
   title: string;
   subject: string | null;
   category: MaterialCategory;
@@ -481,16 +602,17 @@ export function insertMaterial(input: {
   db.prepare(
     `
       INSERT INTO materials (
-        id, title, subject, category, folder_id, file_name, mime_type, file_path,
+        id, user_id, title, subject, category, folder_id, file_name, mime_type, file_path,
         preview, content, word_count, created_at
       )
       VALUES (
-        @id, @title, @subject, @category, @folder_id, @file_name, @mime_type, @file_path,
+        @id, @user_id, @title, @subject, @category, @folder_id, @file_name, @mime_type, @file_path,
         @preview, @content, @word_count, @created_at
       )
     `,
   ).run({
     id,
+    user_id: input.userId,
     title: input.title,
     subject: input.subject,
     category: input.category,
@@ -504,85 +626,87 @@ export function insertMaterial(input: {
     created_at: createdAt,
   });
 
-  return getMaterialById(id);
+  return getMaterialById(id, input.userId);
 }
 
-export function getMaterialById(id: string) {
+export function getMaterialById(id: string, userId: string) {
   const db = getDb();
   const row = db
     .prepare<unknown[], MaterialRow>(
       `
         SELECT materials.*, folders.name AS folder_name
         FROM materials
-        LEFT JOIN folders ON folders.id = materials.folder_id
-        WHERE materials.id = ?
+        LEFT JOIN folders ON folders.id = materials.folder_id AND folders.user_id = materials.user_id
+        WHERE materials.id = ? AND materials.user_id = ?
       `,
     )
-    .get(id);
+    .get(id, userId);
 
   return row ? toMaterialRecord(row) : null;
 }
 
-export function getMaterialDetailById(id: string) {
+export function getMaterialDetailById(id: string, userId: string) {
   const db = getDb();
   const row = db
     .prepare<unknown[], MaterialRow>(
       `
         SELECT materials.*, folders.name AS folder_name
         FROM materials
-        LEFT JOIN folders ON folders.id = materials.folder_id
-        WHERE materials.id = ?
+        LEFT JOIN folders ON folders.id = materials.folder_id AND folders.user_id = materials.user_id
+        WHERE materials.id = ? AND materials.user_id = ?
       `,
     )
-    .get(id);
+    .get(id, userId);
 
   return row ? toMaterialDetail(row) : null;
 }
 
-export function listMaterials() {
+export function listMaterials(userId: string) {
   const db = getDb();
   const rows = db
     .prepare<unknown[], MaterialRow>(
       `
         SELECT materials.*, folders.name AS folder_name
         FROM materials
-        LEFT JOIN folders ON folders.id = materials.folder_id
+        LEFT JOIN folders ON folders.id = materials.folder_id AND folders.user_id = materials.user_id
+        WHERE materials.user_id = ?
         ORDER BY COALESCE(folders.name, 'zzz'), datetime(materials.created_at) DESC
       `,
     )
-    .all();
+    .all(userId);
 
   return rows.map(toMaterialRecord);
 }
 
-export function listMaterialDetails() {
+export function listMaterialDetails(userId: string) {
   const db = getDb();
   const rows = db
     .prepare<unknown[], MaterialRow>(
       `
         SELECT materials.*, folders.name AS folder_name
         FROM materials
-        LEFT JOIN folders ON folders.id = materials.folder_id
+        LEFT JOIN folders ON folders.id = materials.folder_id AND folders.user_id = materials.user_id
+        WHERE materials.user_id = ?
         ORDER BY COALESCE(folders.name, 'zzz'), datetime(materials.created_at) DESC
       `,
     )
-    .all();
+    .all(userId);
 
   return rows.map(toMaterialDetail);
 }
 
-export function listFolders() {
+export function listFolders(userId: string) {
   const db = getDb();
   const rows = db
     .prepare<unknown[], FolderRow>(
-      "SELECT * FROM folders ORDER BY lower(name) ASC",
+      "SELECT * FROM folders WHERE user_id = ? ORDER BY lower(name) ASC",
     )
-    .all();
+    .all(userId);
 
   return rows.map(toFolderRecord);
 }
 
-export function getOrCreateFolder(name: string, description: string | null = null) {
+export function getOrCreateFolder(userId: string, name: string, description: string | null = null) {
   const trimmed = name.trim();
 
   if (!trimmed) {
@@ -591,8 +715,10 @@ export function getOrCreateFolder(name: string, description: string | null = nul
 
   const db = getDb();
   const existing = db
-    .prepare<unknown[], FolderRow>("SELECT * FROM folders WHERE lower(name) = lower(?) LIMIT 1")
-    .get(trimmed);
+    .prepare<unknown[], FolderRow>(
+      "SELECT * FROM folders WHERE user_id = ? AND lower(name) = lower(?) LIMIT 1",
+    )
+    .get(userId, trimmed);
 
   if (existing) {
     return toFolderRecord(existing);
@@ -602,11 +728,12 @@ export function getOrCreateFolder(name: string, description: string | null = nul
   const createdAt = new Date().toISOString();
   db.prepare(
     `
-      INSERT INTO folders (id, name, description, created_at)
-      VALUES (@id, @name, @description, @created_at)
+      INSERT INTO folders (id, user_id, name, description, created_at)
+      VALUES (@id, @user_id, @name, @description, @created_at)
     `,
   ).run({
     id,
+    user_id: userId,
     name: trimmed,
     description,
     created_at: createdAt,
@@ -619,9 +746,25 @@ export function getOrCreateFolder(name: string, description: string | null = nul
   return folder ? toFolderRecord(folder) : null;
 }
 
-export function deleteMaterial(id: string) {
+export function deleteMaterial(id: string, userId: string) {
   const db = getDb();
-  db.prepare("DELETE FROM materials WHERE id = ?").run(id);
+  db.prepare("DELETE FROM materials WHERE id = ? AND user_id = ?").run(id, userId);
+}
+
+export function deleteAnalysesForMaterial(id: string, kinds: string[], userId: string) {
+  if (kinds.length === 0) {
+    return 0;
+  }
+
+  const db = getDb();
+  const placeholders = kinds.map(() => "?").join(",");
+  return db
+    .prepare(
+      `DELETE FROM analyses
+       WHERE material_id IN (SELECT id FROM materials WHERE id = ? AND user_id = ?)
+       AND kind IN (${placeholders})`,
+    )
+    .run(id, userId, ...kinds).changes;
 }
 
 export function upsertAnalysis(
@@ -658,13 +801,19 @@ export function upsertAnalysis(
   });
 }
 
-export function listAnalysesByKind<T>(kind: string) {
+export function listAnalysesByKindForUser<T>(kind: string, userId: string) {
   const db = getDb();
   const rows = db
     .prepare<unknown[], AnalysisRow>(
-      "SELECT * FROM analyses WHERE kind = ? ORDER BY datetime(updated_at) DESC",
+      `
+        SELECT analyses.*
+        FROM analyses
+        INNER JOIN materials ON materials.id = analyses.material_id
+        WHERE analyses.kind = ? AND materials.user_id = ?
+        ORDER BY datetime(analyses.updated_at) DESC
+      `,
     )
-    .all(kind);
+    .all(kind, userId);
 
   return rows.map((row) => ({
     materialId: row.material_id,
@@ -719,16 +868,23 @@ export function replaceCardsForMaterial(
   transaction(cards);
 }
 
-export function countCards() {
+export function countCards(userId: string) {
   const db = getDb();
   const row = db
-    .prepare<unknown[], { total: number }>("SELECT COUNT(*) AS total FROM cards")
-    .get();
+    .prepare<unknown[], { total: number }>(
+      `
+        SELECT COUNT(*) AS total
+        FROM cards
+        INNER JOIN materials ON materials.id = cards.material_id
+        WHERE materials.user_id = ?
+      `,
+    )
+    .get(userId);
 
   return row?.total ?? 0;
 }
 
-export function listAllCards() {
+export function listAllCards(userId: string) {
   const db = getDb();
   const rows = db
     .prepare<unknown[], CardRow>(
@@ -738,15 +894,16 @@ export function listAllCards() {
           materials.title AS material_title
         FROM cards
         INNER JOIN materials ON materials.id = cards.material_id
+        WHERE materials.user_id = ?
         ORDER BY datetime(cards.due_at) ASC, datetime(cards.created_at) DESC
       `,
     )
-    .all();
+    .all(userId);
 
   return rows.map(toStudyCardRecord);
 }
 
-export function listDueCards(limit = 8) {
+export function listDueCards(userId: string, limit = 8) {
   const db = getDb();
   const rows = db
     .prepare<unknown[], CardRow>(
@@ -756,28 +913,33 @@ export function listDueCards(limit = 8) {
           materials.title AS material_title
         FROM cards
         INNER JOIN materials ON materials.id = cards.material_id
-        WHERE datetime(cards.due_at) <= datetime('now')
+        WHERE materials.user_id = ? AND datetime(cards.due_at) <= datetime('now')
         ORDER BY datetime(cards.due_at) ASC, datetime(cards.created_at) ASC
         LIMIT ?
       `,
     )
-    .all(limit);
+    .all(userId, limit);
 
   return rows.map(toStudyCardRecord);
 }
 
-export function countDueCards() {
+export function countDueCards(userId: string) {
   const db = getDb();
   const row = db
     .prepare<unknown[], { total: number }>(
-      "SELECT COUNT(*) AS total FROM cards WHERE datetime(due_at) <= datetime('now')",
+      `
+        SELECT COUNT(*) AS total
+        FROM cards
+        INNER JOIN materials ON materials.id = cards.material_id
+        WHERE materials.user_id = ? AND datetime(cards.due_at) <= datetime('now')
+      `,
     )
-    .get();
+    .get(userId);
 
   return row?.total ?? 0;
 }
 
-export function getCardById(id: string) {
+export function getCardById(id: string, userId: string) {
   const db = getDb();
   const row = db
     .prepare<unknown[], CardRow>(
@@ -787,10 +949,10 @@ export function getCardById(id: string) {
           materials.title AS material_title
         FROM cards
         INNER JOIN materials ON materials.id = cards.material_id
-        WHERE cards.id = ?
+        WHERE cards.id = ? AND materials.user_id = ?
       `,
     )
-    .get(id);
+    .get(id, userId);
 
   return row ? toStudyCardRecord(row) : null;
 }
@@ -802,7 +964,7 @@ export function updateCardSchedule(input: {
   ease: number;
   repetitions: number;
   lastReviewedAt: string;
-}) {
+}, userId: string) {
   const db = getDb();
   db.prepare(
     `
@@ -814,9 +976,11 @@ export function updateCardSchedule(input: {
         repetitions = @repetitions,
         last_reviewed_at = @last_reviewed_at
       WHERE id = @id
+        AND material_id IN (SELECT id FROM materials WHERE user_id = @user_id)
     `,
   ).run({
     id: input.id,
+    user_id: userId,
     due_at: input.dueAt,
     interval_days: input.intervalDays,
     ease: input.ease,
@@ -851,26 +1015,27 @@ export function insertReviewLog(input: {
   });
 }
 
-export function getOrCreateCustomMaterial() {
+export function getOrCreateCustomMaterial(userId: string) {
   const db = getDb();
   const existing = db
     .prepare<unknown[], MaterialRow>(
       `
         SELECT materials.*, folders.name AS folder_name
         FROM materials
-        LEFT JOIN folders ON folders.id = materials.folder_id
-        WHERE materials.title = ?
+        LEFT JOIN folders ON folders.id = materials.folder_id AND folders.user_id = materials.user_id
+        WHERE materials.title = ? AND materials.user_id = ?
         ORDER BY datetime(materials.created_at) ASC
         LIMIT 1
       `,
     )
-    .get("Personal Flashcards");
+    .get("Personal Flashcards", userId);
 
   if (existing) {
     return toMaterialRecord(existing);
   }
 
   return insertMaterial({
+    userId,
     title: "Personal Flashcards",
     subject: "Self-authored",
     category: "textbook",
@@ -954,7 +1119,7 @@ export function insertCards(input: Array<FlashcardDraft & { materialId: string }
   transaction(input);
 }
 
-export function updateCard(input: FlashcardDraft & { id: string; materialId: string }) {
+export function updateCard(input: FlashcardDraft & { id: string; materialId: string }, userId: string) {
   const db = getDb();
   db.prepare(
     `
@@ -967,9 +1132,12 @@ export function updateCard(input: FlashcardDraft & { id: string; materialId: str
         source_excerpt = @source_excerpt,
         rank = @rank
       WHERE id = @id
+        AND material_id IN (SELECT id FROM materials WHERE user_id = @user_id)
+        AND @material_id IN (SELECT id FROM materials WHERE user_id = @user_id)
     `,
   ).run({
     id: input.id,
+    user_id: userId,
     material_id: input.materialId,
     topic: input.topic,
     prompt: input.prompt,
@@ -979,22 +1147,27 @@ export function updateCard(input: FlashcardDraft & { id: string; materialId: str
   });
 }
 
-export function updateCardRank(id: string, rank: CardRank) {
+export function updateCardRank(id: string, rank: CardRank, userId: string) {
   const db = getDb();
-  db.prepare("UPDATE cards SET rank = ? WHERE id = ?").run(rank, id);
+  db.prepare(
+    "UPDATE cards SET rank = ? WHERE id = ? AND material_id IN (SELECT id FROM materials WHERE user_id = ?)",
+  ).run(rank, id, userId);
 }
 
-export function deleteCard(id: string) {
+export function deleteCard(id: string, userId: string) {
   const db = getDb();
-  db.prepare("DELETE FROM cards WHERE id = ?").run(id);
+  db.prepare(
+    "DELETE FROM cards WHERE id = ? AND material_id IN (SELECT id FROM materials WHERE user_id = ?)",
+  ).run(id, userId);
 }
 
-export function deleteAllCards() {
+export function deleteAllCards(userId: string) {
   const db = getDb();
-  db.prepare("DELETE FROM cards").run();
+  db.prepare("DELETE FROM cards WHERE material_id IN (SELECT id FROM materials WHERE user_id = ?)").run(userId);
 }
 
 export function insertLectureNote(input: {
+  userId: string;
   title: string;
   folderId: string | null;
   materialId: string | null;
@@ -1008,16 +1181,17 @@ export function insertLectureNote(input: {
   db.prepare(
     `
       INSERT INTO lecture_notes (
-        id, title, folder_id, material_id, drive_url, file_name,
+        id, user_id, title, folder_id, material_id, drive_url, file_name,
         mime_type, local_path, preview, created_at
       )
       VALUES (
-        @id, @title, @folder_id, @material_id, @drive_url, @file_name,
+        @id, @user_id, @title, @folder_id, @material_id, @drive_url, @file_name,
         @mime_type, @local_path, @preview, @created_at
       )
     `,
   ).run({
     id: crypto.randomUUID(),
+    user_id: input.userId,
     title: input.title,
     folder_id: input.folderId,
     material_id: input.materialId,
@@ -1030,7 +1204,7 @@ export function insertLectureNote(input: {
   });
 }
 
-export function listLectureNotes() {
+export function listLectureNotes(userId: string) {
   const db = getDb();
   const rows = db
     .prepare<unknown[], LectureNoteRow>(
@@ -1040,32 +1214,60 @@ export function listLectureNotes() {
           folders.name AS folder_name,
           materials.title AS material_title
         FROM lecture_notes
-        LEFT JOIN folders ON folders.id = lecture_notes.folder_id
-        LEFT JOIN materials ON materials.id = lecture_notes.material_id
+        LEFT JOIN folders ON folders.id = lecture_notes.folder_id AND folders.user_id = lecture_notes.user_id
+        LEFT JOIN materials ON materials.id = lecture_notes.material_id AND materials.user_id = lecture_notes.user_id
+        WHERE lecture_notes.user_id = ?
         ORDER BY datetime(lecture_notes.created_at) DESC
       `,
     )
-    .all();
+    .all(userId);
 
   return rows.map(toLectureNoteRecord);
 }
 
-export function listReviewHeatmapDays(limit = 120) {
+export function getLectureNoteById(id: string, userId: string) {
+  const db = getDb();
+  const row = db
+    .prepare<unknown[], LectureNoteRow>(
+      `
+        SELECT
+          lecture_notes.*,
+          folders.name AS folder_name,
+          materials.title AS material_title
+        FROM lecture_notes
+        LEFT JOIN folders ON folders.id = lecture_notes.folder_id AND folders.user_id = lecture_notes.user_id
+        LEFT JOIN materials ON materials.id = lecture_notes.material_id AND materials.user_id = lecture_notes.user_id
+        WHERE lecture_notes.id = ? AND lecture_notes.user_id = ?
+      `,
+    )
+    .get(id, userId);
+
+  return row ? toLectureNoteRecord(row) : null;
+}
+
+export function deleteLectureNote(id: string, userId: string) {
+  return getDb().prepare("DELETE FROM lecture_notes WHERE id = ? AND user_id = ?").run(id, userId).changes;
+}
+
+export function listReviewHeatmapDays(userId: string, limit = 120) {
   const db = getDb();
   const rows = db
     .prepare<unknown[], ReviewDayRow>(
       `
         SELECT
-          date(created_at) AS date,
+          date(review_logs.created_at) AS date,
           COUNT(*) AS reviews,
           AVG(rating) AS average_rating
         FROM review_logs
-        GROUP BY date(created_at)
-        ORDER BY date(created_at) DESC
+        INNER JOIN cards ON cards.id = review_logs.card_id
+        INNER JOIN materials ON materials.id = cards.material_id
+        WHERE materials.user_id = ?
+        GROUP BY date(review_logs.created_at)
+        ORDER BY date(review_logs.created_at) DESC
         LIMIT ?
       `,
     )
-    .all(limit);
+    .all(userId, limit);
 
   return rows
     .map((row) => ({
@@ -1076,23 +1278,24 @@ export function listReviewHeatmapDays(limit = 120) {
     .reverse();
 }
 
-export function listStudyDays(startDate: string, endDate: string) {
+export function listStudyDays(userId: string, startDate: string, endDate: string) {
   const db = getDb();
   const rows = db
     .prepare<unknown[], StudyDayRow>(
       `
         SELECT *
         FROM study_days
-        WHERE date >= ? AND date <= ?
+        WHERE user_id = ? AND date >= ? AND date <= ?
         ORDER BY date ASC
       `,
     )
-    .all(startDate, endDate);
+    .all(userId, startDate, endDate);
 
   return rows.map(toStudyDayRecord);
 }
 
 export function insertPomodoroSession(input: {
+  userId: string;
   intention: string | null;
   focusMinutes: number;
   breakMinutes: number;
@@ -1102,11 +1305,12 @@ export function insertPomodoroSession(input: {
 
   db.prepare(
     `
-      INSERT INTO pomodoro_sessions (id, intention, focus_minutes, break_minutes, completed_at)
-      VALUES (@id, @intention, @focus_minutes, @break_minutes, @completed_at)
+      INSERT INTO pomodoro_sessions (id, user_id, intention, focus_minutes, break_minutes, completed_at)
+      VALUES (@id, @user_id, @intention, @focus_minutes, @break_minutes, @completed_at)
     `,
   ).run({
     id: crypto.randomUUID(),
+    user_id: input.userId,
     intention: input.intention?.trim() || null,
     focus_minutes: input.focusMinutes,
     break_minutes: input.breakMinutes,
@@ -1114,7 +1318,7 @@ export function insertPomodoroSession(input: {
   });
 }
 
-export function listPomodoroDaySummaries(startDate: string, endDate: string): PomodoroDaySummary[] {
+export function listPomodoroDaySummaries(userId: string, startDate: string, endDate: string): PomodoroDaySummary[] {
   const db = getDb();
   const rows = db
     .prepare<unknown[], PomodoroDayRow>(
@@ -1124,12 +1328,12 @@ export function listPomodoroDaySummaries(startDate: string, endDate: string): Po
           COUNT(*) AS sessions,
           SUM(focus_minutes) AS minutes
         FROM pomodoro_sessions
-        WHERE date(completed_at) >= ? AND date(completed_at) <= ?
+        WHERE user_id = ? AND date(completed_at) >= ? AND date(completed_at) <= ?
         GROUP BY date(completed_at)
         ORDER BY date(completed_at) ASC
       `,
     )
-    .all(startDate, endDate);
+    .all(userId, startDate, endDate);
 
   return rows.map((row) => ({
     date: row.date,
@@ -1138,18 +1342,18 @@ export function listPomodoroDaySummaries(startDate: string, endDate: string): Po
   }));
 }
 
-export function listPomodoroSessions(startDate: string, endDate: string): PomodoroSessionRecord[] {
+export function listPomodoroSessions(userId: string, startDate: string, endDate: string): PomodoroSessionRecord[] {
   const db = getDb();
   const rows = db
     .prepare<unknown[], PomodoroSessionRow>(
       `
         SELECT *
         FROM pomodoro_sessions
-        WHERE date(completed_at) >= ? AND date(completed_at) <= ?
+        WHERE user_id = ? AND date(completed_at) >= ? AND date(completed_at) <= ?
         ORDER BY datetime(completed_at) ASC
       `,
     )
-    .all(startDate, endDate);
+    .all(userId, startDate, endDate);
 
   return rows.map((row) => ({
     id: row.id,
@@ -1160,7 +1364,7 @@ export function listPomodoroSessions(startDate: string, endDate: string): Pomodo
   }));
 }
 
-export function getPomodoroTotals() {
+export function getPomodoroTotals(userId: string) {
   const db = getDb();
   const row = db
     .prepare<unknown[], PomodoroTotalRow>(
@@ -1169,9 +1373,10 @@ export function getPomodoroTotals() {
           COUNT(*) AS sessions,
           SUM(focus_minutes) AS minutes
         FROM pomodoro_sessions
+        WHERE user_id = ?
       `,
     )
-    .get();
+    .get(userId);
 
   return {
     sessions: row?.sessions ?? 0,
@@ -1180,6 +1385,7 @@ export function getPomodoroTotals() {
 }
 
 export function upsertStudyDay(input: {
+  userId: string;
   date: string;
   tasks: StudyTaskRecord[];
 }) {
@@ -1198,9 +1404,9 @@ export function upsertStudyDay(input: {
 
   db.prepare(
     `
-      INSERT INTO study_days (date, target, studied, tasks, completed, rolled_from_date, updated_at)
-      VALUES (@date, @target, '', @tasks, @completed, NULL, @updated_at)
-      ON CONFLICT(date) DO UPDATE SET
+      INSERT INTO study_days (user_id, date, target, studied, tasks, completed, rolled_from_date, updated_at)
+      VALUES (@user_id, @date, @target, '', @tasks, @completed, NULL, @updated_at)
+      ON CONFLICT(user_id, date) DO UPDATE SET
         target = excluded.target,
         studied = excluded.studied,
         tasks = excluded.tasks,
@@ -1208,6 +1414,7 @@ export function upsertStudyDay(input: {
         updated_at = excluded.updated_at
     `,
   ).run({
+    user_id: input.userId,
     date: input.date,
     target: tasks.map((task) => task.text).join("\n"),
     tasks: JSON.stringify(tasks),
@@ -1230,17 +1437,17 @@ export function upsertStudyDay(input: {
 
   if (unfinishedCarryForwardTasks.length > 0) {
     const nextDay = db
-      .prepare<unknown[], StudyDayRow>("SELECT * FROM study_days WHERE date = ?")
-      .get(nextDateKey);
+      .prepare<unknown[], StudyDayRow>("SELECT * FROM study_days WHERE user_id = ? AND date = ?")
+      .get(input.userId, nextDateKey);
     const nextTasks = nextDay ? toStudyDayRecord(nextDay).tasks : [];
     const keptNextTasks = nextTasks.filter((task) => task.carriedFromDate !== input.date);
     const mergedNextTasks = [...unfinishedCarryForwardTasks, ...keptNextTasks];
 
     db.prepare(
       `
-        INSERT INTO study_days (date, target, studied, tasks, completed, rolled_from_date, updated_at)
-        VALUES (@date, @target, '', @tasks, 0, @rolled_from_date, @updated_at)
-        ON CONFLICT(date) DO UPDATE SET
+        INSERT INTO study_days (user_id, date, target, studied, tasks, completed, rolled_from_date, updated_at)
+        VALUES (@user_id, @date, @target, '', @tasks, 0, @rolled_from_date, @updated_at)
+        ON CONFLICT(user_id, date) DO UPDATE SET
           target = excluded.target,
           tasks = excluded.tasks,
           completed = excluded.completed,
@@ -1248,6 +1455,7 @@ export function upsertStudyDay(input: {
           updated_at = excluded.updated_at
       `,
     ).run({
+      user_id: input.userId,
       date: nextDateKey,
       target: mergedNextTasks.map((task) => task.text).join("\n"),
       tasks: JSON.stringify(mergedNextTasks),
@@ -1256,15 +1464,16 @@ export function upsertStudyDay(input: {
     });
   } else {
     const nextDay = db
-      .prepare<unknown[], StudyDayRow>("SELECT * FROM study_days WHERE date = ?")
-      .get(nextDateKey);
+      .prepare<unknown[], StudyDayRow>("SELECT * FROM study_days WHERE user_id = ? AND date = ?")
+      .get(input.userId, nextDateKey);
 
     if (nextDay) {
       const nextRecord = toStudyDayRecord(nextDay);
       const keptNextTasks = nextRecord.tasks.filter((task) => task.carriedFromDate !== input.date);
 
       if (keptNextTasks.length === 0 && !nextRecord.studied.trim()) {
-        db.prepare("DELETE FROM study_days WHERE date = ? AND rolled_from_date = ?").run(
+        db.prepare("DELETE FROM study_days WHERE user_id = ? AND date = ? AND rolled_from_date = ?").run(
+          input.userId,
           nextDateKey,
           input.date,
         );
@@ -1276,9 +1485,10 @@ export function upsertStudyDay(input: {
               tasks = @tasks,
               completed = @completed,
               updated_at = @updated_at
-            WHERE date = @date
+            WHERE user_id = @user_id AND date = @date
           `,
         ).run({
+          user_id: input.userId,
           date: nextDateKey,
           target: keptNextTasks.map((task) => task.text).join("\n"),
           tasks: JSON.stringify(keptNextTasks),
@@ -1289,7 +1499,9 @@ export function upsertStudyDay(input: {
     }
   }
 
-  const saved = db.prepare<unknown[], StudyDayRow>("SELECT * FROM study_days WHERE date = ?").get(input.date);
+  const saved = db
+    .prepare<unknown[], StudyDayRow>("SELECT * FROM study_days WHERE user_id = ? AND date = ?")
+    .get(input.userId, input.date);
 
   if (!saved) {
     throw new Error("The study day could not be saved.");
@@ -1298,7 +1510,7 @@ export function upsertStudyDay(input: {
   return toStudyDayRecord(saved);
 }
 
-export function insertCourseSubject(name: string) {
+export function insertCourseSubject(userId: string, name: string) {
   const trimmed = name.trim();
 
   if (!trimmed) {
@@ -1308,9 +1520,9 @@ export function insertCourseSubject(name: string) {
   const db = getDb();
   const existing = db
     .prepare<unknown[], CourseSubjectRow>(
-      "SELECT * FROM course_subjects WHERE lower(name) = lower(?) LIMIT 1",
+      "SELECT * FROM course_subjects WHERE user_id = ? AND lower(name) = lower(?) LIMIT 1",
     )
-    .get(trimmed);
+    .get(userId, trimmed);
 
   if (existing) {
     return {
@@ -1325,11 +1537,12 @@ export function insertCourseSubject(name: string) {
   const createdAt = new Date().toISOString();
   db.prepare(
     `
-      INSERT INTO course_subjects (id, name, created_at)
-      VALUES (@id, @name, @created_at)
+      INSERT INTO course_subjects (id, user_id, name, created_at)
+      VALUES (@id, @user_id, @name, @created_at)
     `,
   ).run({
     id,
+    user_id: userId,
     name: trimmed,
     created_at: createdAt,
   });
@@ -1342,7 +1555,7 @@ export function insertCourseSubject(name: string) {
   } satisfies CourseSubjectRecord;
 }
 
-export function insertCourseChapter(input: { subjectId: string; title: string }) {
+export function insertCourseChapter(userId: string, input: { subjectId: string; title: string }) {
   const title = input.title.trim();
 
   if (!title) {
@@ -1351,8 +1564,8 @@ export function insertCourseChapter(input: { subjectId: string; title: string })
 
   const db = getDb();
   const subject = db
-    .prepare<unknown[], CourseSubjectRow>("SELECT * FROM course_subjects WHERE id = ?")
-    .get(input.subjectId);
+    .prepare<unknown[], CourseSubjectRow>("SELECT * FROM course_subjects WHERE id = ? AND user_id = ?")
+    .get(input.subjectId, userId);
 
   if (!subject) {
     throw new Error("Choose a valid subject before adding a chapter.");
@@ -1394,7 +1607,7 @@ export function insertCourseChapter(input: { subjectId: string; title: string })
   } satisfies CourseChapterRecord;
 }
 
-export function updateCourseChapterProgress(input: {
+export function updateCourseChapterProgress(userId: string, input: {
   id: string;
   difficulty?: ChapterDifficulty;
   lectureDone: boolean;
@@ -1413,9 +1626,11 @@ export function updateCourseChapterProgress(input: {
         revision2_done = @revision2_done,
         revision3_done = @revision3_done
       WHERE id = @id
+        AND subject_id IN (SELECT id FROM course_subjects WHERE user_id = @user_id)
     `,
   ).run({
     id: input.id,
+    user_id: userId,
     difficulty: input.difficulty ?? null,
     lecture_done: input.lectureDone ? 1 : 0,
     revision1_done: input.revision1Done ? 1 : 0,
@@ -1424,21 +1639,50 @@ export function updateCourseChapterProgress(input: {
   });
 }
 
-export function listCourseSubjects() {
+export function deleteCourseChapter(id: string, userId: string) {
+  getDb()
+    .prepare("DELETE FROM course_chapters WHERE id = ? AND subject_id IN (SELECT id FROM course_subjects WHERE user_id = ?)")
+    .run(id, userId);
+}
+
+export function deleteCourseChapters(ids: string[], userId: string) {
+  if (ids.length === 0) {
+    return 0;
+  }
+
+  const db = getDb();
+  const deleteChapter = db.prepare(
+    "DELETE FROM course_chapters WHERE id = ? AND subject_id IN (SELECT id FROM course_subjects WHERE user_id = ?)",
+  );
+  const transaction = db.transaction((chapterIds: string[]) =>
+    chapterIds.reduce((total, id) => total + deleteChapter.run(id, userId).changes, 0),
+  );
+
+  return transaction(ids);
+}
+
+export function deleteCourseSubject(id: string, userId: string) {
+  getDb().prepare("DELETE FROM course_subjects WHERE id = ? AND user_id = ?").run(id, userId);
+}
+
+export function listCourseSubjects(userId: string) {
   const db = getDb();
   const subjects = db
     .prepare<unknown[], CourseSubjectRow>(
-      "SELECT * FROM course_subjects ORDER BY lower(name) ASC",
+      "SELECT * FROM course_subjects WHERE user_id = ? ORDER BY lower(name) ASC",
     )
-    .all();
+    .all(userId);
   const chapters = db
     .prepare<unknown[], CourseChapterRow>(
       `
-        SELECT * FROM course_chapters
-        ORDER BY datetime(created_at) ASC
+        SELECT course_chapters.*
+        FROM course_chapters
+        INNER JOIN course_subjects ON course_subjects.id = course_chapters.subject_id
+        WHERE course_subjects.user_id = ?
+        ORDER BY datetime(course_chapters.created_at) ASC
       `,
     )
-    .all()
+    .all(userId)
     .map(toCourseChapterRecord);
 
   return subjects.map<CourseSubjectRecord>((subject) => ({
@@ -1455,11 +1699,11 @@ export const defaultAppSettings: AppSettings = {
   weeklyPomodoroTarget: 10,
 };
 
-export function getAppSettings(): AppSettings {
+export function getAppSettings(userId: string): AppSettings {
   const db = getDb();
   const rows = db
-    .prepare<unknown[], { key: string; value: string }>("SELECT key, value FROM app_settings")
-    .all();
+    .prepare<unknown[], { key: string; value: string }>("SELECT key, value FROM app_settings WHERE user_id = ?")
+    .all(userId);
   const values = new Map(rows.map((row) => [row.key, row.value]));
 
   return {
@@ -1472,9 +1716,9 @@ export function getAppSettings(): AppSettings {
   };
 }
 
-export function updateAppSettings(input: Partial<AppSettings>) {
+export function updateAppSettings(userId: string, input: Partial<AppSettings>) {
   const db = getDb();
-  const current = getAppSettings();
+  const current = getAppSettings(userId);
   const next: AppSettings = {
     dailyFocusMinutes: input.dailyFocusMinutes ?? current.dailyFocusMinutes,
     weeklyReviewTarget: input.weeklyReviewTarget ?? current.weeklyReviewTarget,
@@ -1483,9 +1727,9 @@ export function updateAppSettings(input: Partial<AppSettings>) {
   const updatedAt = new Date().toISOString();
   const upsert = db.prepare(
     `
-      INSERT INTO app_settings (key, value, updated_at)
-      VALUES (@key, @value, @updated_at)
-      ON CONFLICT(key) DO UPDATE SET
+      INSERT INTO app_settings (user_id, key, value, updated_at)
+      VALUES (@user_id, @key, @value, @updated_at)
+      ON CONFLICT(user_id, key) DO UPDATE SET
         value = excluded.value,
         updated_at = excluded.updated_at
     `,
@@ -1493,6 +1737,7 @@ export function updateAppSettings(input: Partial<AppSettings>) {
   const transaction = db.transaction((settings: AppSettings) => {
     Object.entries(settings).forEach(([key, value]) => {
       upsert.run({
+        user_id: userId,
         key,
         value: String(value),
         updated_at: updatedAt,
@@ -1503,6 +1748,229 @@ export function updateAppSettings(input: Partial<AppSettings>) {
   transaction(next);
 
   return next;
+}
+
+export function createEmailVerification(input: {
+  name: string;
+  email: string;
+  passwordHash: string;
+  otpHash: string;
+  expiresAt: string;
+}) {
+  const db = getDb();
+  const now = new Date().toISOString();
+
+  db.prepare("DELETE FROM email_verifications WHERE email = ? AND consumed_at IS NULL").run(input.email);
+
+  const id = crypto.randomUUID();
+  db.prepare(
+    `
+      INSERT INTO email_verifications (
+        id, name, email, password_hash, otp_hash, expires_at, consumed_at, created_at
+      )
+      VALUES (@id, @name, @email, @password_hash, @otp_hash, @expires_at, NULL, @created_at)
+    `,
+  ).run({
+    id,
+    name: input.name,
+    email: input.email,
+    password_hash: input.passwordHash,
+    otp_hash: input.otpHash,
+    expires_at: input.expiresAt,
+    created_at: now,
+  });
+
+  return { id, email: input.email, expiresAt: input.expiresAt };
+}
+
+export function getEmailVerificationByEmail(email: string) {
+  return getDb()
+    .prepare<unknown[], EmailVerificationRow>(
+      "SELECT * FROM email_verifications WHERE email = ? AND consumed_at IS NULL ORDER BY datetime(created_at) DESC LIMIT 1",
+    )
+    .get(email);
+}
+
+export function markEmailVerificationConsumed(id: string) {
+  return getDb()
+    .prepare("UPDATE email_verifications SET consumed_at = ? WHERE id = ? AND consumed_at IS NULL")
+    .run(new Date().toISOString(), id).changes;
+}
+
+export function deleteExpiredEmailVerifications() {
+  return getDb().prepare("DELETE FROM email_verifications WHERE datetime(expires_at) <= datetime('now')").run().changes;
+}
+
+export type StoragePreference = "local" | "google-drive";
+
+export function getUserStoragePreference(userId: string): StoragePreference {
+  const row = getDb()
+    .prepare<unknown[], { value: string }>("SELECT value FROM app_settings WHERE user_id = ? AND key = 'storageProvider'")
+    .get(userId);
+
+  return row?.value === "google-drive" ? "google-drive" : "local";
+}
+
+export function updateUserStoragePreference(userId: string, provider: StoragePreference) {
+  const updatedAt = new Date().toISOString();
+  getDb()
+    .prepare(
+      `
+        INSERT INTO app_settings (user_id, key, value, updated_at)
+        VALUES (?, 'storageProvider', ?, ?)
+        ON CONFLICT(user_id, key) DO UPDATE SET
+          value = excluded.value,
+          updated_at = excluded.updated_at
+      `,
+    )
+    .run(userId, provider, updatedAt);
+
+  return getUserStoragePreference(userId);
+}
+
+export function getUserDriveConnection(userId: string) {
+  return getDb()
+    .prepare<unknown[], UserDriveConnectionRow>("SELECT * FROM user_drive_connections WHERE user_id = ?")
+    .get(userId) ?? null;
+}
+
+export function upsertUserDriveConnection(input: {
+  userId: string;
+  refreshToken: string;
+  folderId: string;
+  connectedEmail: string | null;
+}) {
+  const now = new Date().toISOString();
+  getDb()
+    .prepare(
+      `
+        INSERT INTO user_drive_connections (
+          user_id, refresh_token, folder_id, connected_email, connected_at, updated_at
+        )
+        VALUES (@user_id, @refresh_token, @folder_id, @connected_email, @connected_at, @updated_at)
+        ON CONFLICT(user_id) DO UPDATE SET
+          refresh_token = excluded.refresh_token,
+          folder_id = excluded.folder_id,
+          connected_email = excluded.connected_email,
+          updated_at = excluded.updated_at
+      `,
+    )
+    .run({
+      user_id: input.userId,
+      refresh_token: input.refreshToken,
+      folder_id: input.folderId,
+      connected_email: input.connectedEmail,
+      connected_at: now,
+      updated_at: now,
+    });
+}
+
+export function deleteUserDriveConnection(userId: string) {
+  return getDb().prepare("DELETE FROM user_drive_connections WHERE user_id = ?").run(userId).changes;
+}
+
+export function createUser(input: {
+  id?: string;
+  name: string;
+  email: string;
+  passwordHash: string;
+}) {
+  const db = getDb();
+  const id = input.id ?? crypto.randomUUID();
+  const createdAt = new Date().toISOString();
+
+  db.prepare(
+    `
+      INSERT INTO users (id, name, email, password_hash, created_at, last_signed_in_at)
+      VALUES (@id, @name, @email, @password_hash, @created_at, NULL)
+    `,
+  ).run({
+    id,
+    name: input.name,
+    email: input.email.toLowerCase(),
+    password_hash: input.passwordHash,
+    created_at: createdAt,
+  });
+
+  return getUserById(id);
+}
+
+export function getUserByEmail(email: string) {
+  const db = getDb();
+  const row = db
+    .prepare<[string], UserRow>("SELECT * FROM users WHERE email = ?")
+    .get(email.toLowerCase());
+
+  return row ?? null;
+}
+
+export function getUserById(id: string) {
+  const db = getDb();
+  const row = db.prepare<[string], UserRow>("SELECT * FROM users WHERE id = ?").get(id);
+
+  return row ? toAccountUser(row) : null;
+}
+
+export function updateUserPasswordHash(userId: string, passwordHash: string) {
+  return getDb()
+    .prepare("UPDATE users SET password_hash = ? WHERE id = ?")
+    .run(passwordHash, userId).changes;
+}
+
+export function getAccountUserBySessionTokenHash(tokenHash: string) {
+  const db = getDb();
+  const row = db
+    .prepare<[string, string], SessionUserRow>(
+      `
+        SELECT
+          users.*,
+          user_sessions.id AS session_id,
+          user_sessions.expires_at AS expires_at
+        FROM user_sessions
+        JOIN users ON users.id = user_sessions.user_id
+        WHERE user_sessions.token_hash = ?
+          AND user_sessions.expires_at > ?
+      `,
+    )
+    .get(tokenHash, new Date().toISOString());
+
+  return row ? toAccountUser(row) : null;
+}
+
+export function insertUserSession(input: {
+  userId: string;
+  tokenHash: string;
+  expiresAt: string;
+}) {
+  const db = getDb();
+  const now = new Date().toISOString();
+
+  db.prepare(
+    `
+      INSERT INTO user_sessions (id, user_id, token_hash, expires_at, created_at)
+      VALUES (@id, @user_id, @token_hash, @expires_at, @created_at)
+    `,
+  ).run({
+    id: crypto.randomUUID(),
+    user_id: input.userId,
+    token_hash: input.tokenHash,
+    expires_at: input.expiresAt,
+    created_at: now,
+  });
+
+  db.prepare("UPDATE users SET last_signed_in_at = ? WHERE id = ?").run(now, input.userId);
+}
+
+export function deleteUserSessionByTokenHash(tokenHash: string) {
+  getDb().prepare("DELETE FROM user_sessions WHERE token_hash = ?").run(tokenHash);
+}
+
+export function deleteUserSessionsByUserId(userId: string) {
+  return getDb().prepare("DELETE FROM user_sessions WHERE user_id = ?").run(userId).changes;
+}
+
+export function deleteExpiredUserSessions() {
+  getDb().prepare("DELETE FROM user_sessions WHERE expires_at <= ?").run(new Date().toISOString());
 }
 
 const sampleMarker = "[Sample]";

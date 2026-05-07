@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { requireCurrentAccountUser } from "@/lib/auth";
 import { createMaterial } from "@/lib/materials";
 import {
   materialCategories,
@@ -10,6 +11,7 @@ export const runtime = "nodejs";
 
 export async function POST(request: Request) {
   try {
+    const user = await requireCurrentAccountUser();
     const formData = await request.formData();
     const title = String(formData.get("title") ?? "");
     const subject = String(formData.get("subject") ?? "");
@@ -29,6 +31,7 @@ export async function POST(request: Request) {
     }
 
     const material = await createMaterial({
+      userId: user.id,
       title,
       subject,
       category: category as MaterialCategory,

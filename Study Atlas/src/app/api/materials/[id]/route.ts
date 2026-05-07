@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { requireCurrentAccountUser } from "@/lib/auth";
 import { removeMaterial } from "@/lib/materials";
 
 export const runtime = "nodejs";
@@ -9,8 +10,9 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
+    const user = await requireCurrentAccountUser();
     const { id } = await params;
-    removeMaterial(id);
+    await removeMaterial(user.id, id);
     return NextResponse.json({ ok: true });
   } catch (error) {
     return NextResponse.json(

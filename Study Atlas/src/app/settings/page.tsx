@@ -1,14 +1,36 @@
 import { Palette, SlidersHorizontal, Sparkles } from "lucide-react";
+import { redirect } from "next/navigation";
 
 import { AppShell } from "@/components/app-shell";
 import { NavOrderManager } from "@/components/app-nav";
 import { SettingsTargetForm } from "@/components/settings-target-form";
-import { getSettingsData } from "@/lib/materials";
+import { StoragePreferenceCard } from "@/components/storage-preference-card";
+import { getCurrentAccountUser } from "@/lib/auth";
+import { getUserDriveConnection, getUserStoragePreference } from "@/lib/db";
+import { getSettingsDataForUser } from "@/lib/materials";
 
 export const dynamic = "force-dynamic";
 
-export default function SettingsPage() {
-  const settings = getSettingsData();
+export default async function SettingsPage() {
+  const user = await getCurrentAccountUser();
+
+  if (!user) {
+    redirect("/account");
+  }
+
+  const settings = await getSettingsDataForUser(user.id);
+  const driveConnection = getUserDriveConnection(user.id);
+  const storage = {
+    preference: getUserStoragePreference(user.id),
+    drive: driveConnection
+      ? {
+          connected: true as const,
+          email: driveConnection.connected_email,
+          folderId: driveConnection.folder_id,
+          connectedAt: driveConnection.connected_at,
+        }
+      : { connected: false as const },
+  };
 
   return (
     <AppShell
@@ -58,6 +80,8 @@ export default function SettingsPage() {
               Theme switching already lives in the side panel. These presets give us a clean place to add deeper color and density controls next.
             </p>
           </section>
+
+          <StoragePreferenceCard initial={storage} />
 
           <section className="rounded-[1.5rem] border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] p-5 shadow-[0_18px_50px_var(--shadow-color)]">
             <div className="flex items-center gap-3">

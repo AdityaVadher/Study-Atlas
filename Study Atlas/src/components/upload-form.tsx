@@ -3,9 +3,7 @@
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
-import type { FolderRecord } from "@/lib/types";
-
-export function UploadForm({ folders = [] }: { folders?: FolderRecord[] }) {
+export function UploadForm() {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
   const [error, setError] = useState<string | null>(null);
@@ -19,6 +17,9 @@ export function UploadForm({ folders = [] }: { folders?: FolderRecord[] }) {
       onSubmit={(event) => {
         event.preventDefault();
         const formData = new FormData(event.currentTarget);
+        const subject = String(formData.get("subject") ?? "").trim();
+        formData.set("folderName", subject);
+        formData.delete("folderId");
         setError(null);
         startTransition(() => {
           void fetch("/api/materials", {
@@ -47,42 +48,37 @@ export function UploadForm({ folders = [] }: { folders?: FolderRecord[] }) {
       }}
     >
       <div className="grid gap-4 md:grid-cols-2">
-        <input
-          name="title"
-          required
-          placeholder="NCERT Biology Class 12"
-          className="rounded-2xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] px-4 py-3 text-sm outline-none"
-        />
-        <input
-          name="subject"
-          placeholder="Biology"
-          className="rounded-2xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] px-4 py-3 text-sm outline-none"
-        />
+        <label className="grid gap-2">
+          <span className="text-xs font-bold uppercase tracking-[0.18em] text-[color:var(--muted)]">
+            Subject name
+          </span>
+          <input
+            name="subject"
+            required
+            placeholder="Financial Reporting"
+            className="rounded-2xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] px-4 py-3 text-sm outline-none focus:border-[color:var(--accent)]"
+          />
+        </label>
+        <label className="grid gap-2">
+          <span className="text-xs font-bold uppercase tracking-[0.18em] text-[color:var(--muted)]">
+            Book / PDF name
+          </span>
+          <input
+            name="title"
+            required
+            placeholder="Ind AS 115 Study Material"
+            className="rounded-2xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] px-4 py-3 text-sm outline-none focus:border-[color:var(--accent)]"
+          />
+        </label>
       </div>
-      <div className="grid gap-4 md:grid-cols-2">
-        <select
-          name="folderId"
-          defaultValue=""
-          className="rounded-2xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] px-4 py-3 text-sm outline-none"
-        >
-          <option value="">No folder / new folder below</option>
-          {folders.map((folder) => (
-            <option key={folder.id} value={folder.id}>
-              {folder.name}
-            </option>
-          ))}
-        </select>
-        <input
-          name="folderName"
-          placeholder="New folder, e.g. FR Chapter 1"
-          className="rounded-2xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] px-4 py-3 text-sm outline-none"
-        />
+      <div className="rounded-2xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] px-4 py-3 text-sm leading-6 text-[color:var(--muted)]">
+        The subject is used as the folder automatically. If the subject folder does not exist, Study Atlas creates it.
       </div>
       <div className="grid gap-4 md:grid-cols-[0.8fr_1.2fr]">
         <select
           name="category"
           defaultValue="textbook"
-          className="rounded-2xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] px-4 py-3 text-sm outline-none"
+          className="rounded-2xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] px-4 py-3 text-sm outline-none focus:border-[color:var(--accent)]"
         >
           <option value="textbook">Textbook</option>
           <option value="past-paper">Past Paper</option>
@@ -109,8 +105,7 @@ export function UploadForm({ folders = [] }: { folders?: FolderRecord[] }) {
       ) : null}
       <div className="flex items-center justify-between gap-4">
         <p className="text-sm leading-6 text-[color:var(--muted)]">
-          PDFs and scans are parsed, then routed into summaries, flashcards, notes,
-          and topic intelligence.
+          Upload a PDF/scan or paste text. Study Atlas routes it into summaries, flashcards, notes, and topic intelligence.
         </p>
         <button
           type="submit"

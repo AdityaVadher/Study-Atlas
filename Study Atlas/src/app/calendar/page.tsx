@@ -1,11 +1,20 @@
+import { redirect } from "next/navigation";
+
 import { AppShell } from "@/components/app-shell";
 import { CalendarHeatmap } from "@/components/calendar-heatmap";
-import { getReviewCalendarData } from "@/lib/materials";
+import { getCurrentAccountUser } from "@/lib/auth";
+import { getReviewCalendarDataForUser } from "@/lib/materials";
 
 export const dynamic = "force-dynamic";
 
-export default function CalendarPage() {
-  const calendar = getReviewCalendarData();
+export default async function CalendarPage() {
+  const user = await getCurrentAccountUser();
+
+  if (!user) {
+    redirect("/account");
+  }
+
+  const calendar = await getReviewCalendarDataForUser(user.id);
 
   return (
     <AppShell

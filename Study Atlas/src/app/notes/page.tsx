@@ -1,19 +1,30 @@
+import { redirect } from "next/navigation";
+
 import { AppShell } from "@/components/app-shell";
 import { LectureNoteForm } from "@/components/lecture-note-form";
 import { NotesWorkspace } from "@/components/notes-workspace";
-import { getNotesPageData } from "@/lib/materials";
+import { getCurrentAccountUser } from "@/lib/auth";
+import { getNotesPageDataForUser } from "@/lib/materials";
 import { ChevronDown, UploadCloud } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
-export default function NotesPage() {
-  const data = getNotesPageData();
+export default async function NotesPage() {
+  const user = await getCurrentAccountUser();
+
+  if (!user) {
+    redirect("/account");
+  }
+
+  const data = await getNotesPageDataForUser(user.id);
+  const activeProvider =
+    data.llm.providers.find((provider) => provider.provider === data.llm.provider)?.label ?? "LLM";
 
   return (
     <AppShell
       title="Notebook, not note cards."
       description="Generated notes now read like a clean study document, with files on the left and the selected note on the right."
-      badge={data.llm.connected ? `Gemini ready · ${data.llm.model}` : "Local mode"}
+      badge={data.llm.connected ? `${activeProvider} ready · ${data.llm.model}` : "Local mode"}
     >
       <NotesWorkspace guides={data.guides} lectureNotes={data.lectureNotes} />
 
@@ -37,14 +48,7 @@ export default function NotesPage() {
           </div>
         </summary>
         <div className="border-t border-[color:var(--border-soft)] px-5 pb-5 pt-4">
-          <div className="grid gap-6 xl:grid-cols-[0.8fr_1.2fr]">
-            <div>
-              <p className="text-sm leading-6 text-[color:var(--muted)]">
-                Store lecture files locally, attach Google Drive links, and keep them reachable in the notebook file list.
-              </p>
-            </div>
-            <LectureNoteForm folders={data.folders} materials={data.materials} />
-          </div>
+          <LectureNoteForm folders={data.folders} materials={data.materials} />
         </div>
       </details>
     </AppShell>

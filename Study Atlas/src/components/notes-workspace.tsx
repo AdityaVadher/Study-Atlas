@@ -11,9 +11,10 @@ import {
   PencilLine,
   RefreshCw,
   Search,
+  Trash2,
   X,
 } from "lucide-react";
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
 import { NotebookEditor } from "@/components/notebook-editor";
@@ -29,6 +30,10 @@ function sourceIndex(text: string, index: number) {
 
 function cleanFileName(title: string) {
   return title.replace(/[^\w.-]+/g, "_").replace(/_+/g, "_");
+}
+
+function isPdfNote(note: LectureNoteRecord) {
+  return note.mimeType === "application/pdf" || note.fileName?.toLowerCase().endsWith(".pdf");
 }
 
 function titleCase(value: string) {
@@ -144,6 +149,8 @@ export function NotesWorkspace({
         : null,
     [activeDoc, lectureNotes],
   );
+  const activeLectureFileUrl = activeLecture?.localPath ? "/api/lecture-notes/" + activeLecture.id : null;
+  const activeLectureIsPdf = activeLecture ? isPdfNote(activeLecture) : false;
   const normalizedSearch = search.trim().toLowerCase();
   const filteredGuides = useMemo(
     () =>
@@ -161,6 +168,49 @@ export function NotesWorkspace({
         : lectureNotes,
     [lectureNotes, normalizedSearch],
   );
+  const liveActivity = useMemo(
+    () =>
+      [
+        ...guides.map((guide) => ({
+          id: `guide-${guide.materialId}`,
+          type: "guide" as const,
+          doc: { type: "guide" as const, id: guide.materialId },
+          title: guide.materialTitle,
+          detail: "Generated study notes",
+          createdAt: "",
+        })),
+        ...lectureNotes.map((note) => ({
+          id: `lecture-${note.id}`,
+          type: "lecture" as const,
+          doc: { type: "lecture" as const, id: note.id },
+          title: note.title,
+          detail: note.folderName ?? "Lecture upload",
+          createdAt: note.createdAt,
+        })),
+      ]
+        .filter((item) => item.title.toLowerCase().includes(normalizedSearch))
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+        .slice(0, 12),
+    [guides, lectureNotes, normalizedSearch],
+  );
+
+  function closeWorkspace() {
+    setActiveDoc(null);
+    setIsEditing(false);
+    setIsFilePanePinned(false);
+    setIsFilePaneHovered(false);
+  }
+
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        closeWorkspace();
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  });
 
   function regenerateNotes(materialId: string) {
     setError(null);
@@ -230,6 +280,42 @@ export function NotesWorkspace({
     });
   }
 
+  function deleteActiveNote() {
+    if (!activeGuide && !activeLecture) {
+      return;
+    }
+
+    const title = activeGuide?.materialTitle ?? activeLecture?.title ?? "this note";
+    let endpoint = "";
+
+    if (activeGuide) {
+      endpoint = `/api/notebooks/${activeGuide.materialId}`;
+    } else if (activeLecture) {
+      endpoint = `/api/lecture-notes/${activeLecture.id}`;
+    }
+
+    if (!window.confirm(`Delete ${title}?`)) {
+      return;
+    }
+
+    setError(null);
+    startTransition(() => {
+      void fetch(endpoint, { method: "DELETE" })
+        .then(async (response) => {
+          if (!response.ok) {
+            const payload = (await response.json().catch(() => null)) as { error?: string } | null;
+            throw new Error(payload?.error ?? "Note delete failed.");
+          }
+          setActiveDoc(null);
+          setIsEditing(false);
+          router.refresh();
+        })
+        .catch((deleteError: unknown) => {
+          setError(deleteError instanceof Error ? deleteError.message : "Note delete failed.");
+        });
+    });
+  }
+
   function setAllOutlineItems(open: boolean) {
     setOutlineDefaultOpen(open);
     setOutlineOpenState({});
@@ -244,32 +330,78 @@ export function NotesWorkspace({
   }
 
   return (
-    <section className="flex h-[min(820px,calc(100vh-8rem))] min-h-[620px] flex-col overflow-hidden rounded-[1.25rem] border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] text-[color:var(--foreground)] shadow-[0_24px_70px_var(--shadow-color)]">
-      <div className="shrink-0 flex items-center justify-between border-b border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] px-4 py-3">
-        <div className="inline-flex rounded-xl bg-[color:var(--panel)] p-1">
-          {[
-            ["live", "Live Activity"],
-            ["all", "All Files"],
-          ].map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => setFileTab(value as "live" | "all")}
-              className={`rounded-lg px-5 py-2 text-sm font-semibold transition ${
-                fileTab === value
-                  ? "bg-[color:var(--panel-strong)] shadow-sm"
-                  : "text-[color:var(--muted)] hover:text-[color:var(--foreground)]"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
+    <section className="flex h-[min(880px,calc(100vh-5.5rem))] min-h-[560px] flex-col overflow-hidden rounded-[1.25rem] border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] text-[color:var(--foreground)] shadow-[0_24px_70px_var(--shadow-color)]">
+      <div className="shrink-0 flex items-center justify-between gap-4 border-b border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] px-3 py-2">
+        <div className="flex min-w-0 flex-1 items-center gap-4">
+          <div className="inline-flex shrink-0 rounded-xl bg-[color:var(--panel)] p-1">
+            {[
+              ["live", "Live Activity"],
+              ["all", "All Files"],
+            ].map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => setFileTab(value as "live" | "all")}
+                className={`rounded-lg px-5 py-2 text-sm font-semibold transition ${
+                  fileTab === value
+                    ? "bg-[color:var(--panel-strong)] shadow-sm"
+                    : "text-[color:var(--muted)] hover:text-[color:var(--foreground)]"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {activeGuide || activeLecture ? (
+            <div className="flex min-w-0 items-center gap-3 border-l border-[color:var(--border-soft)] pl-4">
+              <div className="min-w-0">
+                <p className="text-[0.65rem] font-bold uppercase tracking-[0.18em] text-[color:var(--muted)]">
+                  {activeGuide ? `${activeGuide.category} notes` : activeLecture?.folderName ?? "Lecture note"}
+                </p>
+                <h2 className="truncate text-sm font-semibold text-[color:var(--foreground)]">
+                  {activeGuide?.materialTitle ?? activeLecture?.title}
+                </h2>
+              </div>
+              {activeLectureFileUrl ? (
+                <a
+                  href={activeLectureFileUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="shrink-0 rounded-full border border-[color:var(--border-soft)] bg-[color:var(--panel)] px-3 py-1.5 text-xs font-semibold"
+                >
+                  Open file
+                </a>
+              ) : null}
+              {activeLecture?.driveUrl ? (
+                <a
+                  href={activeLecture.driveUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="shrink-0 rounded-full border border-[color:var(--border-soft)] bg-[color:var(--panel)] px-3 py-1.5 text-xs font-semibold"
+                >
+                  Open Drive
+                </a>
+              ) : null}
+            </div>
+          ) : null}
         </div>
-        <div className="flex items-center gap-3 text-[color:var(--muted)]">
-          <span className="rounded-md bg-[color:var(--panel)] px-2 py-1 text-xs font-semibold">
+        <div className="flex shrink-0 items-center gap-3 text-[color:var(--muted)]">
+          <button
+            type="button"
+            onClick={closeWorkspace}
+            className="rounded-md bg-[color:var(--panel)] px-2 py-1 text-xs font-semibold transition hover:text-[color:var(--foreground)]"
+          >
             Esc
-          </span>
-          <X className="h-5 w-5" />
+          </button>
+          <button
+            type="button"
+            onClick={closeWorkspace}
+            className="rounded-lg p-1 transition hover:bg-[color:var(--panel)] hover:text-[color:var(--foreground)]"
+            aria-label="Close notes workspace"
+            title="Close notes workspace"
+          >
+            <X className="h-5 w-5" />
+          </button>
         </div>
       </div>
 
@@ -303,7 +435,56 @@ export function NotesWorkspace({
             </div>
           )}
 
-          <div className={isFilePaneExpanded ? "mt-5 min-h-0 flex-1 overflow-y-auto pr-1" : "mt-4 grid justify-items-center gap-3"}>
+          <div className={isFilePaneExpanded ? "mt-3 min-h-0 flex-1 overflow-y-auto pr-1" : "mt-3 grid justify-items-center gap-3"}>
+            {fileTab === "live" ? (
+              <>
+                <div className="flex items-center gap-2 px-2">
+                  <RefreshCw className="h-5 w-5 text-[color:var(--accent)]" />
+                  {isFilePaneExpanded ? (
+                    <p className="text-xs font-bold uppercase tracking-[0.18em] text-[color:var(--muted)]">Recent activity</p>
+                  ) : null}
+                </div>
+                <div className={isFilePaneExpanded ? "mt-3 grid gap-2" : "grid gap-3"}>
+                  {liveActivity.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        setActiveDoc(item.doc);
+                        setIsEditing(false);
+                      }}
+                      title={item.title}
+                      className={`flex w-full items-center rounded-xl text-left transition ${
+                        isFilePaneExpanded ? "gap-3 px-3 py-2.5" : "justify-center p-3"
+                      } ${
+                        activeDoc?.type === item.doc.type && activeDoc.id === item.doc.id
+                          ? "bg-[color:var(--accent-soft)] text-[color:var(--accent)]"
+                          : "hover:bg-[color:var(--panel-strong)]"
+                      }`}
+                    >
+                      {item.type === "guide" ? (
+                        <FileText className="h-5 w-5 shrink-0 text-[color:var(--accent)]" />
+                      ) : (
+                        <BookOpen className="h-5 w-5 shrink-0 text-[color:var(--accent)]" />
+                      )}
+                      {isFilePaneExpanded ? (
+                        <span>
+                          <span className="line-clamp-1 text-sm font-semibold leading-5 text-[color:var(--foreground)]">
+                            {item.title}
+                          </span>
+                          <span className="mt-0.5 block text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-[color:var(--muted)]">
+                            {item.detail}
+                          </span>
+                        </span>
+                      ) : (
+                        <span className="sr-only">{item.title}</span>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <>
             <div className="flex items-center gap-2 px-2">
               <FolderOpen className="h-5 w-5 text-[color:var(--accent)]" />
               {isFilePaneExpanded ? (
@@ -398,6 +579,8 @@ export function NotesWorkspace({
                 </p>
               ) : null}
             </div>
+              </>
+            )}
           </div>
 
           <button
@@ -415,7 +598,7 @@ export function NotesWorkspace({
         </aside>
 
         <main className="flex min-h-0 min-w-0 flex-col bg-[color:var(--panel-strong)]">
-          <div className="z-10 shrink-0 flex items-center justify-between gap-3 border-b border-[color:var(--border-soft)] bg-[color:var(--panel-strong)]/95 px-5 py-3 backdrop-blur">
+          <div className="z-10 shrink-0 flex items-center justify-between gap-3 border-b border-[color:var(--border-soft)] bg-[color:var(--panel-strong)]/95 px-4 py-2 backdrop-blur">
             <div className="flex items-center gap-4">
               <button
                 type="button"
@@ -444,6 +627,16 @@ export function NotesWorkspace({
               >
                 <Copy className="h-5 w-5" />
               </button>
+              <button
+                type="button"
+                onClick={deleteActiveNote}
+                disabled={!activeGuide && !activeLecture}
+                className="rounded-lg p-2 text-rose-500 transition hover:bg-rose-500/10 disabled:opacity-40"
+                aria-label="Delete note"
+                title="Delete note"
+              >
+                <Trash2 className="h-5 w-5" />
+              </button>
             </div>
             <button
               type="button"
@@ -456,7 +649,7 @@ export function NotesWorkspace({
             </button>
           </div>
 
-          <article className="mx-auto min-h-0 w-full max-w-[980px] flex-1 overflow-y-auto px-6 py-10 sm:px-10">
+          <article className={`min-h-0 w-full flex-1 overflow-y-auto ${activeLecture ? "px-4 py-4" : "mx-auto max-w-[1040px] px-5 py-4 sm:px-8"}`}>
           {activeGuide ? (
             <div>
               <div className="flex flex-wrap items-start justify-between gap-4">
@@ -464,7 +657,7 @@ export function NotesWorkspace({
                   <p className="text-xs font-semibold uppercase tracking-[0.24em] text-[color:var(--muted)]">
                     {activeGuide.category} notes
                   </p>
-                  <h1 className="mt-6 text-3xl font-bold leading-tight tracking-tight text-[color:var(--foreground)] sm:text-4xl">
+                  <h1 className="mt-2 text-3xl font-bold leading-tight tracking-tight text-[color:var(--foreground)] sm:text-4xl">
                     {activeGuide.materialTitle}
                   </h1>
                 </div>
@@ -481,7 +674,7 @@ export function NotesWorkspace({
 
               {activeGenerationId === activeGuide.materialId ? (
                 <p className="mt-5 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--accent-soft)] px-4 py-3 text-sm text-[color:var(--accent)]">
-                  Gemini is rebuilding this into fuller exam-style notes.
+                  Your connected LLM provider is rebuilding this into fuller exam-style notes.
                 </p>
               ) : null}
               {error ? (
@@ -491,7 +684,7 @@ export function NotesWorkspace({
               ) : null}
 
               {isEditing ? (
-                <div className="mt-8">
+                <div className="mt-4">
                   <NotebookEditor
                     key={activeGuide.materialId}
                     materialId={activeGuide.materialId}
@@ -501,7 +694,7 @@ export function NotesWorkspace({
                 </div>
               ) : (
                 <>
-                  <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
                     <p className="text-xs font-bold uppercase tracking-[0.22em] text-[color:var(--muted)]">
                       Threaded outline
                     </p>
@@ -523,7 +716,7 @@ export function NotesWorkspace({
                     </div>
                   </div>
 
-                  <div className="mt-6 border-l-2 border-[color:var(--border-soft)] pl-6">
+                  <div className="mt-4 border-l-2 border-[color:var(--border-soft)] pl-5">
                     <details
                       open={isOutlineItemOpen("summary")}
                       onToggle={(event) => setOutlineItemOpen("summary", event.currentTarget.open)}
@@ -639,35 +832,26 @@ export function NotesWorkspace({
           ) : null}
 
           {activeLecture ? (
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.24em] text-[color:var(--muted)]">
-                {activeLecture.folderName ?? "Lecture note"}
-              </p>
-              <h1 className="mt-6 text-3xl font-bold leading-tight tracking-tight text-[color:var(--foreground)] sm:text-4xl">{activeLecture.title}</h1>
-              <div className="mt-8 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] p-5">
-                <p className="text-base leading-7 text-[color:var(--foreground-soft)]">
-                  {activeLecture.preview}
-                </p>
-                <p className="mt-4 text-sm text-[color:var(--muted)]">
-                  {activeLecture.materialTitle ? `Linked to ${activeLecture.materialTitle}` : "No textbook link"}
-                  {activeLecture.fileName ? ` · ${activeLecture.fileName}` : ""}
-                </p>
-                {activeLecture.driveUrl ? (
-                  <a
-                    href={activeLecture.driveUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="mt-5 inline-flex rounded-full bg-[color:var(--accent)] px-5 py-3 text-sm font-semibold text-white"
-                  >
-                    Open Google Drive note
-                  </a>
-                ) : null}
-              </div>
+            <div className="flex min-h-full flex-col">
+              {activeLectureFileUrl && activeLectureIsPdf ? (
+                <div className="min-h-[720px] flex-1 overflow-hidden rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel)]">
+                  <iframe
+                    src={activeLectureFileUrl}
+                    title={activeLecture.fileName ?? activeLecture.title}
+                    className="h-[min(80vh,860px)] min-h-[720px] w-full bg-white"
+                  />
+                </div>
+              ) : (
+                <div className="rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] p-5">
+                  <p className="text-base leading-7 text-[color:var(--foreground-soft)]">
+                    {activeLecture.preview}
+                  </p>
+                </div>
+              )}
             </div>
           ) : null}
-
           {!activeGuide && !activeLecture ? (
-            <div className="grid min-h-[540px] place-items-center text-center">
+            <div className="grid min-h-[360px] place-items-center text-center">
               <div>
                 <h3 className="text-xl font-semibold">No notes yet</h3>
                 <p className="mt-2 text-sm text-[color:var(--muted)]">

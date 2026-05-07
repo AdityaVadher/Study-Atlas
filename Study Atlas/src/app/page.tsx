@@ -10,11 +10,13 @@ import {
   Trophy,
 } from "lucide-react";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 
 import { AppShell } from "@/components/app-shell";
 import { GoogleReminderCard } from "@/components/google-reminder-card";
 import { ActivityRingsPanel, WeeklyActivityExplorer } from "@/components/overview-interactive";
-import { getOverviewData } from "@/lib/materials";
+import { getCurrentAccountUser } from "@/lib/auth";
+import { getOverviewDataForUser } from "@/lib/materials";
 
 export const dynamic = "force-dynamic";
 
@@ -75,8 +77,17 @@ function ProgressBar({
   );
 }
 
-export default function Home() {
-  const data = getOverviewData();
+export default async function Home() {
+  const user = await getCurrentAccountUser();
+
+  if (!user) {
+    redirect("/account");
+  }
+
+  const data = await getOverviewDataForUser(user.id);
+  const activeProvider =
+    data.dashboard.llm.providers.find((provider) => provider.provider === data.dashboard.llm.provider)
+      ?.label ?? "LLM";
   const stats = data.dashboard.stats;
   const calendar = data.calendar;
   const courseTrack = data.courseTrack;
@@ -251,7 +262,7 @@ export default function Home() {
     <AppShell
       title="Overview analytics."
       description="Progress, cards, focus sessions, tasks, and exam signals in one compact board."
-      badge={data.dashboard.llm.connected ? `Gemini ready · ${data.dashboard.llm.model}` : "Local mode"}
+      badge={data.dashboard.llm.connected ? `${activeProvider} ready · ${data.dashboard.llm.model}` : "Local mode"}
     >
       <section className="rounded-[1.65rem] border border-white/10 bg-[#050608] p-4 text-white shadow-[0_24px_80px_rgba(0,0,0,0.32)] lg:p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">

@@ -1,13 +1,26 @@
+import { redirect } from "next/navigation";
+
 import { AppShell } from "@/components/app-shell";
 import { LibraryActions } from "@/components/library-actions";
 import { UploadForm } from "@/components/upload-form";
-import { getCourseTrackData, getLibraryPageData } from "@/lib/materials";
+import { getCurrentAccountUser } from "@/lib/auth";
+import { getCourseTrackDataForUser, getLibraryPageDataForUser } from "@/lib/materials";
 
 export const dynamic = "force-dynamic";
 
-export default function LibraryPage() {
-  const data = getLibraryPageData();
-  const courseTrack = getCourseTrackData();
+export default async function LibraryPage() {
+  const user = await getCurrentAccountUser();
+
+  if (!user) {
+    redirect("/account");
+  }
+
+  const [data, courseTrack] = await Promise.all([
+    getLibraryPageDataForUser(user.id),
+    getCourseTrackDataForUser(user.id),
+  ]);
+  const activeProvider =
+    data.llm.providers.find((provider) => provider.provider === data.llm.provider)?.label ?? "LLM";
   const groupedMaterials = data.materials.reduce<Record<string, typeof data.materials>>(
     (groups, material) => {
       const key = material.folderName ?? "Unfiled";
@@ -21,13 +34,13 @@ export default function LibraryPage() {
     <AppShell
       title="Book database and exam intelligence."
       description="Keep your source material in one place and let the app surface which topics deserve a second look."
-      badge={data.llm.connected ? `Gemini ready · ${data.llm.model}` : "Local mode"}
+      badge={data.llm.connected ? `${activeProvider} ready · ${data.llm.model}` : "Local mode"}
     >
       <div className="grid gap-6 xl:grid-cols-[0.9fr_1.1fr]">
         <section className="rounded-[2rem] border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] p-6">
           <h3 className="text-2xl font-semibold">Add to the database</h3>
           <div className="mt-5">
-            <UploadForm folders={data.folders} />
+            <UploadForm />
           </div>
         </section>
 

@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
-import { saveNotebookHtml } from "@/lib/materials";
+import { requireCurrentAccountUser } from "@/lib/auth";
+import { removeNotebookNotes, saveNotebookHtml } from "@/lib/materials";
 
 export const runtime = "nodejs";
 
@@ -14,13 +15,31 @@ export async function PATCH(
   { params }: { params: Promise<{ materialId: string }> },
 ) {
   try {
+    const user = await requireCurrentAccountUser();
     const { materialId } = await params;
     const body = saveNotebookSchema.parse(await request.json());
-    saveNotebookHtml({ materialId, html: body.html });
+    await saveNotebookHtml(user.id, { materialId, html: body.html });
     return NextResponse.json({ ok: true });
   } catch (error) {
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Notebook could not be saved." },
+      { status: 400 },
+    );
+  }
+}
+
+export async function DELETE(
+  _request: Request,
+  { params }: { params: Promise<{ materialId: string }> },
+) {
+  try {
+    const user = await requireCurrentAccountUser();
+    const { materialId } = await params;
+    await removeNotebookNotes(user.id, materialId);
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : "Notebook could not be deleted." },
       { status: 400 },
     );
   }

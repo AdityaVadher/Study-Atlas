@@ -2,14 +2,16 @@ import "server-only";
 
 import { GoogleGenAI } from "@google/genai";
 
+import { getProviderApiKey, getProviderModel, hasProviderKey } from "@/lib/llm-providers";
+
 let client: GoogleGenAI | null = null;
 
 export function hasGeminiKey() {
-  return Boolean(process.env.GEMINI_API_KEY?.trim());
+  return hasProviderKey("gemini");
 }
 
 export function getGeminiModel() {
-  return process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
+  return getProviderModel("gemini");
 }
 
 export function getGeminiClient() {
@@ -19,7 +21,7 @@ export function getGeminiClient() {
 
   if (!client) {
     client = new GoogleGenAI({
-      apiKey: process.env.GEMINI_API_KEY,
+      apiKey: getProviderApiKey("gemini"),
     });
   }
 

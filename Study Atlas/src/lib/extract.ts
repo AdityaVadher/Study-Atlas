@@ -1,29 +1,17 @@
 import "server-only";
 
-import { mkdir, writeFile } from "node:fs/promises";
+import { unlink, writeFile } from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 
 import { PDFParse } from "pdf-parse";
 import { createWorker } from "tesseract.js";
 
-import { getUploadsDirectory } from "@/lib/db";
+import { storeObject } from "@/lib/storage";
 
 function extensionForFile(file: File) {
   const extension = path.extname(file.name);
   return extension || ".bin";
-}
-
-async function saveUploadedFile(file: File, buffer: Buffer) {
-  const uploadDirectory = getUploadsDirectory();
-  await mkdir(uploadDirectory, { recursive: true });
-
-  const filePath = path.join(
-    uploadDirectory,
-    `${crypto.randomUUID()}${extensionForFile(file)}`,
-  );
-
-  await writeFile(filePath, buffer);
-  return filePath;
 }
 
 async function ocrImages(images: string[]) {
@@ -67,7 +55,7 @@ async function extractPdfText(buffer: Buffer) {
   }
 }
 
-async function extractTextFromFile(file: File, buffer: Buffer, filePath: string) {
+async function extractTextFromFile(file: File, buffer: Buffer) {
   const mimeType = file.type.toLowerCase();
 
   if (mimeType === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")) {
@@ -75,7 +63,17 @@ async function extractTextFromFile(file: File, buffer: Buffer, filePath: string)
   }
 
   if (mimeType.startsWith("image/")) {
-    return ocrImages([filePath]);
+    const temporaryPath = path.join(
+      /* turbopackIgnore: true */ os.tmpdir(),
+      `${crypto.randomUUID()}${extensionForFile(file)}`,
+    );
+
+    try {
+      await writeFile(temporaryPath, buffer);
+      return await ocrImages([temporaryPath]);
+    } finally {
+      await unlink(temporaryPath).catch(() => {});
+    }
   }
 
   if (
@@ -110,13 +108,18 @@ export async function extractTextFromSubmission(input: {
   }
 
   const buffer = Buffer.from(await input.file.arrayBuffer());
-  const filePath = await saveUploadedFile(input.file, buffer);
-  const extractedText = await extractTextFromFile(input.file, buffer, filePath);
+  const extractedText = await extractTextFromFile(input.file, buffer);
+  const stored = await storeObject({
+    area: "uploads",
+    fileName: input.file.name,
+    bytes: buffer,
+    contentType: input.file.type || null,
+  });
 
   return {
     content: [extractedText.trim(), pastedText].filter(Boolean).join("\n\n"),
     fileName: input.file.name,
     mimeType: input.file.type || null,
-    filePath,
+    filePath: stored.reference,
   };
 }

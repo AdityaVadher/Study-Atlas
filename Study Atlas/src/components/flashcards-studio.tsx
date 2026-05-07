@@ -66,6 +66,8 @@ export function FlashcardsStudio({ data }: { data: FlashcardsPageData }) {
   const [isGeneratingAiCards, setIsGeneratingAiCards] = useState(false);
   const [isToolsOpen, setIsToolsOpen] = useState(false);
   const [activeCardId, setActiveCardId] = useState<string | null>(null);
+  const [reviewedThisSessionIds, setReviewedThisSessionIds] = useState<Set<string>>(() => new Set());
+  const [cardUpdates, setCardUpdates] = useState<Map<string, StudyCardRecord>>(() => new Map());
   const [isPending, startTransition] = useTransition();
   const materialsById = useMemo(
     () => new Map(data.materials.map((material) => [material.id, material])),
@@ -89,15 +91,28 @@ export function FlashcardsStudio({ data }: { data: FlashcardsPageData }) {
         : data.materials.filter((material) => material.subject === studySubject),
     [data.materials, studySubject],
   );
-  const filterStudyCards = (cards: StudyCardRecord[]) =>
+  const localAllCards = useMemo(
+    () => data.allCards.map((card) => cardUpdates.get(card.id) ?? card),
+    [cardUpdates, data.allCards],
+  );
+  const localDueCards = useMemo(
+    () => data.dueCards.map((card) => cardUpdates.get(card.id) ?? card),
+    [cardUpdates, data.dueCards],
+  );
+  const filterStudyCards = (cards: StudyCardRecord[], excludeReviewed = false) =>
     cards.filter((card) => {
+      if (excludeReviewed && reviewedThisSessionIds.has(card.id)) {
+        return false;
+      }
       const material = materialsById.get(card.materialId);
       const subjectMatches = studySubject === "all" || material?.subject === studySubject;
       const materialMatches = studyMaterialId === "all" || card.materialId === studyMaterialId;
       return subjectMatches && materialMatches;
     });
-  const filteredDueCards = filterStudyCards(data.dueCards);
-  const filteredAllCards = filterStudyCards(data.allCards);
+  const filteredDueCards = filterStudyCards(localDueCards, true);
+  const filteredAllCards = filterStudyCards(localAllCards, true);
+  const optimisticDueCount = localDueCards.filter((card) => !reviewedThisSessionIds.has(card.id)).length;
+  const optimisticStreak = reviewedThisSessionIds.size > 0 ? Math.max(data.calendar.currentStreak, 1) : data.calendar.currentStreak;
   const activeDeck =
     filteredDueCards.length > 0 ? filteredDueCards : filteredAllCards.slice(0, 12);
   const topCard = activeDeck[0] ?? null;
@@ -105,28 +120,28 @@ export function FlashcardsStudio({ data }: { data: FlashcardsPageData }) {
   const filteredCards = useMemo(
     () =>
       rankFilter === "all"
-        ? data.allCards
-        : data.allCards.filter((card) => card.rank === rankFilter),
-    [data.allCards, rankFilter],
+        ? localAllCards
+        : localAllCards.filter((card) => card.rank === rankFilter),
+    [localAllCards, rankFilter],
   );
   const rankCounts = useMemo(
     () =>
       cardRanks.reduce<Record<CardRank, number>>(
         (counts, rank) => ({
           ...counts,
-          [rank]: data.allCards.filter((card) => card.rank === rank).length,
+          [rank]: localAllCards.filter((card) => card.rank === rank).length,
         }),
         { N: 0, S: 0, A: 0, B: 0, C: 0 },
       ),
-    [data.allCards],
+    [localAllCards],
   );
   const stats = useMemo(
     () => [
-      ["Due", data.dueCards.length],
-      ["Library", data.allCards.length],
-      ["Streak", data.calendar.currentStreak],
+      ["Due", optimisticDueCount],
+      ["Library", localAllCards.length],
+      ["Streak", optimisticStreak],
     ],
-    [data.allCards.length, data.calendar.currentStreak, data.dueCards.length],
+    [localAllCards.length, optimisticDueCount, optimisticStreak],
   );
 
   useEffect(() => {
@@ -304,6 +319,7 @@ export function FlashcardsStudio({ data }: { data: FlashcardsPageData }) {
     setActiveCardId(card.id);
     setRevealed(false);
     setDragX(0);
+    setReviewedThisSessionIds((current) => new Set(current).add(card.id));
     startTransition(() => {
       void fetch("/api/review", {
         method: "POST",
@@ -311,13 +327,22 @@ export function FlashcardsStudio({ data }: { data: FlashcardsPageData }) {
         body: JSON.stringify({ cardId: card.id, rating }),
       })
         .then(async (response) => {
+          const body = (await response.json().catch(() => null)) as { card?: StudyCardRecord; error?: string } | null;
           if (!response.ok) {
-            const body = (await response.json().catch(() => null)) as { error?: string } | null;
             throw new Error(body?.error ?? "Review failed.");
           }
-          router.refresh();
+          const reviewedCard = body?.card;
+          if (reviewedCard) {
+            setCardUpdates((current) => new Map(current).set(reviewedCard.id, reviewedCard));
+          }
+          setTimeout(() => router.refresh(), 0);
         })
         .catch((reviewError: unknown) => {
+          setReviewedThisSessionIds((current) => {
+            const next = new Set(current);
+            next.delete(card.id);
+            return next;
+          });
           setError(reviewError instanceof Error ? reviewError.message : "Review failed.");
         })
         .finally(() => setActiveCardId(null));
@@ -382,7 +407,7 @@ export function FlashcardsStudio({ data }: { data: FlashcardsPageData }) {
                     : "border-[color:var(--border-soft)]"
                 }`}
               >
-                All · {data.allCards.length}
+                All · {localAllCards.length}
               </button>
               {cardRanks.map((rank) => (
                 <button
@@ -400,12 +425,12 @@ export function FlashcardsStudio({ data }: { data: FlashcardsPageData }) {
               ))}
             </div>
             <div className="max-h-[calc(100vh-260px)] min-h-[460px] overflow-auto px-5 pb-5">
-              {data.allCards.length === 0 ? (
+              {localAllCards.length === 0 ? (
                 <p className="rounded-xl border border-dashed border-[color:var(--border-strong)] p-4 text-sm text-[color:var(--muted)]">
                   No flashcards yet. Generate AI cards from a textbook or import your own spreadsheet.
                 </p>
               ) : null}
-              {data.allCards.length > 0 && filteredCards.length === 0 ? (
+              {localAllCards.length > 0 && filteredCards.length === 0 ? (
                 <p className="rounded-xl border border-dashed border-[color:var(--border-strong)] p-4 text-sm text-[color:var(--muted)]">
                   No cards in this filter yet.
                 </p>
@@ -612,7 +637,7 @@ export function FlashcardsStudio({ data }: { data: FlashcardsPageData }) {
                   generateAiCards(event.currentTarget);
                 }}
               >
-                <h3 className="text-xl font-semibold leading-tight">Generate With Gemini</h3>
+                <h3 className="text-xl font-semibold leading-tight">Generate With LLM</h3>
                 <div className="mt-4 grid gap-3">
                   <select name="materialId" defaultValue="" className="w-full min-w-0 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] px-4 py-3 text-base">
                     <option value="">Choose textbook</option>
@@ -630,7 +655,7 @@ export function FlashcardsStudio({ data }: { data: FlashcardsPageData }) {
                 </div>
                 {isGeneratingAiCards ? (
                   <p className="mt-3 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] px-3 py-2 text-xs text-[color:var(--muted)]">
-                    Gemini is building descriptive cards. They will be neutral until you rank them.
+                    Your connected LLM provider is building descriptive cards. They will be neutral until you rank them.
                   </p>
                 ) : null}
               </form>

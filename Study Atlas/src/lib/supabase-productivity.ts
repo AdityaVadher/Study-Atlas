@@ -1,0 +1,406 @@
+import "server-only";
+
+import { createSupabaseAdminClient } from "@/lib/supabase";
+import type {
+  AppSettings,
+  PomodoroDaySummary,
+  PomodoroSessionRecord,
+  StudyDayRecord,
+  StudyTaskRecord,
+} from "@/lib/types";
+
+type AppSettingRow = {
+  key: keyof AppSettings;
+  value: number | string | null;
+};
+
+type StudyDayRow = {
+  user_id: string;
+  date: string;
+  target: string;
+  studied: string;
+  tasks: unknown;
+  completed: boolean;
+  rolled_from_date: string | null;
+  updated_at: string;
+};
+
+type PomodoroSessionRow = {
+  id: string;
+  user_id: string;
+  intention: string | null;
+  focus_minutes: number;
+  break_minutes: number;
+  completed_at: string;
+};
+
+const defaultProductivitySettings: AppSettings = {
+  dailyFocusMinutes: 120,
+  weeklyReviewTarget: 25,
+  weeklyPomodoroTarget: 10,
+};
+
+function getProductivityClient() {
+  const supabase = createSupabaseAdminClient();
+
+  if (!supabase) {
+    throw new Error("Supabase admin client is not configured.");
+  }
+
+  return supabase;
+}
+
+function normalizeTask(task: Partial<StudyTaskRecord>): StudyTaskRecord | null {
+  const text = typeof task.text === "string" ? task.text.trim() : "";
+
+  if (!text) {
+    return null;
+  }
+
+  return {
+    id: typeof task.id === "string" && task.id ? task.id : crypto.randomUUID(),
+    text,
+    completed: Boolean(task.completed),
+    carriedFromDate: typeof task.carriedFromDate === "string" ? task.carriedFromDate : null,
+    priority: task.priority === "important" ? "important" : "normal",
+  };
+}
+
+function normalizeTasks(tasks: StudyTaskRecord[]) {
+  return tasks
+    .map((task) => normalizeTask(task))
+    .filter((task): task is StudyTaskRecord => Boolean(task));
+}
+
+function toStudyDayRecord(row: StudyDayRow): StudyDayRecord {
+  const rawTasks = Array.isArray(row.tasks) ? row.tasks : [];
+  const tasks = rawTasks
+    .map((task) => normalizeTask(task as Partial<StudyTaskRecord>))
+    .filter((task): task is StudyTaskRecord => Boolean(task));
+
+  if (tasks.length === 0 && row.target.trim()) {
+    tasks.push({
+      id: crypto.randomUUID(),
+      text: row.target.trim(),
+      completed: Boolean(row.completed),
+      carriedFromDate: row.rolled_from_date,
+      priority: row.rolled_from_date ? "important" : "normal",
+    });
+  }
+
+  return {
+    date: row.date,
+    target: row.target,
+    studied: row.studied,
+    completed: Boolean(row.completed),
+    tasks,
+    rolledFromDate: row.rolled_from_date,
+    updatedAt: row.updated_at,
+  };
+}
+
+function toPomodoroSessionRecord(row: PomodoroSessionRow): PomodoroSessionRecord {
+  return {
+    id: row.id,
+    intention: row.intention,
+    focusMinutes: row.focus_minutes,
+    breakMinutes: row.break_minutes,
+    completedAt: row.completed_at,
+  };
+}
+
+function localDateKey(isoDate: string) {
+  return isoDate.slice(0, 10);
+}
+
+function nextDateKey(date: string) {
+  const nextDate = new Date(`${date}T12:00:00`);
+  nextDate.setDate(nextDate.getDate() + 1);
+  return nextDate.toISOString().slice(0, 10);
+}
+
+export async function getSupabaseAppSettings(userId: string): Promise<AppSettings> {
+  const supabase = getProductivityClient();
+  const { data, error } = await supabase
+    .from("app_settings")
+    .select("key,value")
+    .eq("user_id", userId);
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  const values = new Map(
+    ((data ?? []) as AppSettingRow[]).map((row) => [row.key, Number(row.value)]),
+  );
+
+  return {
+    dailyFocusMinutes: values.get("dailyFocusMinutes") || defaultProductivitySettings.dailyFocusMinutes,
+    weeklyReviewTarget: values.get("weeklyReviewTarget") || defaultProductivitySettings.weeklyReviewTarget,
+    weeklyPomodoroTarget: values.get("weeklyPomodoroTarget") || defaultProductivitySettings.weeklyPomodoroTarget,
+  };
+}
+
+export async function updateSupabaseAppSettings(userId: string, input: Partial<AppSettings>): Promise<AppSettings> {
+  const current = await getSupabaseAppSettings(userId);
+  const next: AppSettings = {
+    dailyFocusMinutes: input.dailyFocusMinutes ?? current.dailyFocusMinutes,
+    weeklyReviewTarget: input.weeklyReviewTarget ?? current.weeklyReviewTarget,
+    weeklyPomodoroTarget: input.weeklyPomodoroTarget ?? current.weeklyPomodoroTarget,
+  };
+  const updatedAt = new Date().toISOString();
+  const rows = Object.entries(next).map(([key, value]) => ({
+    user_id: userId,
+    key,
+    value,
+    updated_at: updatedAt,
+  }));
+  const supabase = getProductivityClient();
+  const { error } = await supabase
+    .from("app_settings")
+    .upsert(rows, { onConflict: "user_id,key" });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  return next;
+}
+
+export async function listSupabaseStudyDays(userId: string, startDate: string, endDate: string): Promise<StudyDayRecord[]> {
+  const supabase = getProductivityClient();
+  const { data, error } = await supabase
+    .from("study_days")
+    .select("user_id,date,target,studied,tasks,completed,rolled_from_date,updated_at")
+    .eq("user_id", userId)
+    .gte("date", startDate)
+    .lte("date", endDate)
+    .order("date", { ascending: true });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  return ((data ?? []) as StudyDayRow[]).map(toStudyDayRecord);
+}
+
+export async function upsertSupabaseStudyDay(input: {
+  userId: string;
+  date: string;
+  tasks: StudyTaskRecord[];
+}): Promise<StudyDayRecord> {
+  const supabase = getProductivityClient();
+  const updatedAt = new Date().toISOString();
+  const tasks = normalizeTasks(input.tasks);
+  const completed = tasks.length > 0 && tasks.every((task) => task.completed);
+
+  const { error } = await supabase.from("study_days").upsert(
+    {
+      user_id: input.userId,
+      date: input.date,
+      target: tasks.map((task) => task.text).join("\n"),
+      studied: "",
+      tasks,
+      completed,
+      rolled_from_date: null,
+      updated_at: updatedAt,
+    },
+    { onConflict: "user_id,date" },
+  );
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  await syncCarryForwardTasks({ userId: input.userId, date: input.date, tasks, updatedAt });
+
+  const { data: saved, error: savedError } = await supabase
+    .from("study_days")
+    .select("user_id,date,target,studied,tasks,completed,rolled_from_date,updated_at")
+    .eq("user_id", input.userId)
+    .eq("date", input.date)
+    .single();
+
+  if (savedError || !saved) {
+    throw new Error(savedError?.message ?? "The study day could not be saved.");
+  }
+
+  return toStudyDayRecord(saved as StudyDayRow);
+}
+
+async function syncCarryForwardTasks(input: {
+  userId: string;
+  date: string;
+  tasks: StudyTaskRecord[];
+  updatedAt: string;
+}) {
+  const supabase = getProductivityClient();
+  const tomorrow = nextDateKey(input.date);
+  const unfinishedCarryForwardTasks = input.tasks
+    .filter((task) => !task.completed)
+    .map((task) => ({
+      id: crypto.randomUUID(),
+      text: task.text,
+      completed: false,
+      carriedFromDate: input.date,
+      priority: "important" as const,
+    }));
+
+  const { data: nextDay, error: nextDayError } = await supabase
+    .from("study_days")
+    .select("user_id,date,target,studied,tasks,completed,rolled_from_date,updated_at")
+    .eq("user_id", input.userId)
+    .eq("date", tomorrow)
+    .maybeSingle();
+
+  if (nextDayError) {
+    throw new Error(nextDayError.message);
+  }
+
+  const existingNextDay = nextDay ? toStudyDayRecord(nextDay as StudyDayRow) : null;
+  const keptNextTasks = (existingNextDay?.tasks ?? []).filter((task) => task.carriedFromDate !== input.date);
+
+  if (unfinishedCarryForwardTasks.length > 0) {
+    const mergedNextTasks = [...unfinishedCarryForwardTasks, ...keptNextTasks];
+    const { error } = await supabase.from("study_days").upsert(
+      {
+        user_id: input.userId,
+        date: tomorrow,
+        target: mergedNextTasks.map((task) => task.text).join("\n"),
+        studied: existingNextDay?.studied ?? "",
+        tasks: mergedNextTasks,
+        completed: false,
+        rolled_from_date: input.date,
+        updated_at: input.updatedAt,
+      },
+      { onConflict: "user_id,date" },
+    );
+
+    if (error) {
+      throw new Error(error.message);
+    }
+
+    return;
+  }
+
+  if (!existingNextDay) {
+    return;
+  }
+
+  if (keptNextTasks.length === 0 && !existingNextDay.studied.trim()) {
+    const { error } = await supabase
+      .from("study_days")
+      .delete()
+      .eq("user_id", input.userId)
+      .eq("date", tomorrow)
+      .eq("rolled_from_date", input.date);
+
+    if (error) {
+      throw new Error(error.message);
+    }
+
+    return;
+  }
+
+  if (keptNextTasks.length !== existingNextDay.tasks.length) {
+    const { error } = await supabase
+      .from("study_days")
+      .update({
+        target: keptNextTasks.map((task) => task.text).join("\n"),
+        tasks: keptNextTasks,
+        completed: keptNextTasks.length > 0 && keptNextTasks.every((task) => task.completed),
+        updated_at: input.updatedAt,
+      })
+      .eq("user_id", input.userId)
+      .eq("date", tomorrow);
+
+    if (error) {
+      throw new Error(error.message);
+    }
+  }
+}
+
+export async function insertSupabasePomodoroSession(input: {
+  userId: string;
+  intention: string | null;
+  focusMinutes: number;
+  breakMinutes: number;
+}) {
+  const supabase = getProductivityClient();
+  const { error } = await supabase.from("pomodoro_sessions").insert({
+    id: crypto.randomUUID(),
+    user_id: input.userId,
+    intention: input.intention?.trim() || null,
+    focus_minutes: input.focusMinutes,
+    break_minutes: input.breakMinutes,
+    completed_at: new Date().toISOString(),
+  });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+}
+
+export async function listSupabasePomodoroSessions(
+  userId: string,
+  startDate: string,
+  endDate: string,
+): Promise<PomodoroSessionRecord[]> {
+  const rows = await listSupabasePomodoroSessionRows(userId, startDate, endDate);
+  return rows.map(toPomodoroSessionRecord);
+}
+
+export async function listSupabasePomodoroDaySummaries(
+  userId: string,
+  startDate: string,
+  endDate: string,
+): Promise<PomodoroDaySummary[]> {
+  const rows = await listSupabasePomodoroSessionRows(userId, startDate, endDate);
+  const summaries = new Map<string, PomodoroDaySummary>();
+
+  rows.forEach((row) => {
+    const date = localDateKey(row.completed_at);
+    const current = summaries.get(date) ?? { date, sessions: 0, minutes: 0 };
+    current.sessions += 1;
+    current.minutes += row.focus_minutes;
+    summaries.set(date, current);
+  });
+
+  return Array.from(summaries.values()).sort((a, b) => a.date.localeCompare(b.date));
+}
+
+export async function getSupabasePomodoroTotals(userId: string) {
+  const supabase = getProductivityClient();
+  const { data, error } = await supabase
+    .from("pomodoro_sessions")
+    .select("focus_minutes")
+    .eq("user_id", userId);
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  const rows = (data ?? []) as Pick<PomodoroSessionRow, "focus_minutes">[];
+
+  return {
+    sessions: rows.length,
+    minutes: rows.reduce((sum, row) => sum + row.focus_minutes, 0),
+  };
+}
+
+async function listSupabasePomodoroSessionRows(userId: string, startDate: string, endDate: string) {
+  const supabase = getProductivityClient();
+  const { data, error } = await supabase
+    .from("pomodoro_sessions")
+    .select("id,user_id,intention,focus_minutes,break_minutes,completed_at")
+    .eq("user_id", userId)
+    .gte("completed_at", `${startDate}T00:00:00.000Z`)
+    .lte("completed_at", `${endDate}T23:59:59.999Z`)
+    .order("completed_at", { ascending: true });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  return (data ?? []) as PomodoroSessionRow[];
+}

@@ -4,12 +4,18 @@ import { z } from "zod";
 
 import type {
   FlashcardDraft,
+  LlmProvider,
   MaterialCategory,
   NotesAnalysis,
   PaperTopicSeed,
   SummaryAnalysis,
 } from "@/lib/types";
 import { getGeminiClient, getGeminiModel } from "@/lib/gemini";
+import {
+  getConfiguredLlmProviders,
+  getProviderApiKey,
+  getProviderModel,
+} from "@/lib/llm-providers";
 
 const studyPackSchema = {
   type: "object",
@@ -119,6 +125,91 @@ const parsedStudyPackSchema = z.object({
     .max(8),
 });
 
+const notesOnlySchema = {
+  type: "object",
+  properties: {
+    summary: {
+      type: "array",
+      description: "A concise summary of the material in 3 to 6 standalone bullets.",
+      minItems: 3,
+      maxItems: 6,
+      items: { type: "string" },
+    },
+    notes: {
+      type: "array",
+      description:
+        "Detailed exam-ready notebook sections with a short heading and 4 to 7 useful bullets.",
+      minItems: 4,
+      maxItems: 8,
+      items: {
+        type: "object",
+        properties: {
+          title: { type: "string" },
+          bullets: {
+            type: "array",
+            minItems: 4,
+            maxItems: 7,
+            items: { type: "string" },
+          },
+        },
+        required: ["title", "bullets"],
+      },
+    },
+  },
+  required: ["summary", "notes"],
+} as const;
+
+const parsedNotesOnlySchema = z.object({
+  summary: z.array(z.string()).min(3).max(6),
+  notes: z
+    .array(
+      z.object({
+        title: z.string(),
+        bullets: z.array(z.string()).min(4).max(7),
+      }),
+    )
+    .min(4)
+    .max(8),
+});
+
+const flashcardsOnlySchema = {
+  type: "object",
+  properties: {
+    flashcards: {
+      type: "array",
+      description:
+        "Active-recall flashcards grounded in the source with topic, prompt, answer, and source excerpt.",
+      minItems: 6,
+      maxItems: 12,
+      items: {
+        type: "object",
+        properties: {
+          topic: { type: "string" },
+          prompt: { type: "string" },
+          answer: { type: "string" },
+          sourceExcerpt: { type: "string" },
+        },
+        required: ["topic", "prompt", "answer", "sourceExcerpt"],
+      },
+    },
+  },
+  required: ["flashcards"],
+} as const;
+
+const parsedFlashcardsOnlySchema = z.object({
+  flashcards: z
+    .array(
+      z.object({
+        topic: z.string(),
+        prompt: z.string(),
+        answer: z.string(),
+        sourceExcerpt: z.string(),
+      }),
+    )
+    .min(6)
+    .max(12),
+});
+
 function compactWhitespace(text: string) {
   return text.replace(/\r/g, "").replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim();
 }
@@ -194,30 +285,31 @@ function buildInstructions(category: MaterialCategory, title: string, subject: s
   ].join(" ");
 }
 
-export async function generateStudyPackWithLLM(input: {
-  title: string;
-  subject: string | null;
-  category: MaterialCategory;
-  content: string;
-}) {
-  const client = getGeminiClient();
-  const response = await client.models.generateContent({
-    model: getGeminiModel(),
-    contents: `Material content:\n\n${clipText(input.content)}`,
-    config: {
-      systemInstruction: buildInstructions(input.category, input.title, input.subject),
-      responseMimeType: "application/json",
-      responseJsonSchema: studyPackSchema,
-    },
-  });
+function buildNotesInstructions(category: MaterialCategory, title: string, subject: string | null) {
+  return [
+    buildInstructions(category, title, subject),
+    "This request is for notes only.",
+    "Do not generate flashcards.",
+    "Do not extract paperTopics.",
+    "Return only summary and notes.",
+  ].join(" ");
+}
 
-  const text = response.text;
+function buildFlashcardInstructions(category: MaterialCategory, title: string, subject: string | null) {
+  return [
+    buildInstructions(category, title, subject),
+    "This request is for flashcards only.",
+    "Do not generate notes, summaries, or paperTopics.",
+    "Return only flashcards.",
+  ].join(" ");
+}
 
-  if (!text) {
-    throw new Error("Gemini did not return structured study data.");
-  }
-
-  const parsed = parsedStudyPackSchema.parse(JSON.parse(text));
+function parseStudyPack(text: string, provider: string) {
+  const cleaned = text
+    .trim()
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/\s*```$/i, "");
+  const parsed = parsedStudyPackSchema.parse(JSON.parse(cleaned));
 
   const summary: SummaryAnalysis = {
     bullets: parsed.summary.map((bullet) => bullet.trim()),
@@ -244,9 +336,345 @@ export async function generateStudyPackWithLLM(input: {
   }));
 
   return {
+    provider,
     summary,
     notes,
     flashcards,
     paperTopics,
   };
+}
+
+function parseNotesOnly(text: string, provider: string) {
+  const cleaned = text
+    .trim()
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/\s*```$/i, "");
+  const parsed = parsedNotesOnlySchema.parse(JSON.parse(cleaned));
+
+  return {
+    provider,
+    summary: {
+      bullets: parsed.summary.map((bullet) => bullet.trim()),
+    } satisfies SummaryAnalysis,
+    notes: {
+      sections: parsed.notes.map((section) => ({
+        title: section.title.trim(),
+        bullets: section.bullets.map((bullet) => bullet.trim()),
+      })),
+    } satisfies NotesAnalysis,
+  };
+}
+
+function parseFlashcardsOnly(text: string, provider: string) {
+  const cleaned = text
+    .trim()
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/\s*```$/i, "");
+  const parsed = parsedFlashcardsOnlySchema.parse(JSON.parse(cleaned));
+
+  return {
+    provider,
+    flashcards: parsed.flashcards.map((card) => ({
+      topic: card.topic.trim(),
+      prompt: card.prompt.trim(),
+      answer: card.answer.trim(),
+      sourceExcerpt: card.sourceExcerpt.trim(),
+    })) satisfies FlashcardDraft[],
+  };
+}
+
+async function generateGeminiJson(input: {
+  title: string;
+  subject: string | null;
+  category: MaterialCategory;
+  content: string;
+  instructions: string;
+  schema: object;
+}) {
+  const client = getGeminiClient();
+  const response = await client.models.generateContent({
+    model: getGeminiModel(),
+    contents: `Material content:\n\n${clipText(input.content)}`,
+    config: {
+      systemInstruction: input.instructions,
+      responseMimeType: "application/json",
+      responseJsonSchema: input.schema,
+    },
+  });
+
+  if (!response.text) {
+    throw new Error("Gemini did not return structured study data.");
+  }
+
+  return response.text;
+}
+
+async function generateWithGemini(input: {
+  title: string;
+  subject: string | null;
+  category: MaterialCategory;
+  content: string;
+}) {
+  const client = getGeminiClient();
+  const response = await client.models.generateContent({
+    model: getGeminiModel(),
+    contents: `Material content:\n\n${clipText(input.content)}`,
+    config: {
+      systemInstruction: buildInstructions(input.category, input.title, input.subject),
+      responseMimeType: "application/json",
+      responseJsonSchema: studyPackSchema,
+    },
+  });
+
+  const text = response.text;
+
+  if (!text) {
+    throw new Error("Gemini did not return structured study data.");
+  }
+
+  return parseStudyPack(text, "gemini");
+}
+
+async function generateOpenAiCompatibleJson(
+  provider: Exclude<LlmProvider, "gemini">,
+  input: {
+    title: string;
+    subject: string | null;
+    category: MaterialCategory;
+    content: string;
+    instructions: string;
+    schema: object;
+  },
+) {
+  const apiKey = getProviderApiKey(provider);
+  const model = getProviderModel(provider);
+  const baseUrl =
+    provider === "openrouter"
+      ? "https://openrouter.ai/api/v1/chat/completions"
+      : "https://api.groq.com/openai/v1/chat/completions";
+  const response = await fetch(baseUrl, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+      ...(provider === "openrouter"
+        ? {
+            "HTTP-Referer": "http://localhost:3000",
+            "X-Title": "Study Atlas",
+          }
+        : {}),
+    },
+    body: JSON.stringify({
+      model,
+      temperature: 0.2,
+      response_format: { type: "json_object" },
+      messages: [
+        {
+          role: "system",
+          content: [
+            input.instructions,
+            "Return only valid JSON with this shape:",
+            JSON.stringify(input.schema),
+          ].join("\n\n"),
+        },
+        {
+          role: "user",
+          content: `Material content:\n\n${clipText(input.content)}`,
+        },
+      ],
+    }),
+  });
+
+  const payload = (await response.json()) as {
+    error?: { message?: string };
+    choices?: Array<{ message?: { content?: string } }>;
+  };
+
+  if (!response.ok) {
+    throw new Error(payload.error?.message ?? `${provider} request failed.`);
+  }
+
+  const text = payload.choices?.[0]?.message?.content;
+
+  if (!text) {
+    throw new Error(`${provider} did not return structured study data.`);
+  }
+
+  return text;
+}
+
+async function generateWithOpenAiCompatibleProvider(
+  provider: Exclude<LlmProvider, "gemini">,
+  input: {
+    title: string;
+    subject: string | null;
+    category: MaterialCategory;
+    content: string;
+  },
+) {
+  const apiKey = getProviderApiKey(provider);
+  const model = getProviderModel(provider);
+  const baseUrl =
+    provider === "openrouter"
+      ? "https://openrouter.ai/api/v1/chat/completions"
+      : "https://api.groq.com/openai/v1/chat/completions";
+  const response = await fetch(baseUrl, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+      ...(provider === "openrouter"
+        ? {
+            "HTTP-Referer": "http://localhost:3000",
+            "X-Title": "Study Atlas",
+          }
+        : {}),
+    },
+    body: JSON.stringify({
+      model,
+      temperature: 0.2,
+      response_format: { type: "json_object" },
+      messages: [
+        {
+          role: "system",
+          content: [
+            buildInstructions(input.category, input.title, input.subject),
+            "Return only valid JSON with this shape:",
+            JSON.stringify(studyPackSchema),
+          ].join("\n\n"),
+        },
+        {
+          role: "user",
+          content: `Material content:\n\n${clipText(input.content)}`,
+        },
+      ],
+    }),
+  });
+
+  const payload = (await response.json()) as {
+    error?: { message?: string };
+    choices?: Array<{ message?: { content?: string } }>;
+  };
+
+  if (!response.ok) {
+    throw new Error(payload.error?.message ?? `${provider} request failed.`);
+  }
+
+  const text = payload.choices?.[0]?.message?.content;
+
+  if (!text) {
+    throw new Error(`${provider} did not return structured study data.`);
+  }
+
+  return parseStudyPack(text, provider);
+}
+
+export async function generateStudyPackWithLLM(input: {
+  title: string;
+  subject: string | null;
+  category: MaterialCategory;
+  content: string;
+}) {
+  const providers = getConfiguredLlmProviders();
+  const errors: string[] = [];
+
+  for (const provider of providers) {
+    try {
+      if (provider.provider === "gemini") {
+        return await generateWithGemini(input);
+      }
+
+      return await generateWithOpenAiCompatibleProvider(provider.provider, input);
+    } catch (error) {
+      errors.push(
+        `${provider.label}: ${error instanceof Error ? error.message : "generation failed"}`,
+      );
+    }
+  }
+
+  throw new Error(
+    errors.length > 0
+      ? `All connected LLM providers failed. ${errors.join(" | ")}`
+      : "No LLM provider is connected. Set GEMINI_API_KEY, OPENROUTER_API_KEY, or GROQ_API_KEY.",
+  );
+}
+
+export async function generateNotesWithLLM(input: {
+  title: string;
+  subject: string | null;
+  category: MaterialCategory;
+  content: string;
+}) {
+  const providers = getConfiguredLlmProviders();
+  const errors: string[] = [];
+
+  for (const provider of providers) {
+    try {
+      const instructions = buildNotesInstructions(input.category, input.title, input.subject);
+      const text =
+        provider.provider === "gemini"
+          ? await generateGeminiJson({
+              ...input,
+              instructions,
+              schema: notesOnlySchema,
+            })
+          : await generateOpenAiCompatibleJson(provider.provider, {
+              ...input,
+              instructions,
+              schema: notesOnlySchema,
+            });
+
+      return parseNotesOnly(text, provider.provider);
+    } catch (error) {
+      errors.push(
+        `${provider.label}: ${error instanceof Error ? error.message : "notes generation failed"}`,
+      );
+    }
+  }
+
+  throw new Error(
+    errors.length > 0
+      ? `All connected LLM providers failed. ${errors.join(" | ")}`
+      : "No LLM provider is connected. Set GEMINI_API_KEY, OPENROUTER_API_KEY, or GROQ_API_KEY.",
+  );
+}
+
+export async function generateFlashcardsWithLLM(input: {
+  title: string;
+  subject: string | null;
+  category: MaterialCategory;
+  content: string;
+}) {
+  const providers = getConfiguredLlmProviders();
+  const errors: string[] = [];
+
+  for (const provider of providers) {
+    try {
+      const instructions = buildFlashcardInstructions(input.category, input.title, input.subject);
+      const text =
+        provider.provider === "gemini"
+          ? await generateGeminiJson({
+              ...input,
+              instructions,
+              schema: flashcardsOnlySchema,
+            })
+          : await generateOpenAiCompatibleJson(provider.provider, {
+              ...input,
+              instructions,
+              schema: flashcardsOnlySchema,
+            });
+
+      return parseFlashcardsOnly(text, provider.provider);
+    } catch (error) {
+      errors.push(
+        `${provider.label}: ${error instanceof Error ? error.message : "flashcard generation failed"}`,
+      );
+    }
+  }
+
+  throw new Error(
+    errors.length > 0
+      ? `All connected LLM providers failed. ${errors.join(" | ")}`
+      : "No LLM provider is connected. Set GEMINI_API_KEY, OPENROUTER_API_KEY, or GROQ_API_KEY.",
+  );
 }

@@ -1,16 +1,19 @@
 import { NextResponse } from "next/server";
 
+import { requireCurrentAccountUser } from "@/lib/auth";
 import { createLectureNote } from "@/lib/materials";
 
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
   try {
+    const user = await requireCurrentAccountUser();
     const formData = await request.formData();
     const fileValue = formData.get("file");
     const file = fileValue instanceof File && fileValue.size > 0 ? fileValue : null;
 
     await createLectureNote({
+      userId: user.id,
       title: String(formData.get("title") ?? ""),
       folderId: String(formData.get("folderId") ?? ""),
       folderName: String(formData.get("folderName") ?? ""),

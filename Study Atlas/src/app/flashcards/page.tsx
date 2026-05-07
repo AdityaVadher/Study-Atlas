@@ -1,17 +1,28 @@
+import { redirect } from "next/navigation";
+
 import { AppShell } from "@/components/app-shell";
 import { FlashcardsStudio } from "@/components/flashcards-studio";
-import { getFlashcardsPageData } from "@/lib/materials";
+import { getCurrentAccountUser } from "@/lib/auth";
+import { getFlashcardsPageDataForUser } from "@/lib/materials";
 
 export const dynamic = "force-dynamic";
 
-export default function FlashcardsPage() {
-  const data = getFlashcardsPageData();
+export default async function FlashcardsPage() {
+  const user = await getCurrentAccountUser();
+
+  if (!user) {
+    redirect("/account");
+  }
+
+  const data = await getFlashcardsPageDataForUser(user.id);
+  const activeProvider =
+    data.llm.providers.find((provider) => provider.provider === data.llm.provider)?.label ?? "LLM";
 
   return (
     <AppShell
       title="Active recall gets its own room."
       description="Review what is due, create your own cards, and keep the card vault separate from reading mode."
-      badge={data.llm.connected ? `Gemini ready · ${data.llm.model}` : "Local mode"}
+      badge={data.llm.connected ? `${activeProvider} ready · ${data.llm.model}` : "Local mode"}
     >
       <FlashcardsStudio data={data} />
     </AppShell>

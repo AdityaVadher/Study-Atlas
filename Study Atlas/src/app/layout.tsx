@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Script from "next/script";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -20,9 +19,6 @@ export default function RootLayout({
       className="h-full antialiased"
     >
       <body className="min-h-full flex flex-col">
-        <Script id="theme-init" strategy="beforeInteractive">
-          {`try{const saved=localStorage.getItem("study-atlas-theme");if(saved==="dark"){document.documentElement.dataset.theme="dark"}else{document.documentElement.removeAttribute("data-theme")}}catch(e){}`}
-        </Script>
         {children}
       </body>
     </html>

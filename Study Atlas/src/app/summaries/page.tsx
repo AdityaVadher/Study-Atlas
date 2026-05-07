@@ -1,16 +1,27 @@
+import { redirect } from "next/navigation";
+
 import { AppShell } from "@/components/app-shell";
-import { getSummariesPageData } from "@/lib/materials";
+import { getCurrentAccountUser } from "@/lib/auth";
+import { getSummariesPageDataForUser } from "@/lib/materials";
 
 export const dynamic = "force-dynamic";
 
-export default function SummariesPage() {
-  const data = getSummariesPageData();
+export default async function SummariesPage() {
+  const user = await getCurrentAccountUser();
+
+  if (!user) {
+    redirect("/account");
+  }
+
+  const data = await getSummariesPageDataForUser(user.id);
+  const activeProvider =
+    data.llm.providers.find((provider) => provider.provider === data.llm.provider)?.label ?? "LLM";
 
   return (
     <AppShell
       title="Short summaries for fast re-entry."
       description="Use this page when you need the high-level version first before diving into notes or flashcards."
-      badge={data.llm.connected ? `Gemini ready · ${data.llm.model}` : "Local mode"}
+      badge={data.llm.connected ? `${activeProvider} ready · ${data.llm.model}` : "Local mode"}
     >
       <div className="grid gap-6 md:grid-cols-2">
         {data.guides.map((guide) => (

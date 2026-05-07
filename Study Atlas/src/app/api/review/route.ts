@@ -1,17 +1,19 @@
 import { NextResponse } from "next/server";
 
+import { requireCurrentAccountUser } from "@/lib/auth";
 import { reviewCard } from "@/lib/materials";
 
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
   try {
+    const user = await requireCurrentAccountUser();
     const body = (await request.json()) as {
       cardId?: string;
       rating?: number;
     };
 
-    const card = reviewCard({
+    const card = await reviewCard(user.id, {
       cardId: body.cardId ?? "",
       rating: Number(body.rating),
     });

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import * as XLSX from "xlsx";
 
+import { requireCurrentAccountUser } from "@/lib/auth";
 import { importFlashcards } from "@/lib/materials";
 import type { CardRank, FlashcardDraft } from "@/lib/types";
 
@@ -23,6 +24,7 @@ function rankValue(raw: string): CardRank | undefined {
 
 export async function POST(request: Request) {
   try {
+    const user = await requireCurrentAccountUser();
     const formData = await request.formData();
     const materialId = String(formData.get("materialId") ?? "");
     const fileValue = formData.get("file");
@@ -62,7 +64,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const count = importFlashcards(cards);
+    const count = await importFlashcards(user.id, cards);
     return NextResponse.json({ ok: true, count });
   } catch (error) {
     return NextResponse.json(

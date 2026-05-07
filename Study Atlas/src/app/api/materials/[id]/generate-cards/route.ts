@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { requireCurrentAccountUser } from "@/lib/auth";
 import { regenerateFlashcardsForMaterial } from "@/lib/materials";
 
 export const runtime = "nodejs";
@@ -9,8 +10,9 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
+    const user = await requireCurrentAccountUser();
     const { id } = await params;
-    const count = await regenerateFlashcardsForMaterial(id);
+    const count = await regenerateFlashcardsForMaterial(user.id, id);
     return NextResponse.json({ ok: true, count });
   } catch (error) {
     return NextResponse.json(

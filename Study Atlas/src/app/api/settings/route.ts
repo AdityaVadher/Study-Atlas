@@ -1,17 +1,20 @@
 import { NextResponse } from "next/server";
 
-import { getSettingsData, saveAppSettings } from "@/lib/materials";
+import { requireCurrentAccountUser } from "@/lib/auth";
+import { getSettingsDataForUser, saveAppSettings } from "@/lib/materials";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  return NextResponse.json({ settings: getSettingsData() });
+  const user = await requireCurrentAccountUser();
+  return NextResponse.json({ settings: await getSettingsDataForUser(user.id) });
 }
 
 export async function POST(request: Request) {
   try {
+    const user = await requireCurrentAccountUser();
     const body = (await request.json()) as unknown;
-    const settings = saveAppSettings(body);
+    const settings = await saveAppSettings(user.id, body);
 
     return NextResponse.json({ settings });
   } catch (error) {

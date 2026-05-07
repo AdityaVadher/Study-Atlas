@@ -7,10 +7,11 @@ export function LibraryActions({ materialId }: { materialId: string }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [isGeneratingFlashcards, setIsGeneratingFlashcards] = useState(false);
+  const [isGeneratingNotes, setIsGeneratingNotes] = useState(false);
   const [isGenerating, startGenerating] = useTransition();
   const [isDeleting, startDeleting] = useTransition();
 
-  function handleGenerate() {
+  function handleGenerateFlashcards() {
     setError(null);
     setIsGeneratingFlashcards(true);
     startGenerating(() => {
@@ -18,14 +19,33 @@ export function LibraryActions({ materialId }: { materialId: string }) {
         .then(async (response) => {
           if (!response.ok) {
             const payload = (await response.json().catch(() => null)) as { error?: string } | null;
-            throw new Error(payload?.error ?? "AI generation failed.");
+            throw new Error(payload?.error ?? "AI flashcards generation failed.");
           }
           router.refresh();
         })
         .catch((generateError: unknown) => {
-          setError(generateError instanceof Error ? generateError.message : "AI generation failed.");
+          setError(generateError instanceof Error ? generateError.message : "AI flashcards generation failed.");
         })
         .finally(() => setIsGeneratingFlashcards(false));
+    });
+  }
+
+  function handleGenerateNotes() {
+    setError(null);
+    setIsGeneratingNotes(true);
+    startGenerating(() => {
+      void fetch(`/api/materials/${materialId}/generate-notes`, { method: "POST" })
+        .then(async (response) => {
+          if (!response.ok) {
+            const payload = (await response.json().catch(() => null)) as { error?: string } | null;
+            throw new Error(payload?.error ?? "AI notes generation failed.");
+          }
+          router.refresh();
+        })
+        .catch((generateError: unknown) => {
+          setError(generateError instanceof Error ? generateError.message : "AI notes generation failed.");
+        })
+        .finally(() => setIsGeneratingNotes(false));
     });
   }
 
@@ -55,11 +75,19 @@ export function LibraryActions({ materialId }: { materialId: string }) {
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
-          disabled={isGenerating || isGeneratingFlashcards}
-          onClick={handleGenerate}
+          disabled={isGenerating || isGeneratingFlashcards || isGeneratingNotes}
+          onClick={handleGenerateFlashcards}
           className="rounded-full border border-[color:var(--border-soft)] px-4 py-2 text-xs font-semibold transition hover:border-[color:var(--accent)]"
         >
           {isGeneratingFlashcards ? "Generating flashcards..." : "Generate AI Flashcards"}
+        </button>
+        <button
+          type="button"
+          disabled={isGenerating || isGeneratingFlashcards || isGeneratingNotes}
+          onClick={handleGenerateNotes}
+          className="rounded-full border border-[color:var(--border-soft)] px-4 py-2 text-xs font-semibold transition hover:border-[color:var(--accent)]"
+        >
+          {isGeneratingNotes ? "Generating notes..." : "Generate AI Notes"}
         </button>
         <button
           type="button"
@@ -70,9 +98,11 @@ export function LibraryActions({ materialId }: { materialId: string }) {
           {isDeleting ? "Deleting..." : "Delete Textbook"}
         </button>
       </div>
-      {isGeneratingFlashcards ? (
+      {isGeneratingFlashcards || isGeneratingNotes ? (
         <p className="rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] px-3 py-2 text-xs text-[color:var(--muted)]">
-          Gemini is building the flashcards. They will appear after generation finishes.
+          {isGeneratingNotes
+            ? "Your connected LLM provider is building notes. They will appear in Notes and Summaries after generation finishes."
+            : "Your connected LLM provider is building the flashcards. They will appear after generation finishes."}
         </p>
       ) : null}
       {error ? <p className="text-xs leading-5 text-rose-500">{error}</p> : null}

@@ -1,6 +1,9 @@
 import htmlToDocx from "html-to-docx";
 import { z } from "zod";
 
+import { requireCurrentAccountUser } from "@/lib/auth";
+import { storeObject } from "@/lib/storage";
+
 export const runtime = "nodejs";
 
 const exportNotebookSchema = z.object({
@@ -14,6 +17,7 @@ function safeFileName(title: string) {
 
 export async function POST(request: Request) {
   try {
+    const user = await requireCurrentAccountUser();
     const body = exportNotebookSchema.parse(await request.json());
     const html = `
       <!doctype html>
@@ -37,12 +41,23 @@ export async function POST(request: Request) {
       footer: false,
       pageNumber: false,
     });
+    const fileName = `${safeFileName(body.title)}_notebook.docx`;
+    const stored = await storeObject({
+      userId: user.id,
+      area: "exports",
+      fileName,
+      bytes: Buffer.from(documentBuffer),
+      contentType:
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    });
 
     return new Response(new Uint8Array(documentBuffer), {
       headers: {
         "Content-Type":
           "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        "Content-Disposition": `attachment; filename="${safeFileName(body.title)}_notebook.docx"`,
+        "Content-Disposition": `attachment; filename="${fileName}"`,
+        "X-Study-Atlas-Storage": stored.storage,
+        "X-Study-Atlas-Storage-Reference": stored.reference,
       },
     });
   } catch (error) {

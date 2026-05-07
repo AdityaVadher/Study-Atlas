@@ -1,8 +1,6 @@
 import "server-only";
 
 import { addDays, differenceInCalendarDays, format, startOfWeek, subDays } from "date-fns";
-import { writeFile } from "node:fs/promises";
-import path from "node:path";
 import { z } from "zod";
 
 import {
@@ -18,17 +16,22 @@ import {
 import {
   countCards,
   countDueCards,
+  deleteAnalysesForMaterial,
   deleteAllCards,
   deleteCard,
+  deleteCourseChapter,
+  deleteCourseChapters,
+  deleteCourseSubject,
+  deleteLectureNote,
   deleteMaterial,
   getAppSettings,
   getMaterialDetailById,
   getMaterialById,
   getCardById,
+  getLectureNoteById,
   getPomodoroTotals,
   getOrCreateCustomMaterial,
   getOrCreateFolder,
-  getNotesDirectory,
   insertCourseChapter,
   insertCourseSubject,
   insertManualCard,
@@ -38,7 +41,7 @@ import {
   insertPomodoroSession,
   insertReviewLog,
   listAllCards,
-  listAnalysesByKind,
+  listAnalysesByKindForUser as listAnalysesByKind,
   listCourseSubjects,
   listDueCards,
   listFolders,
@@ -59,9 +62,57 @@ import {
   upsertAnalysis,
 } from "@/lib/db";
 import { extractTextFromSubmission } from "@/lib/extract";
-import { getGeminiModel, hasGeminiKey } from "@/lib/gemini";
-import { generateStudyPackWithLLM } from "@/lib/llm-study";
+import { generateFlashcardsWithLLM, generateNotesWithLLM } from "@/lib/llm-study";
+import {
+  deleteSupabaseCourseChapter,
+  deleteSupabaseCourseChapters,
+  deleteSupabaseCourseSubject,
+  insertSupabaseCourseChapter,
+  insertSupabaseCourseSubject,
+  listSupabaseCourseSubjects,
+  updateSupabaseCourseChapterProgress,
+} from "@/lib/supabase-course-track";
+import {
+  deleteSupabaseMaterial,
+  getOrCreateSupabaseFolder,
+  getSupabaseMaterialDetailById,
+  hasSupabaseFolder,
+  insertSupabaseMaterial,
+  listSupabaseFolders,
+  listSupabaseMaterials,
+} from "@/lib/supabase-materials";
+import {
+  deleteAllSupabaseCards,
+  deleteSupabaseAnalysesForMaterial,
+  deleteSupabaseCard,
+  getSupabaseCardById,
+  insertSupabaseCards,
+  insertSupabaseManualCard,
+  insertSupabaseReviewLog,
+  listSupabaseAllCards,
+  listSupabaseAnalysesByKindForUser,
+  listSupabaseDueCards,
+  listSupabaseReviewHeatmapDays,
+  replaceSupabaseCardsForMaterial,
+  updateSupabaseCard,
+  updateSupabaseCardRank,
+  updateSupabaseCardSchedule,
+  upsertSupabaseAnalysis,
+} from "@/lib/supabase-study-artifacts";
+import {
+  getSupabaseAppSettings,
+  getSupabasePomodoroTotals,
+  insertSupabasePomodoroSession,
+  listSupabasePomodoroDaySummaries,
+  listSupabasePomodoroSessions,
+  listSupabaseStudyDays,
+  updateSupabaseAppSettings,
+  upsertSupabaseStudyDay,
+} from "@/lib/supabase-productivity";
+import { getLlmStatus, hasAnyLlmProvider } from "@/lib/llm-providers";
+import { createSupabaseAdminClient } from "@/lib/supabase";
 import { buildNotebookHtml } from "@/lib/notebook";
+import { deleteStoredObject, storeObject } from "@/lib/storage";
 import {
   chapterDifficulties,
   materialCategories,
@@ -76,15 +127,26 @@ import {
   type FlashcardsPageData,
   type LibraryPageData,
   type MaterialCategory,
+  type MaterialDetail,
+  type MaterialRecord,
   type NotesAnalysis,
   type NotesPageData,
   type PaperInsightsAnalysis,
   type PaperTopicsAnalysis,
   type RevisionQueueItem,
+  type PomodoroDaySummary,
+  type PomodoroSessionRecord,
   type ReviewCalendarData,
+  type StudyDayRecord,
   type SummaryAnalysis,
   type SummariesPageData,
 } from "@/lib/types";
+
+type ReviewDaySummary = {
+  date: string;
+  reviews: number;
+  averageRating: number;
+};
 
 const createMaterialSchema = z.object({
   title: z.string().trim().min(2, "Give this upload a short title."),
@@ -130,6 +192,147 @@ const manualCardSchema = z.object({
   materialId: z.string().trim().optional(),
   rank: z.enum(cardRanks).optional(),
 });
+
+function warnCourseTrackFallback(operation: string, error: unknown) {
+  console.warn(
+    `[Study Atlas] Supabase course-track ${operation} fell back to SQLite:`,
+    error instanceof Error ? error.message : error,
+  );
+}
+
+function warnProductivityFallback(operation: string, error: unknown) {
+  console.warn(
+    `[Study Atlas] Supabase productivity ${operation} fell back to SQLite:`,
+    error instanceof Error ? error.message : error,
+  );
+}
+
+function warnMaterialsFallback(operation: string, error: unknown) {
+  console.warn(
+    `[Study Atlas] Supabase materials ${operation} fell back to SQLite:`,
+    error instanceof Error ? error.message : error,
+  );
+}
+
+function warnStudyArtifactsFallback(operation: string, error: unknown) {
+  console.warn(
+    `[Study Atlas] Supabase study artifacts ${operation} fell back to SQLite:`,
+    error instanceof Error ? error.message : error,
+  );
+}
+
+async function mirrorAnalysisToSupabase(userId: string, materialId: string, kind: string, title: string, payload: unknown) {
+  try {
+    await upsertSupabaseAnalysis({ userId, materialId, kind, title, payload });
+  } catch (error) {
+    warnStudyArtifactsFallback(`mirror analysis ${kind}`, error);
+  }
+}
+
+async function mirrorLectureNoteToSupabase(input: {
+  userId: string;
+  title: string;
+  folderId: string | null;
+  materialId: string | null;
+  driveUrl: string | null;
+  fileName: string | null;
+  mimeType: string | null;
+  localPath: string | null;
+  preview: string;
+}) {
+  const supabase = createSupabaseAdminClient();
+
+  if (!supabase) {
+    throw new Error("Supabase admin client is not configured.");
+  }
+
+  const { error } = await supabase.from("lecture_notes").insert({
+    id: crypto.randomUUID(),
+    user_id: input.userId,
+    title: input.title,
+    folder_id: input.folderId,
+    material_id: input.materialId,
+    drive_url: input.driveUrl,
+    file_name: input.fileName,
+    mime_type: input.mimeType,
+    local_path: input.localPath,
+    preview: input.preview,
+    created_at: new Date().toISOString(),
+  });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+}
+
+async function mirrorMaterialToSupabase(userId: string, material: MaterialDetail | MaterialRecord) {
+  try {
+    const content = "content" in material ? material.content : getMaterialDetailById(material.id, userId)?.content ?? material.preview;
+    await insertSupabaseMaterial({
+      id: material.id,
+      userId,
+      title: material.title,
+      subject: material.subject,
+      category: material.category,
+      folderId: material.folderId,
+      fileName: material.fileName,
+      mimeType: material.mimeType,
+      filePath: material.filePath,
+      preview: material.preview,
+      content,
+      wordCount: material.wordCount,
+      createdAt: material.createdAt,
+    });
+  } catch (error) {
+    warnMaterialsFallback("mirror material", error);
+  }
+}
+
+async function getMaterialForUser(userId: string, materialId: string): Promise<MaterialDetail | null> {
+  try {
+    const material = await getSupabaseMaterialDetailById(materialId, userId);
+    if (material) {
+      return material;
+    }
+  } catch (error) {
+    warnMaterialsFallback("read material detail", error);
+  }
+
+  return getMaterialDetailById(materialId, userId);
+}
+
+async function buildGuidesForUser(userId: string, materials: MaterialRecord[]) {
+  try {
+    const [summaryRows, noteRows, notebookRows] = await Promise.all([
+      listSupabaseAnalysesByKindForUser<SummaryAnalysis>("summary", userId),
+      listSupabaseAnalysesByKindForUser<NotesAnalysis>("notes", userId),
+      listSupabaseAnalysesByKindForUser<{ html: string }>("notebook-html", userId),
+    ]);
+    const summaries = new Map(summaryRows.map((entry) => [entry.materialId, entry.payload]));
+    const notes = new Map(noteRows.map((entry) => [entry.materialId, entry.payload]));
+    const notebookHtml = new Map(notebookRows.map((entry) => [entry.materialId, entry.payload.html]));
+
+    return materials
+      .filter((material) => summaries.has(material.id) || notes.has(material.id))
+      .map((material) => ({
+        materialId: material.id,
+        materialTitle: material.title,
+        category: material.category,
+        summary: summaries.get(material.id) ?? null,
+        notes: notes.get(material.id) ?? null,
+        notebookHtml:
+          notebookHtml.get(material.id) ??
+          buildNotebookHtml({
+            title: material.title,
+            summary: summaries.get(material.id) ?? null,
+            notes: notes.get(material.id) ?? null,
+          }),
+      }));
+  } catch (error) {
+    warnStudyArtifactsFallback("read guides", error);
+    return buildGuides(userId, materials);
+  }
+}
 
 const courseSubjectSchema = z.object({
   name: z.string().trim().min(2, "Add a subject name."),
@@ -194,12 +397,12 @@ function normalizeTerms(value: string) {
     .filter((term) => term.length >= 3);
 }
 
-async function refreshPaperInsights() {
-  const materials = listMaterialDetails();
+async function refreshPaperInsights(userId: string) {
+  const materials = listMaterialDetails(userId);
   const textbooks = materials.filter((material) => material.category === "textbook");
   const papers = materials.filter((material) => isPaperCategory(material.category));
   const paperTopics = new Map(
-    listAnalysesByKind<PaperTopicsAnalysis>("paper-topics").map((entry) => [
+    listAnalysesByKind<PaperTopicsAnalysis>("paper-topics", userId).map((entry) => [
       entry.materialId,
       entry.payload,
     ]),
@@ -258,6 +461,7 @@ function nextReviewSchedule(input: {
 }
 
 export async function createMaterial(input: {
+  userId: string;
   title: string;
   subject?: string;
   category: MaterialCategory;
@@ -286,16 +490,37 @@ export async function createMaterial(input: {
     );
   }
 
-  const folder =
-    parsed.folderName && parsed.folderName.trim()
-      ? getOrCreateFolder(parsed.folderName)
-      : null;
+  let folderId = parsed.folderId?.trim() || null;
+
+  try {
+    const folder =
+      parsed.folderName && parsed.folderName.trim()
+        ? await getOrCreateSupabaseFolder(input.userId, parsed.folderName)
+        : null;
+    folderId = folder?.id ?? folderId;
+
+    if (folderId && !(await hasSupabaseFolder(input.userId, folderId))) {
+      throw new Error("Choose a folder from your own workspace.");
+    }
+  } catch (error) {
+    warnMaterialsFallback("resolve folder", error);
+    const folder =
+      parsed.folderName && parsed.folderName.trim()
+        ? getOrCreateFolder(input.userId, parsed.folderName)
+        : null;
+    folderId = folder?.id ?? folderId;
+
+    if (folderId && !listFolders(input.userId).some((candidate) => candidate.id === folderId)) {
+      throw new Error("Choose a folder from your own workspace.");
+    }
+  }
 
   const material = insertMaterial({
+    userId: input.userId,
     title: parsed.title,
     subject: parsed.subject?.trim() || null,
     category: parsed.category,
-    folderId: folder?.id ?? (parsed.folderId?.trim() || null),
+    folderId,
     fileName: extracted.fileName,
     mimeType: extracted.mimeType,
     filePath: extracted.filePath,
@@ -308,74 +533,76 @@ export async function createMaterial(input: {
     throw new Error("The material was created, but I could not read it back from storage.");
   }
 
-  let summary: SummaryAnalysis = {
+  try {
+    await insertSupabaseMaterial({
+      id: material.id,
+      userId: input.userId,
+      title: material.title,
+      subject: material.subject,
+      category: material.category,
+      folderId: material.folderId,
+      fileName: material.fileName,
+      mimeType: material.mimeType,
+      filePath: material.filePath,
+      preview: material.preview,
+      content: extracted.content,
+      wordCount: material.wordCount,
+      createdAt: material.createdAt,
+    });
+  } catch (error) {
+    warnMaterialsFallback("mirror material", error);
+  }
+
+  const summary: SummaryAnalysis = {
     bullets: summarizeText(extracted.content, 5),
   };
-  let notes: NotesAnalysis = {
+  const notes: NotesAnalysis = {
     sections: buildNotes(extracted.content, 4),
   };
-  let flashcards = generateFlashcards(extracted.content, 12);
-  let paperTopics: PaperTopicsAnalysis | null = null;
-  let generatedWithGemini = false;
+  const flashcards = generateFlashcards(extracted.content, 12);
 
-  if (hasGeminiKey()) {
-    try {
-      const generated = await generateStudyPackWithLLM({
-        title: material.title,
-        subject: material.subject,
-        category: material.category,
-        content: extracted.content,
-      });
-
-      summary = generated.summary;
-      notes = generated.notes;
-      flashcards = generated.flashcards;
-      paperTopics = { topics: generated.paperTopics };
-      generatedWithGemini = true;
-    } catch (error) {
-      console.error("Gemini study generation failed, falling back to local heuristics.", error);
-    }
-  }
+  const notebookPayload = { html: buildNotebookHtml({ title: material.title, summary, notes }) };
 
   upsertAnalysis(material.id, "summary", `${material.title} summary`, summary);
   upsertAnalysis(material.id, "notes", `${material.title} notes`, notes);
-  upsertAnalysis(
-    material.id,
-    "notebook-html",
-    `${material.title} notebook`,
-    { html: buildNotebookHtml({ title: material.title, summary, notes }) },
-  );
-  replaceCardsForMaterial(material.id, flashcards, generatedWithGemini ? "ai" : "human");
-  if (paperTopics && isPaperCategory(material.category)) {
-    upsertAnalysis(material.id, "paper-topics", `${material.title} paper topics`, paperTopics);
-  }
+  upsertAnalysis(material.id, "notebook-html", `${material.title} notebook`, notebookPayload);
+  replaceCardsForMaterial(material.id, flashcards, "human");
 
-  await refreshPaperInsights();
+  await Promise.all([
+    mirrorAnalysisToSupabase(input.userId, material.id, "summary", `${material.title} summary`, summary),
+    mirrorAnalysisToSupabase(input.userId, material.id, "notes", `${material.title} notes`, notes),
+    mirrorAnalysisToSupabase(input.userId, material.id, "notebook-html", `${material.title} notebook`, notebookPayload),
+    replaceSupabaseCardsForMaterial(material.id, input.userId, flashcards, "human").catch((error) => {
+      warnStudyArtifactsFallback("mirror flashcards", error);
+    }),
+  ]);
+
+  await refreshPaperInsights(input.userId);
 
   return material;
 }
 
-export function getDashboardData(): DashboardData {
-  const materials = listMaterials();
+export function getDashboardData(userId: string): DashboardData {
+  const materials = listMaterials(userId);
   const summaries = new Map(
-    listAnalysesByKind<SummaryAnalysis>("summary").map((entry) => [
+    listAnalysesByKind<SummaryAnalysis>("summary", userId).map((entry) => [
       entry.materialId,
       entry.payload,
     ]),
   );
   const notes = new Map(
-    listAnalysesByKind<NotesAnalysis>("notes").map((entry) => [
+    listAnalysesByKind<NotesAnalysis>("notes", userId).map((entry) => [
       entry.materialId,
       entry.payload,
     ]),
   );
   const notebookHtml = new Map(
-    listAnalysesByKind<{ html: string }>("notebook-html").map((entry) => [
+    listAnalysesByKind<{ html: string }>("notebook-html", userId).map((entry) => [
       entry.materialId,
       entry.payload.html,
     ]),
   );
-  const paperInsights = listAnalysesByKind<PaperInsightsAnalysis>("paper-insights").map(
+  const paperInsights = listAnalysesByKind<PaperInsightsAnalysis>("paper-insights", userId).map(
     (entry) => entry.payload,
   );
 
@@ -384,14 +611,10 @@ export function getDashboardData(): DashboardData {
       textbooks: materials.filter((material) => material.category === "textbook").length,
       papers: materials.filter((material) => material.category === "past-paper").length,
       questionBanks: materials.filter((material) => material.category === "question-bank").length,
-      totalCards: countCards(),
-      dueCards: countDueCards(),
+      totalCards: countCards(userId),
+      dueCards: countDueCards(userId),
     },
-    llm: {
-      provider: "gemini",
-      connected: hasGeminiKey(),
-      model: hasGeminiKey() ? getGeminiModel() : null,
-    },
+    llm: getLlmStatus(),
     materials,
     studyGuides: materials
       .filter((material) => summaries.has(material.id) || notes.has(material.id))
@@ -411,25 +634,25 @@ export function getDashboardData(): DashboardData {
           }),
       })),
     topicInsights: aggregateTopicInsights(paperInsights),
-    dueCards: listDueCards(8),
+    dueCards: listDueCards(userId, 8),
   };
 }
 
-function buildGuides(materials: ReturnType<typeof listMaterials>) {
+function buildGuides(userId: string, materials: ReturnType<typeof listMaterials>) {
   const summaries = new Map(
-    listAnalysesByKind<SummaryAnalysis>("summary").map((entry) => [
+    listAnalysesByKind<SummaryAnalysis>("summary", userId).map((entry) => [
       entry.materialId,
       entry.payload,
     ]),
   );
   const notes = new Map(
-    listAnalysesByKind<NotesAnalysis>("notes").map((entry) => [
+    listAnalysesByKind<NotesAnalysis>("notes", userId).map((entry) => [
       entry.materialId,
       entry.payload,
     ]),
   );
   const notebookHtml = new Map(
-    listAnalysesByKind<{ html: string }>("notebook-html").map((entry) => [
+    listAnalysesByKind<{ html: string }>("notebook-html", userId).map((entry) => [
       entry.materialId,
       entry.payload.html,
     ]),
@@ -453,9 +676,16 @@ function buildGuides(materials: ReturnType<typeof listMaterials>) {
     }));
 }
 
-export function getReviewCalendarData(): ReviewCalendarData {
-  const settings = getAppSettings();
-  const rawDays = listReviewHeatmapDays(120);
+function buildReviewCalendarData(input: {
+  userId: string;
+  settings: AppSettings;
+  studyDays: StudyDayRecord[];
+  pomodoroDays: PomodoroDaySummary[];
+  pomodoroSessions: PomodoroSessionRecord[];
+  totalPomodoro: { sessions: number; minutes: number };
+  reviewDays?: ReviewDaySummary[];
+}): ReviewCalendarData {
+  const rawDays = input.reviewDays ?? listReviewHeatmapDays(input.userId, 120);
   const today = new Date();
   const weekStart = startOfWeek(today, { weekStartsOn: 1 });
   const startDate = subDays(today, 83);
@@ -464,22 +694,9 @@ export function getReviewCalendarData(): ReviewCalendarData {
     const date = format(addDays(startDate, index), "yyyy-MM-dd");
     return map.get(date) ?? { date, reviews: 0, averageRating: 0 };
   });
-  const studyDays = listStudyDays(
-    format(startDate, "yyyy-MM-dd"),
-    format(addDays(today, 14), "yyyy-MM-dd"),
-  );
-  const pomodoroDays = listPomodoroDaySummaries(
-    format(startDate, "yyyy-MM-dd"),
-    format(addDays(today, 14), "yyyy-MM-dd"),
-  );
-  const pomodoroSessions = listPomodoroSessions(
-    format(startDate, "yyyy-MM-dd"),
-    format(addDays(today, 14), "yyyy-MM-dd"),
-  );
   const todayKey = format(today, "yyyy-MM-dd");
-  const todayPomodoro = pomodoroDays.find((day) => day.date === todayKey);
-  const weeklyPomodoroDays = pomodoroDays.filter((day) => new Date(day.date) >= weekStart);
-  const totalPomodoro = getPomodoroTotals();
+  const todayPomodoro = input.pomodoroDays.find((day) => day.date === todayKey);
+  const weeklyPomodoroDays = input.pomodoroDays.filter((day) => new Date(day.date) >= weekStart);
 
   const activeDays = rawDays.filter((day) => day.reviews > 0);
   let longestStreak = 0;
@@ -531,9 +748,9 @@ export function getReviewCalendarData(): ReviewCalendarData {
     weeklyQuest: {
       title: "Weekly Sprint",
       progress: weeklyReviews,
-      target: settings.weeklyReviewTarget,
+      target: input.settings.weeklyReviewTarget,
       reward: "+120 XP mindset boost",
-      complete: weeklyReviews >= settings.weeklyReviewTarget,
+      complete: weeklyReviews >= input.settings.weeklyReviewTarget,
     },
     badges: [
       {
@@ -566,33 +783,95 @@ export function getReviewCalendarData(): ReviewCalendarData {
       },
     ],
     days,
-    studyDays,
+    studyDays: input.studyDays,
     pomodoro: {
       todaySessions: todayPomodoro?.sessions ?? 0,
       todayMinutes: todayPomodoro?.minutes ?? 0,
       weekSessions: weeklyPomodoroDays.reduce((sum, day) => sum + day.sessions, 0),
       weekMinutes: weeklyPomodoroDays.reduce((sum, day) => sum + day.minutes, 0),
-      totalSessions: totalPomodoro.sessions,
-      totalMinutes: totalPomodoro.minutes,
-      days: pomodoroDays,
-      sessions: pomodoroSessions,
+      totalSessions: input.totalPomodoro.sessions,
+      totalMinutes: input.totalPomodoro.minutes,
+      days: input.pomodoroDays,
+      sessions: input.pomodoroSessions,
     },
   };
 }
 
-export function getSettingsData(): AppSettings {
-  return getAppSettings();
+export function getReviewCalendarData(userId: string): ReviewCalendarData {
+  const today = new Date();
+  const startDate = subDays(today, 83);
+  const startDateKey = format(startDate, "yyyy-MM-dd");
+  const endDateKey = format(addDays(today, 14), "yyyy-MM-dd");
+
+  return buildReviewCalendarData({
+    userId,
+    settings: getAppSettings(userId),
+    studyDays: listStudyDays(userId, startDateKey, endDateKey),
+    pomodoroDays: listPomodoroDaySummaries(userId, startDateKey, endDateKey),
+    pomodoroSessions: listPomodoroSessions(userId, startDateKey, endDateKey),
+    totalPomodoro: getPomodoroTotals(userId),
+  });
 }
 
-export function saveAppSettings(input: unknown) {
+export async function getReviewCalendarDataForUser(userId: string): Promise<ReviewCalendarData> {
+  const today = new Date();
+  const startDate = subDays(today, 83);
+  const startDateKey = format(startDate, "yyyy-MM-dd");
+  const endDateKey = format(addDays(today, 14), "yyyy-MM-dd");
+
+  try {
+    const [settings, studyDays, pomodoroDays, pomodoroSessions, totalPomodoro, reviewDays] = await Promise.all([
+      getSupabaseAppSettings(userId),
+      listSupabaseStudyDays(userId, startDateKey, endDateKey),
+      listSupabasePomodoroDaySummaries(userId, startDateKey, endDateKey),
+      listSupabasePomodoroSessions(userId, startDateKey, endDateKey),
+      getSupabasePomodoroTotals(userId),
+      listSupabaseReviewHeatmapDays(userId, 120),
+    ]);
+
+    return buildReviewCalendarData({
+      userId,
+      settings,
+      studyDays,
+      pomodoroDays,
+      pomodoroSessions,
+      totalPomodoro,
+      reviewDays,
+    });
+  } catch (error) {
+    warnProductivityFallback("read calendar", error);
+    return getReviewCalendarData(userId);
+  }
+}
+
+export function getSettingsData(userId: string): AppSettings {
+  return getAppSettings(userId);
+}
+
+export async function getSettingsDataForUser(userId: string): Promise<AppSettings> {
+  try {
+    return await getSupabaseAppSettings(userId);
+  } catch (error) {
+    warnProductivityFallback("read settings", error);
+    return getSettingsData(userId);
+  }
+}
+
+export async function saveAppSettings(userId: string, input: unknown) {
   const parsed = appSettingsSchema.parse(input);
-  return updateAppSettings(parsed);
+
+  try {
+    return await updateSupabaseAppSettings(userId, parsed);
+  } catch (error) {
+    warnProductivityFallback("save settings", error);
+    return updateAppSettings(userId, parsed);
+  }
 }
 
-export function saveStudyDay(input: unknown) {
+export async function saveStudyDay(userId: string, input: unknown) {
   const parsed = studyDaySchema.parse(input);
-
-  return upsertStudyDay({
+  const payload = {
+    userId,
     date: parsed.date,
     tasks:
       parsed.tasks?.map((task) => ({
@@ -602,25 +881,39 @@ export function saveStudyDay(input: unknown) {
         carriedFromDate: task.carriedFromDate ?? null,
         priority: task.priority ?? "normal",
       })) ?? [],
-  });
+  };
+
+  try {
+    return await upsertSupabaseStudyDay(payload);
+  } catch (error) {
+    warnProductivityFallback("save study day", error);
+    return upsertStudyDay(payload);
+  }
 }
 
-export function savePomodoroSession(input: unknown) {
+export async function savePomodoroSession(userId: string, input: unknown) {
   const parsed = pomodoroSessionSchema.parse(input);
-
-  insertPomodoroSession({
+  const payload = {
+    userId,
     intention: parsed.intention ?? null,
     focusMinutes: parsed.focusMinutes,
     breakMinutes: parsed.breakMinutes,
-  });
+  };
+
+  try {
+    await insertSupabasePomodoroSession(payload);
+  } catch (error) {
+    warnProductivityFallback("save pomodoro", error);
+    insertPomodoroSession(payload);
+  }
 
   return { ok: true };
 }
 
-export function getCourseTrackData(): CourseTrackData {
-  const topicInsights = getDashboardData().topicInsights;
-  const cards = listAllCards();
-  const subjects = listCourseSubjects().map((subject) => ({
+function buildCourseTrackData(userId: string, baseSubjects: ReturnType<typeof listCourseSubjects>): CourseTrackData {
+  const topicInsights = getDashboardData(userId).topicInsights;
+  const cards = listAllCards(userId);
+  const subjects = baseSubjects.map((subject) => ({
     ...subject,
     chapters: subject.chapters.map((chapter) => {
       const completedSteps = chapterStepCompletion(chapter);
@@ -705,6 +998,19 @@ export function getCourseTrackData(): CourseTrackData {
         : 0,
     },
   };
+}
+
+export function getCourseTrackData(userId: string): CourseTrackData {
+  return buildCourseTrackData(userId, listCourseSubjects(userId));
+}
+
+export async function getCourseTrackDataForUser(userId: string): Promise<CourseTrackData> {
+  try {
+    return buildCourseTrackData(userId, await listSupabaseCourseSubjects(userId));
+  } catch (error) {
+    warnCourseTrackFallback("read", error);
+    return getCourseTrackData(userId);
+  }
 }
 
 function getSmartRevisionQueue(input: {
@@ -799,11 +1105,11 @@ function getSmartRevisionQueue(input: {
   return queue.slice(0, 6);
 }
 
-export function getOverviewData(): AppOverviewData {
-  const dashboard = getDashboardData();
-  const calendar = getReviewCalendarData();
-  const courseTrack = getCourseTrackData();
-  const settings = getSettingsData();
+export function getOverviewData(userId: string): AppOverviewData {
+  const dashboard = getDashboardData(userId);
+  const calendar = getReviewCalendarData(userId);
+  const courseTrack = getCourseTrackData(userId);
+  const settings = getSettingsData(userId);
 
   return {
     dashboard,
@@ -814,64 +1120,192 @@ export function getOverviewData(): AppOverviewData {
   };
 }
 
-export function getLibraryPageData(): LibraryPageData {
-  const dashboard = getDashboardData();
+export async function getOverviewDataForUser(userId: string): Promise<AppOverviewData> {
+  const dashboard = getDashboardData(userId);
+  const [calendar, courseTrack, settings] = await Promise.all([
+    getReviewCalendarDataForUser(userId),
+    getCourseTrackDataForUser(userId),
+    getSettingsDataForUser(userId),
+  ]);
+
+  return {
+    dashboard,
+    calendar,
+    courseTrack,
+    settings,
+    revisionQueue: getSmartRevisionQueue({ dashboard, calendar, courseTrack, settings }),
+  };
+}
+
+export function getLibraryPageData(userId: string): LibraryPageData {
+  const dashboard = getDashboardData(userId);
   return {
     llm: dashboard.llm,
     stats: dashboard.stats,
     materials: dashboard.materials,
-    folders: listFolders(),
+    folders: listFolders(userId),
     topicInsights: dashboard.topicInsights,
   };
 }
 
-export function getFlashcardsPageData(): FlashcardsPageData {
-  const dashboard = getDashboardData();
+export async function getLibraryPageDataForUser(userId: string): Promise<LibraryPageData> {
+  try {
+    const [materials, folders] = await Promise.all([
+      listSupabaseMaterials(userId),
+      listSupabaseFolders(userId),
+    ]);
+    const paperInsights = listAnalysesByKind<PaperInsightsAnalysis>("paper-insights", userId).map(
+      (entry) => entry.payload,
+    );
+
+    return {
+      llm: getLlmStatus(),
+      stats: {
+        textbooks: materials.filter((material) => material.category === "textbook").length,
+        papers: materials.filter((material) => material.category === "past-paper").length,
+        questionBanks: materials.filter((material) => material.category === "question-bank").length,
+        totalCards: 0,
+        dueCards: 0,
+      },
+      materials,
+      folders,
+      topicInsights: aggregateTopicInsights(paperInsights),
+    };
+  } catch (error) {
+    warnMaterialsFallback("read library", error);
+    return getLibraryPageData(userId);
+  }
+}
+
+export function getFlashcardsPageData(userId: string): FlashcardsPageData {
+  const dashboard = getDashboardData(userId);
   return {
     llm: dashboard.llm,
-    dueCards: listDueCards(24),
-    allCards: listAllCards(),
+    dueCards: listDueCards(userId, 24),
+    allCards: listAllCards(userId),
     materials: dashboard.materials,
-    calendar: getReviewCalendarData(),
+    calendar: getReviewCalendarData(userId),
   };
 }
 
-export function getNotesPageData(): NotesPageData {
-  const materials = listMaterials();
+export async function getFlashcardsPageDataForUser(userId: string): Promise<FlashcardsPageData> {
+  try {
+    const [dueCards, allCards, materials, calendar] = await Promise.all([
+      listSupabaseDueCards(userId, 24),
+      listSupabaseAllCards(userId),
+      listSupabaseMaterials(userId),
+      Promise.resolve(getReviewCalendarData(userId)),
+    ]);
+
+    return {
+      llm: getLlmStatus(),
+      dueCards,
+      allCards,
+      materials,
+      calendar,
+    };
+  } catch (error) {
+    warnStudyArtifactsFallback("read flashcards page", error);
+    return {
+      llm: getLlmStatus(),
+      dueCards: listDueCards(userId, 24),
+      allCards: listAllCards(userId),
+      materials: listMaterials(userId),
+      calendar: getReviewCalendarData(userId),
+    };
+  }
+}
+
+export function getNotesPageData(userId: string): NotesPageData {
+  const materials = listMaterials(userId);
   return {
-    llm: getDashboardData().llm,
-    guides: buildGuides(materials).filter((guide) => guide.notes),
-    lectureNotes: listLectureNotes(),
-    folders: listFolders(),
+    llm: getDashboardData(userId).llm,
+    guides: buildGuides(userId, materials).filter((guide) => guide.notes),
+    lectureNotes: listLectureNotes(userId),
+    folders: listFolders(userId),
     materials,
   };
 }
 
-export function getSummariesPageData(): SummariesPageData {
-  const materials = listMaterials();
+export async function getNotesPageDataForUser(userId: string): Promise<NotesPageData> {
+  try {
+    const [materials, folders] = await Promise.all([
+      listSupabaseMaterials(userId),
+      listSupabaseFolders(userId),
+    ]);
+    const guides = await buildGuidesForUser(userId, materials);
+
+    return {
+      llm: getLlmStatus(),
+      guides: guides.filter((guide) => guide.notes),
+      lectureNotes: listLectureNotes(userId),
+      folders,
+      materials,
+    };
+  } catch (error) {
+    warnStudyArtifactsFallback("read notes page", error);
+    return getNotesPageData(userId);
+  }
+}
+
+export function getSummariesPageData(userId: string): SummariesPageData {
+  const materials = listMaterials(userId);
   return {
-    llm: getDashboardData().llm,
-    guides: buildGuides(materials).filter((guide) => guide.summary),
+    llm: getDashboardData(userId).llm,
+    guides: buildGuides(userId, materials).filter((guide) => guide.summary),
   };
 }
 
-export function getCourseTrackPageData(): CourseTrackPageData {
+export async function getSummariesPageDataForUser(userId: string): Promise<SummariesPageData> {
+  try {
+    const materials = await listSupabaseMaterials(userId);
+    const guides = await buildGuidesForUser(userId, materials);
+
+    return {
+      llm: getLlmStatus(),
+      guides: guides.filter((guide) => guide.summary),
+    };
+  } catch (error) {
+    warnStudyArtifactsFallback("read summaries page", error);
+    return getSummariesPageData(userId);
+  }
+}
+
+export function getCourseTrackPageData(userId: string): CourseTrackPageData {
   return {
-    courseTrack: getCourseTrackData(),
+    courseTrack: getCourseTrackData(userId),
   };
 }
 
-export function createCourseSubject(input: { name: string }) {
+export async function getCourseTrackPageDataForUser(userId: string): Promise<CourseTrackPageData> {
+  return {
+    courseTrack: await getCourseTrackDataForUser(userId),
+  };
+}
+
+export async function createCourseSubject(userId: string, input: { name: string }) {
   const parsed = courseSubjectSchema.parse(input);
-  return insertCourseSubject(parsed.name);
+
+  try {
+    return await insertSupabaseCourseSubject(userId, parsed.name);
+  } catch (error) {
+    warnCourseTrackFallback("create subject", error);
+    return insertCourseSubject(userId, parsed.name);
+  }
 }
 
-export function createCourseChapter(input: { subjectId: string; title: string }) {
+export async function createCourseChapter(userId: string, input: { subjectId: string; title: string }) {
   const parsed = courseChapterSchema.parse(input);
-  return insertCourseChapter(parsed);
+
+  try {
+    return await insertSupabaseCourseChapter(userId, parsed);
+  } catch (error) {
+    warnCourseTrackFallback("create chapter", error);
+    return insertCourseChapter(userId, parsed);
+  }
 }
 
-export function saveCourseChapterProgress(input: {
+export async function saveCourseChapterProgress(userId: string, input: {
   id: string;
   difficulty?: (typeof chapterDifficulties)[number];
   lectureDone: boolean;
@@ -880,105 +1314,232 @@ export function saveCourseChapterProgress(input: {
   revision3Done: boolean;
 }) {
   const parsed = courseChapterProgressSchema.parse(input);
-  updateCourseChapterProgress(parsed);
+
+  try {
+    await updateSupabaseCourseChapterProgress(userId, parsed);
+  } catch (error) {
+    warnCourseTrackFallback("update chapter", error);
+    updateCourseChapterProgress(userId, parsed);
+  }
 }
 
-export function createManualFlashcard(input: FlashcardDraft & { materialId?: string }) {
-  const parsed = manualCardSchema.parse(input);
-  const materialId = parsed.materialId || getOrCreateCustomMaterial()?.id;
+export async function removeCourseChapter(userId: string, id: string) {
+  if (!id.trim()) {
+    throw new Error("Choose a valid chapter to delete.");
+  }
 
-  if (!materialId) {
+  try {
+    await deleteSupabaseCourseChapter(id, userId);
+  } catch (error) {
+    warnCourseTrackFallback("delete chapter", error);
+    deleteCourseChapter(id, userId);
+  }
+}
+
+export async function removeCourseChapters(userId: string, ids: string[]) {
+  const uniqueIds = Array.from(new Set(ids.map((id) => id.trim()).filter(Boolean)));
+
+  if (uniqueIds.length === 0) {
+    throw new Error("Select at least one chapter to delete.");
+  }
+
+  try {
+    return await deleteSupabaseCourseChapters(uniqueIds, userId);
+  } catch (error) {
+    warnCourseTrackFallback("delete chapters", error);
+    return deleteCourseChapters(uniqueIds, userId);
+  }
+}
+
+export async function removeCourseSubject(userId: string, id: string) {
+  if (!id.trim()) {
+    throw new Error("Choose a valid subject to delete.");
+  }
+
+  try {
+    await deleteSupabaseCourseSubject(id, userId);
+  } catch (error) {
+    warnCourseTrackFallback("delete subject", error);
+    deleteCourseSubject(id, userId);
+  }
+}
+
+export async function createManualFlashcard(userId: string, input: FlashcardDraft & { materialId?: string }) {
+  const parsed = manualCardSchema.parse(input);
+  const material = parsed.materialId
+    ? await getMaterialForUser(userId, parsed.materialId)
+    : getOrCreateCustomMaterial(userId);
+
+  if (!material) {
     throw new Error("I couldn't create a home for your custom flashcards.");
   }
 
-  insertManualCard({
-    materialId,
+  const draft = {
+    materialId: material.id,
     topic: parsed.topic,
     prompt: parsed.prompt,
     answer: parsed.answer,
     sourceExcerpt: parsed.sourceExcerpt,
-    rank: parsed.rank ?? "N",
-  });
+    rank: parsed.rank ?? ("N" as CardRank),
+  };
+
+  const localMaterial = getMaterialById(material.id, userId);
+  if (localMaterial) {
+    insertManualCard(draft);
+  }
+
+  try {
+    await mirrorMaterialToSupabase(userId, material);
+    await insertSupabaseManualCard(userId, draft);
+  } catch (error) {
+    warnStudyArtifactsFallback("create flashcard", error);
+
+    if (!localMaterial) {
+      throw error;
+    }
+  }
 }
 
-export function editFlashcard(input: FlashcardDraft & { id: string; materialId?: string }) {
+export async function editFlashcard(userId: string, input: FlashcardDraft & { id: string; materialId?: string }) {
   const parsed = manualCardSchema.parse(input);
-  const materialId = parsed.materialId || getOrCreateCustomMaterial()?.id;
+  const material = parsed.materialId
+    ? await getMaterialForUser(userId, parsed.materialId)
+    : getOrCreateCustomMaterial(userId);
 
-  if (!materialId) {
+  if (!material) {
     throw new Error("I couldn't find a material for this flashcard.");
   }
 
-  updateCard({
+  const update = {
     id: input.id,
-    materialId,
+    materialId: material.id,
     topic: parsed.topic,
     prompt: parsed.prompt,
     answer: parsed.answer,
     sourceExcerpt: parsed.sourceExcerpt,
-    rank: parsed.rank ?? "N",
-  });
+    rank: parsed.rank ?? ("N" as CardRank),
+  };
+
+  try {
+    await updateSupabaseCard(update, userId);
+  } catch (error) {
+    warnStudyArtifactsFallback("update flashcard", error);
+  }
+
+  if (getMaterialById(material.id, userId)) {
+    updateCard(update, userId);
+  }
 }
 
-export function moveFlashcardRank(input: { id: string; rank: CardRank }) {
-  updateCardRank(input.id, input.rank);
+export async function moveFlashcardRank(userId: string, input: { id: string; rank: CardRank }) {
+  try {
+    await updateSupabaseCardRank(input.id, input.rank, userId);
+  } catch (error) {
+    warnStudyArtifactsFallback("update flashcard rank", error);
+  }
+
+  updateCardRank(input.id, input.rank, userId);
 }
 
-export function removeFlashcard(id: string) {
-  deleteCard(id);
+export async function removeFlashcard(userId: string, id: string) {
+  try {
+    await deleteSupabaseCard(id, userId);
+  } catch (error) {
+    warnStudyArtifactsFallback("delete flashcard", error);
+  }
+
+  deleteCard(id, userId);
 }
 
-export function clearFlashcardLibrary() {
-  deleteAllCards();
+export async function clearFlashcardLibrary(userId: string) {
+  try {
+    await deleteAllSupabaseCards(userId);
+  } catch (error) {
+    warnStudyArtifactsFallback("clear flashcards", error);
+  }
+
+  deleteAllCards(userId);
 }
 
-export function importFlashcards(cards: Array<FlashcardDraft & { materialId?: string }>) {
-  const defaultMaterialId = getOrCreateCustomMaterial()?.id;
+export async function importFlashcards(userId: string, cards: Array<FlashcardDraft & { materialId?: string }>) {
+  const defaultMaterial = getOrCreateCustomMaterial(userId);
 
-  if (!defaultMaterialId) {
+  if (!defaultMaterial) {
     throw new Error("I couldn't create a home for your imported flashcards.");
   }
 
-  const parsedCards = cards.map((card) => {
+  await mirrorMaterialToSupabase(userId, defaultMaterial);
+
+  const parsedCards = await Promise.all(cards.map(async (card) => {
     const parsed = manualCardSchema.parse(card);
+    const material = parsed.materialId ? await getMaterialForUser(userId, parsed.materialId) : defaultMaterial;
+
+    if (!material) {
+      throw new Error("Choose a material from your own workspace.");
+    }
+
     return {
-      materialId: parsed.materialId || defaultMaterialId,
+      materialId: material.id,
       topic: parsed.topic,
       prompt: parsed.prompt,
       answer: parsed.answer,
       sourceExcerpt: parsed.sourceExcerpt,
-      rank: parsed.rank ?? "N",
+      rank: parsed.rank ?? ("N" as CardRank),
     };
-  });
+  }));
 
-  insertCards(parsedCards);
+  const localCards = parsedCards.filter((card) => getMaterialById(card.materialId, userId));
+  if (localCards.length > 0) {
+    insertCards(localCards);
+  }
+
+  try {
+    await insertSupabaseCards(userId, parsedCards);
+  } catch (error) {
+    warnStudyArtifactsFallback("import flashcards", error);
+
+    if (localCards.length === 0) {
+      throw error;
+    }
+  }
+
   return parsedCards.length;
 }
 
-export async function regenerateFlashcardsForMaterial(materialId: string) {
-  const material = getMaterialDetailById(materialId);
+export async function regenerateFlashcardsForMaterial(userId: string, materialId: string) {
+  const material = await getMaterialForUser(userId, materialId);
 
   if (!material) {
     throw new Error("I couldn't find that textbook.");
   }
 
-  if (!hasGeminiKey()) {
-    throw new Error("Gemini is not connected yet, so AI flashcard generation is unavailable.");
+  if (!hasAnyLlmProvider()) {
+    throw new Error("No LLM provider is connected yet, so AI flashcard generation is unavailable.");
   }
 
-  const generated = await generateStudyPackWithLLM({
+  const generated = await generateFlashcardsWithLLM({
     title: material.title,
     subject: material.subject,
     category: material.category,
     content: material.content,
   });
 
-  replaceCardsForMaterial(material.id, generated.flashcards);
+  if (getMaterialById(material.id, userId)) {
+    replaceCardsForMaterial(material.id, generated.flashcards);
+  }
+
+  try {
+    await mirrorMaterialToSupabase(userId, material);
+    await replaceSupabaseCardsForMaterial(material.id, userId, generated.flashcards);
+  } catch (error) {
+    warnStudyArtifactsFallback("regenerate flashcards", error);
+  }
+
   return generated.flashcards.length;
 }
 
-export async function regenerateNotesForMaterial(materialId: string) {
-  const material = getMaterialDetailById(materialId);
+export async function regenerateNotesForMaterial(userId: string, materialId: string) {
+  const material = await getMaterialForUser(userId, materialId);
 
   if (!material) {
     throw new Error("I couldn't find that textbook.");
@@ -991,8 +1552,8 @@ export async function regenerateNotesForMaterial(materialId: string) {
     sections: buildNotes(material.content, 6),
   };
 
-  if (hasGeminiKey()) {
-    const generated = await generateStudyPackWithLLM({
+  if (hasAnyLlmProvider()) {
+    const generated = await generateNotesWithLLM({
       title: material.title,
       subject: material.subject,
       category: material.category,
@@ -1003,35 +1564,73 @@ export async function regenerateNotesForMaterial(materialId: string) {
     notes = generated.notes;
   }
 
-  upsertAnalysis(material.id, "summary", `${material.title} summary`, summary);
-  upsertAnalysis(material.id, "notes", `${material.title} notes`, notes);
-  upsertAnalysis(
-    material.id,
-    "notebook-html",
-    `${material.title} notebook`,
-    { html: buildNotebookHtml({ title: material.title, summary, notes }) },
-  );
+  const notebookPayload = { html: buildNotebookHtml({ title: material.title, summary, notes }) };
+
+  if (getMaterialById(material.id, userId)) {
+    upsertAnalysis(material.id, "summary", `${material.title} summary`, summary);
+    upsertAnalysis(material.id, "notes", `${material.title} notes`, notes);
+    upsertAnalysis(material.id, "notebook-html", `${material.title} notebook`, notebookPayload);
+  }
+
+  await mirrorMaterialToSupabase(userId, material);
+  await Promise.all([
+    mirrorAnalysisToSupabase(userId, material.id, "summary", `${material.title} summary`, summary),
+    mirrorAnalysisToSupabase(userId, material.id, "notes", `${material.title} notes`, notes),
+    mirrorAnalysisToSupabase(userId, material.id, "notebook-html", `${material.title} notebook`, notebookPayload),
+  ]);
 
   return notes.sections.length;
 }
 
-export function saveNotebookHtml(input: { materialId: string; html: string }) {
-  const material = getMaterialById(input.materialId);
+export async function saveNotebookHtml(userId: string, input: { materialId: string; html: string }) {
+  const material = await getMaterialForUser(userId, input.materialId);
 
   if (!material) {
     throw new Error("I couldn't find that notebook.");
   }
 
-  upsertAnalysis(input.materialId, "notebook-html", `${material.title} notebook`, {
+  if (getMaterialById(input.materialId, userId)) {
+    upsertAnalysis(input.materialId, "notebook-html", `${material.title} notebook`, {
+      html: input.html,
+    });
+  }
+
+  await mirrorMaterialToSupabase(userId, material);
+  await mirrorAnalysisToSupabase(userId, input.materialId, "notebook-html", `${material.title} notebook`, {
     html: input.html,
   });
 }
 
-export function removeMaterial(materialId: string) {
-  deleteMaterial(materialId);
+export async function removeNotebookNotes(userId: string, materialId: string) {
+  const material = await getMaterialForUser(userId, materialId);
+
+  if (!material) {
+    throw new Error("I couldn't find that notebook.");
+  }
+
+  if (getMaterialById(materialId, userId)) {
+    deleteAnalysesForMaterial(materialId, ["summary", "notes", "notebook-html", "paper-topics"], userId);
+  }
+
+  try {
+    await deleteSupabaseAnalysesForMaterial(materialId, ["summary", "notes", "notebook-html", "paper-topics"], userId);
+  } catch (error) {
+    warnStudyArtifactsFallback("delete notebook notes", error);
+  }
+}
+
+export async function removeMaterial(userId: string, materialId: string) {
+  deleteMaterial(materialId, userId);
+
+  try {
+    await deleteSupabaseMaterial(materialId, userId);
+  } catch (error) {
+    warnMaterialsFallback("delete material", error);
+  }
 }
 
 export async function createLectureNote(input: {
+  userId: string;
   title: string;
   folderId?: string;
   folderName?: string;
@@ -1041,26 +1640,57 @@ export async function createLectureNote(input: {
   file: File | null;
 }) {
   const parsed = lectureNoteSchema.parse(input);
-  const folder =
-    parsed.folderName && parsed.folderName.trim()
-      ? getOrCreateFolder(parsed.folderName)
-      : null;
-  const folderId = folder?.id ?? (parsed.folderId?.trim() || null);
+  let folderId = parsed.folderId?.trim() || null;
   const materialId = parsed.materialId?.trim() || null;
   const driveUrl = parsed.driveUrl?.trim() || null;
+
+  try {
+    const folder =
+      parsed.folderName && parsed.folderName.trim()
+        ? await getOrCreateSupabaseFolder(input.userId, parsed.folderName)
+        : null;
+    folderId = folder?.id ?? folderId;
+
+    if (folderId && !(await hasSupabaseFolder(input.userId, folderId))) {
+      throw new Error("Choose a folder from your own workspace.");
+    }
+  } catch (error) {
+    warnMaterialsFallback("resolve lecture note folder", error);
+    const folder =
+      parsed.folderName && parsed.folderName.trim()
+        ? getOrCreateFolder(input.userId, parsed.folderName)
+        : null;
+    folderId = folder?.id ?? folderId;
+
+    if (folderId && !listFolders(input.userId).some((candidate) => candidate.id === folderId)) {
+      throw new Error("Choose a folder from your own workspace.");
+    }
+  }
+
+  if (materialId) {
+    const material = await getMaterialForUser(input.userId, materialId);
+
+    if (!material) {
+      throw new Error("Choose a material from your own workspace.");
+    }
+  }
+
   let fileName: string | null = null;
   let mimeType: string | null = null;
   let localPath: string | null = null;
 
   if (input.file) {
-    const safeName = input.file.name.replace(/[^\w.\- ]+/g, "_");
-    const storedName = `${crypto.randomUUID()}-${safeName}`;
-    const target = path.join(getNotesDirectory(), storedName);
     const bytes = Buffer.from(await input.file.arrayBuffer());
-    await writeFile(target, bytes);
+    const stored = await storeObject({
+      userId: input.userId,
+      area: "lecture-notes",
+      fileName: input.file.name,
+      bytes,
+      contentType: input.file.type || null,
+    });
     fileName = input.file.name;
     mimeType = input.file.type || null;
-    localPath = target;
+    localPath = stored.reference;
   }
 
   const preview =
@@ -1072,21 +1702,63 @@ export async function createLectureNote(input: {
     throw new Error("Add a note file, Drive link, or short note text.");
   }
 
+  const notePreview = createPreview(preview);
+  const localFolderId = folderId && listFolders(input.userId).some((folder) => folder.id === folderId) ? folderId : null;
+  const localMaterialId = materialId && getMaterialById(materialId, input.userId) ? materialId : null;
+
   insertLectureNote({
+    userId: input.userId,
     title: parsed.title,
-    folderId,
-    materialId,
+    folderId: localFolderId,
+    materialId: localMaterialId,
     driveUrl,
     fileName,
     mimeType,
     localPath,
-    preview: createPreview(preview),
+    preview: notePreview,
   });
+
+  try {
+    await mirrorLectureNoteToSupabase({
+      userId: input.userId,
+      title: parsed.title,
+      folderId,
+      materialId,
+      driveUrl,
+      fileName,
+      mimeType,
+      localPath,
+      preview: notePreview,
+    });
+  } catch (error) {
+    warnMaterialsFallback("mirror lecture note", error);
+  }
 }
 
-export function reviewCard(input: { cardId: string; rating: number }) {
+export async function removeLectureNote(userId: string, id: string) {
+  const note = getLectureNoteById(id, userId);
+
+  if (!note) {
+    throw new Error("I couldn't find that lecture note.");
+  }
+
+  deleteLectureNote(id, userId);
+
+  await deleteStoredObject(note.localPath, userId);
+}
+
+export async function reviewCard(userId: string, input: { cardId: string; rating: number }) {
   const parsed = reviewSchema.parse(input);
-  const card = getCardById(parsed.cardId);
+  const localCard = getCardById(parsed.cardId, userId);
+  let card = localCard;
+
+  if (!card) {
+    try {
+      card = await getSupabaseCardById(parsed.cardId, userId);
+    } catch (error) {
+      warnStudyArtifactsFallback("read review card", error);
+    }
+  }
 
   if (!card) {
     throw new Error("I couldn't find that flashcard anymore.");
@@ -1100,22 +1772,34 @@ export function reviewCard(input: { cardId: string; rating: number }) {
     rating: parsed.rating,
   });
   const reviewedAt = new Date().toISOString();
-
-  updateCardSchedule({
+  const schedule = {
     id: card.id,
     dueAt: next.dueAt,
     intervalDays: next.intervalDays,
     ease: next.ease,
     repetitions: next.repetitions,
     lastReviewedAt: reviewedAt,
-  });
-
-  insertReviewLog({
+  };
+  const review = {
     cardId: card.id,
     rating: parsed.rating,
     dueBefore: card.dueAt,
     dueAfter: next.dueAt,
-  });
+  };
+
+  if (localCard) {
+    updateCardSchedule(schedule, userId);
+    insertReviewLog(review);
+    void Promise.all([
+      updateSupabaseCardSchedule(schedule, userId),
+      insertSupabaseReviewLog(review),
+    ]).catch((error) => {
+      warnStudyArtifactsFallback("mirror review", error);
+    });
+  } else {
+    await updateSupabaseCardSchedule(schedule, userId);
+    await insertSupabaseReviewLog(review);
+  }
 
   return {
     ...card,

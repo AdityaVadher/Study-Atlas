@@ -1,11 +1,20 @@
+import { redirect } from "next/navigation";
+
 import { AppShell } from "@/components/app-shell";
 import { CourseTrackBoard } from "@/components/course-track-board";
-import { getCourseTrackPageData } from "@/lib/materials";
+import { getCurrentAccountUser } from "@/lib/auth";
+import { getCourseTrackPageDataForUser } from "@/lib/materials";
 
 export const dynamic = "force-dynamic";
 
-export default function CourseTrackPage() {
-  const data = getCourseTrackPageData();
+export default async function CourseTrackPage() {
+  const user = await getCurrentAccountUser();
+
+  if (!user) {
+    redirect("/account");
+  }
+
+  const data = await getCourseTrackPageDataForUser(user.id);
 
   return (
     <AppShell
