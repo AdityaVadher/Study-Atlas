@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
 import { AppShell } from "@/components/app-shell";
@@ -7,6 +8,15 @@ import { getCurrentAccountUser } from "@/lib/auth";
 import { ChevronDown, UploadCloud } from "lucide-react";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Notes",
+  description: "Read, edit, upload, and generate private Study Atlas notes and lecture files.",
+  robots: {
+    index: false,
+    follow: false,
+  },
+};
 
 export default async function NotesPage() {
   const user = await getCurrentAccountUser();

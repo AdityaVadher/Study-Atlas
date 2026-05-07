@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
 import { AppShell } from "@/components/app-shell";
@@ -5,6 +6,15 @@ import { FlashcardsStudio } from "@/components/flashcards-studio";
 import { getCurrentAccountUser } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Flashcards",
+  description: "Review private Study Atlas flashcards and spaced recall queues.",
+  robots: {
+    index: false,
+    follow: false,
+  },
+};
 
 export default async function FlashcardsPage() {
   const user = await getCurrentAccountUser();

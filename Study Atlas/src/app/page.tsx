@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import {
   ArrowRight,
   BookOpen,
@@ -18,6 +19,15 @@ import { ActivityRingsPanel, WeeklyActivityExplorer } from "@/components/overvie
 import { getCurrentAccountUser } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Dashboard",
+  description: "Your private Study Atlas dashboard for study progress, flashcards, notes, and revision planning.",
+  robots: {
+    index: false,
+    follow: false,
+  },
+};
 
 function percent(value: number, total: number) {
   return total ? Math.round((value / total) * 100) : 0;

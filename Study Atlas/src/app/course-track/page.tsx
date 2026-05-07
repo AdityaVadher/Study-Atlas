@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
 import { AppShell } from "@/components/app-shell";
@@ -5,6 +6,15 @@ import { CourseTrackBoard } from "@/components/course-track-board";
 import { getCurrentAccountUser } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Course Track",
+  description: "Track private Study Atlas subjects, chapters, lectures, and revision progress.",
+  robots: {
+    index: false,
+    follow: false,
+  },
+};
 
 export default async function CourseTrackPage() {
   const user = await getCurrentAccountUser();

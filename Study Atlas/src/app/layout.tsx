@@ -1,10 +1,44 @@
 import type { Metadata } from "next";
 import "./globals.css";
 
+import { absoluteUrl, siteUrl } from "@/lib/site";
+
 export const metadata: Metadata = {
-  title: "Study Atlas",
+  metadataBase: new URL(siteUrl),
+  applicationName: "Study Atlas",
+  title: {
+    default: "Study Atlas",
+    template: "%s | Study Atlas",
+  },
   description:
     "A personal study workspace for textbooks, past papers, flashcards, notes, summaries, and revision scheduling.",
+  keywords: ["study planner", "flashcards", "revision", "notes", "study tracker"],
+  authors: [{ name: "Study Atlas" }],
+  creator: "Study Atlas",
+  publisher: "Study Atlas",
+  manifest: "/manifest.webmanifest",
+  alternates: {
+    canonical: absoluteUrl("/account"),
+  },
+  openGraph: {
+    type: "website",
+    url: absoluteUrl("/account"),
+    title: "Study Atlas",
+    description:
+      "A personal study workspace for textbooks, past papers, flashcards, notes, summaries, and revision scheduling.",
+    siteName: "Study Atlas",
+  },
+  twitter: {
+    card: "summary",
+    title: "Study Atlas",
+    description:
+      "A personal study workspace for textbooks, past papers, flashcards, notes, summaries, and revision scheduling.",
+  },
+  icons: {
+    icon: "/favicon.ico",
+    shortcut: "/favicon.ico",
+    apple: "/favicon.ico",
+  },
 };
 
 export default function RootLayout({

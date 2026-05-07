@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
 import { AppShell } from "@/components/app-shell";
@@ -6,6 +7,15 @@ import { UploadForm } from "@/components/upload-form";
 import { getCurrentAccountUser } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Library",
+  description: "Manage private textbooks, past papers, PDFs, folders, and uploaded study material.",
+  robots: {
+    index: false,
+    follow: false,
+  },
+};
 
 export default async function LibraryPage() {
   const user = await getCurrentAccountUser();

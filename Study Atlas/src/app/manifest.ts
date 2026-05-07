@@ -1,0 +1,23 @@
+import type { MetadataRoute } from "next";
+
+import { absoluteUrl } from "@/lib/site";
+
+export default function manifest(): MetadataRoute.Manifest {
+  return {
+    name: "Study Atlas",
+    short_name: "Study Atlas",
+    description: "A focused workspace for notes, flashcards, revision, and study planning.",
+    start_url: absoluteUrl("/account"),
+    scope: absoluteUrl("/"),
+    display: "standalone",
+    background_color: "#f6f9ff",
+    theme_color: "#2f5fe8",
+    icons: [
+      {
+        src: "/favicon.ico",
+        sizes: "any",
+        type: "image/x-icon",
+      },
+    ],
+  };
+}

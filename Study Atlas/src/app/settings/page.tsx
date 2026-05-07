@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Palette, SlidersHorizontal, Sparkles } from "lucide-react";
 import { redirect } from "next/navigation";
 
@@ -8,6 +9,15 @@ import { StoragePreferenceCard } from "@/components/storage-preference-card";
 import { getCurrentAccountUser } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Settings",
+  description: "Manage private Study Atlas preferences, provider settings, storage, and workspace configuration.",
+  robots: {
+    index: false,
+    follow: false,
+  },
+};
 
 export default async function SettingsPage() {
   const user = await getCurrentAccountUser();
