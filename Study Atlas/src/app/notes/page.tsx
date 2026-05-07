@@ -4,7 +4,6 @@ import { AppShell } from "@/components/app-shell";
 import { LectureNoteForm } from "@/components/lecture-note-form";
 import { NotesWorkspace } from "@/components/notes-workspace";
 import { getCurrentAccountUser } from "@/lib/auth";
-import { getNotesPageDataForUser } from "@/lib/materials";
 import { ChevronDown, UploadCloud } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -16,6 +15,7 @@ export default async function NotesPage() {
     redirect("/account");
   }
 
+  const { getNotesPageDataForUser } = await import("@/lib/materials");
   const data = await getNotesPageDataForUser(user.id);
   const activeProvider =
     data.llm.providers.find((provider) => provider.provider === data.llm.provider)?.label ?? "LLM";

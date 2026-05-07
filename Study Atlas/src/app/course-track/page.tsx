@@ -3,7 +3,6 @@ import { redirect } from "next/navigation";
 import { AppShell } from "@/components/app-shell";
 import { CourseTrackBoard } from "@/components/course-track-board";
 import { getCurrentAccountUser } from "@/lib/auth";
-import { getCourseTrackPageDataForUser } from "@/lib/materials";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +13,7 @@ export default async function CourseTrackPage() {
     redirect("/account");
   }
 
+  const { getCourseTrackPageDataForUser } = await import("@/lib/materials");
   const data = await getCourseTrackPageDataForUser(user.id);
 
   return (

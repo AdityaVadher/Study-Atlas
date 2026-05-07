@@ -16,7 +16,6 @@ import { AppShell } from "@/components/app-shell";
 import { GoogleReminderCard } from "@/components/google-reminder-card";
 import { ActivityRingsPanel, WeeklyActivityExplorer } from "@/components/overview-interactive";
 import { getCurrentAccountUser } from "@/lib/auth";
-import { getOverviewDataForUser } from "@/lib/materials";
 
 export const dynamic = "force-dynamic";
 
@@ -84,6 +83,7 @@ export default async function Home() {
     redirect("/account");
   }
 
+  const { getOverviewDataForUser } = await import("@/lib/materials");
   const data = await getOverviewDataForUser(user.id);
   const activeProvider =
     data.dashboard.llm.providers.find((provider) => provider.provider === data.dashboard.llm.provider)

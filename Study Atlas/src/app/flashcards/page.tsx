@@ -3,7 +3,6 @@ import { redirect } from "next/navigation";
 import { AppShell } from "@/components/app-shell";
 import { FlashcardsStudio } from "@/components/flashcards-studio";
 import { getCurrentAccountUser } from "@/lib/auth";
-import { getFlashcardsPageDataForUser } from "@/lib/materials";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +13,7 @@ export default async function FlashcardsPage() {
     redirect("/account");
   }
 
+  const { getFlashcardsPageDataForUser } = await import("@/lib/materials");
   const data = await getFlashcardsPageDataForUser(user.id);
   const activeProvider =
     data.llm.providers.find((provider) => provider.provider === data.llm.provider)?.label ?? "LLM";

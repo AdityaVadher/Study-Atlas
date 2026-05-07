@@ -4,7 +4,6 @@ import { AppShell } from "@/components/app-shell";
 import { LibraryActions } from "@/components/library-actions";
 import { UploadForm } from "@/components/upload-form";
 import { getCurrentAccountUser } from "@/lib/auth";
-import { getCourseTrackDataForUser, getLibraryPageDataForUser } from "@/lib/materials";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +14,7 @@ export default async function LibraryPage() {
     redirect("/account");
   }
 
+  const { getCourseTrackDataForUser, getLibraryPageDataForUser } = await import("@/lib/materials");
   const [data, courseTrack] = await Promise.all([
     getLibraryPageDataForUser(user.id),
     getCourseTrackDataForUser(user.id),

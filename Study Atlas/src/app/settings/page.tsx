@@ -6,8 +6,6 @@ import { NavOrderManager } from "@/components/app-nav";
 import { SettingsTargetForm } from "@/components/settings-target-form";
 import { StoragePreferenceCard } from "@/components/storage-preference-card";
 import { getCurrentAccountUser } from "@/lib/auth";
-import { getUserDriveConnection, getUserStoragePreference } from "@/lib/db";
-import { getSettingsDataForUser } from "@/lib/materials";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +16,10 @@ export default async function SettingsPage() {
     redirect("/account");
   }
 
+  const [{ getUserDriveConnection, getUserStoragePreference }, { getSettingsDataForUser }] = await Promise.all([
+    import("@/lib/db"),
+    import("@/lib/materials"),
+  ]);
   const settings = await getSettingsDataForUser(user.id);
   const driveConnection = getUserDriveConnection(user.id);
   const storage = {

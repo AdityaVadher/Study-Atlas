@@ -2,7 +2,6 @@ import { redirect } from "next/navigation";
 
 import { AppShell } from "@/components/app-shell";
 import { getCurrentAccountUser } from "@/lib/auth";
-import { getSummariesPageDataForUser } from "@/lib/materials";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +12,7 @@ export default async function SummariesPage() {
     redirect("/account");
   }
 
+  const { getSummariesPageDataForUser } = await import("@/lib/materials");
   const data = await getSummariesPageDataForUser(user.id);
   const activeProvider =
     data.llm.providers.find((provider) => provider.provider === data.llm.provider)?.label ?? "LLM";
