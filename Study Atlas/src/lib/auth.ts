@@ -1,5 +1,6 @@
 import "server-only";
 
+import type { User as SupabaseUser } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { timingSafeEqual, randomBytes, scryptSync, createHash } from "node:crypto";
 import { z } from "zod";
@@ -23,6 +24,8 @@ import { createSupabaseAdminClient, createSupabaseAnonClient, getSiteUrl, isSupa
 import type { AccountUser } from "@/lib/types";
 
 const sessionCookieName = "study_atlas_session";
+const supabaseAccessCookieName = "study_atlas_supabase_access";
+const supabaseRefreshCookieName = "study_atlas_supabase_refresh";
 const sessionDays = 30;
 const otpMinutes = 10;
 
@@ -89,34 +92,67 @@ async function accountFromSupabase(input: {
 }): Promise<AccountUser> {
   const email = input.email?.toLowerCase() || "";
   const name = input.name || email.split("@")[0] || "Study Atlas User";
-  const existing = email ? getUserByEmail(email) : null;
+  await syncSupabaseProfile({ id: input.id, email, name, createdAt: input.createdAt });
 
-  if (existing) {
-    await syncSupabaseProfile({ id: input.id, email, name, createdAt: input.createdAt });
-    await createSession(existing.id);
-    return {
-      id: existing.id,
-      name: existing.name,
-      email: existing.email,
-      createdAt: existing.created_at,
-      lastSignedInAt: existing.last_signed_in_at,
-    };
-  }
-
-  const user = createUser({
+  return {
     id: input.id,
     name,
     email,
-    passwordHash: "supabase:managed",
+    createdAt: input.createdAt ?? new Date().toISOString(),
+    lastSignedInAt: new Date().toISOString(),
+  };
+}
+
+async function setSupabaseSessionCookies(session: {
+  access_token: string;
+  refresh_token?: string | null;
+  expires_at?: number | null;
+}) {
+  const cookieStore = await cookies();
+  const accessExpires = session.expires_at
+    ? new Date(session.expires_at * 1000)
+    : new Date(Date.now() + 60 * 60 * 1000);
+
+  cookieStore.set(supabaseAccessCookieName, session.access_token, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    expires: accessExpires,
   });
 
-  if (!user) {
-    throw new Error("Account could not be created.");
+  if (session.refresh_token) {
+    cookieStore.set(supabaseRefreshCookieName, session.refresh_token, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      expires: new Date(Date.now() + sessionDays * 24 * 60 * 60 * 1000),
+    });
   }
+}
 
-  await syncSupabaseProfile({ id: input.id, email, name, createdAt: input.createdAt });
-  await createSession(user.id);
-  return user;
+async function clearSupabaseSessionCookies() {
+  const cookieStore = await cookies();
+
+  for (const name of [supabaseAccessCookieName, supabaseRefreshCookieName]) {
+    cookieStore.set(name, "", {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      expires: new Date(0),
+    });
+  }
+}
+
+function accountFromSupabaseUser(user: SupabaseUser): Promise<AccountUser> {
+  return accountFromSupabase({
+    id: user.id,
+    email: user.email,
+    name: typeof user.user_metadata.name === "string" ? user.user_metadata.name : null,
+    createdAt: user.created_at,
+  });
 }
 
 function hashPassword(password: string, salt = randomBytes(16).toString("hex")) {
@@ -253,12 +289,11 @@ export async function verifyRegistrationOtp(input: unknown): Promise<AccountUser
       throw new Error(response?.error?.message ?? "Account could not be verified.");
     }
 
-    return await accountFromSupabase({
-      id: response.data.user.id,
-      email: response.data.user.email,
-      name: typeof response.data.user.user_metadata.name === "string" ? response.data.user.user_metadata.name : null,
-      createdAt: response.data.user.created_at,
-    });
+    if (response.data.session) {
+      await setSupabaseSessionCookies(response.data.session);
+    }
+
+    return await accountFromSupabaseUser(response.data.user);
   }
 
   const parsed = localVerifyRegistrationSchema.parse(input);
@@ -319,12 +354,12 @@ export async function signInAccount(input: unknown): Promise<AccountUser> {
       throw new Error(response?.error?.message ?? "Email or password is incorrect.");
     }
 
-    return await accountFromSupabase({
-      id: response.data.user.id,
-      email: response.data.user.email,
-      name: typeof response.data.user.user_metadata.name === "string" ? response.data.user.user_metadata.name : null,
-      createdAt: response.data.user.created_at,
-    });
+    if (!response.data.session) {
+      throw new Error("Supabase did not return a session.");
+    }
+
+    await setSupabaseSessionCookies(response.data.session);
+    return await accountFromSupabaseUser(response.data.user);
   }
 
   const user = getUserByEmail(parsed.email);
@@ -440,6 +475,20 @@ export async function confirmPasswordReset(input: unknown) {
 
 export async function getCurrentAccountUser() {
   const cookieStore = await cookies();
+
+  if (isSupabaseConfigured()) {
+    const accessToken = cookieStore.get(supabaseAccessCookieName)?.value;
+
+    if (accessToken) {
+      const supabase = createSupabaseAnonClient();
+      const response = await supabase?.auth.getUser(accessToken);
+
+      if (response?.data.user && !response.error) {
+        return await accountFromSupabaseUser(response.data.user);
+      }
+    }
+  }
+
   const token = cookieStore.get(sessionCookieName)?.value;
 
   if (!token) {
@@ -468,5 +517,6 @@ export async function signOutAccount() {
     deleteUserSessionByTokenHash(hashSessionToken(token));
   }
 
+  await clearSupabaseSessionCookies();
   cookieStore.delete(sessionCookieName);
 }
