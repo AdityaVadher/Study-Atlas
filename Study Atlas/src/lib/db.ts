@@ -25,7 +25,11 @@ import type {
   StudyTaskRecord,
 } from "@/lib/types";
 
-const dataDirectory = path.join(/* turbopackIgnore: true */ process.cwd(), "data");
+const dataDirectory =
+  process.env.STUDY_ATLAS_DATA_DIR ||
+  (process.env.VERCEL
+    ? path.join("/tmp", "study-atlas-data")
+    : path.join(/* turbopackIgnore: true */ process.cwd(), "data"));
 const uploadsDirectory = path.join(dataDirectory, "uploads");
 const notesDirectory = path.join(dataDirectory, "lecture-notes");
 const databasePath = path.join(dataDirectory, "studyhub.sqlite");
