@@ -4,9 +4,9 @@ import {
 } from "@/lib/google-drive-oauth";
 import { requireCurrentAccountUser } from "@/lib/auth";
 import {
-  updateUserStoragePreference,
-  upsertUserDriveConnection,
-} from "@/lib/db";
+  setSupabaseUserStoragePreference,
+  upsertSupabaseUserDriveConnection,
+} from "@/lib/supabase-storage";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -67,13 +67,13 @@ export async function GET(request: Request) {
   try {
     const exchanged = await exchangeGoogleDriveCode(code);
     const folderId = await ensureStudyAtlasDriveFolder(exchanged.refreshToken);
-    upsertUserDriveConnection({
+    await upsertSupabaseUserDriveConnection({
       userId: user.id,
       refreshToken: exchanged.refreshToken,
       folderId,
-      connectedEmail: exchanged.email,
+      email: exchanged.email,
     });
-    updateUserStoragePreference(user.id, "google-drive");
+    await setSupabaseUserStoragePreference(user.id, "google-drive");
 
     return html(page(`
       <h1>Google Drive connected</h1>

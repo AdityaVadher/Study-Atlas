@@ -1,9 +1,8 @@
-import { readFile } from "node:fs/promises";
 import { NextResponse } from "next/server";
 
 import { requireCurrentAccountUser } from "@/lib/auth";
-import { getLectureNoteById } from "@/lib/db";
 import { removeLectureNote } from "@/lib/materials";
+import { getSupabaseLectureNoteById } from "@/lib/supabase-lecture-notes";
 
 export const runtime = "nodejs";
 
@@ -14,28 +13,25 @@ export async function GET(
   try {
     const user = await requireCurrentAccountUser();
     const { id } = await params;
-    const note = getLectureNoteById(id, user.id);
+    const note = await getSupabaseLectureNoteById(id, user.id);
 
     if (!note?.localPath) {
       return NextResponse.json({ error: "No uploaded file is attached to this lecture note." }, { status: 404 });
     }
 
-    if (note.localPath.startsWith("gdrive://") || note.localPath.startsWith("s3://")) {
-      return NextResponse.json(
-        { error: "This file is stored externally. Open it from its Drive link." },
-        { status: 400 },
-      );
+    if (note.localPath.startsWith("gdrive://")) {
+      const fileId = note.localPath.slice("gdrive://".length);
+      return NextResponse.redirect(`https://drive.google.com/file/d/${fileId}/preview`);
     }
 
-    const bytes = await readFile(note.localPath);
-    const filename = (note.fileName || note.title).replace(/["\r\n]/g, "_");
-    const headers = new Headers({
-      "Content-Type": note.mimeType || "application/octet-stream",
-      "Content-Disposition": `inline; filename="${filename}"`,
-      "Cache-Control": "private, max-age=60",
-    });
+    if (note.driveUrl) {
+      return NextResponse.redirect(note.driveUrl);
+    }
 
-    return new Response(bytes, { headers });
+    return NextResponse.json(
+      { error: "This file is stored externally but does not have an openable Drive link." },
+      { status: 400 },
+    );
   } catch (error) {
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "The lecture note file could not be opened." },

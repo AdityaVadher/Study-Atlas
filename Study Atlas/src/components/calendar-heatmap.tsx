@@ -485,11 +485,19 @@ export function CalendarHeatmap({
       </div>
 
       {interactive && selectedStudyDay ? (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-black/55 p-4 backdrop-blur-sm">
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-[1.5rem] border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] p-5 shadow-[0_30px_100px_var(--shadow-color)]">
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 grid place-items-center bg-white/42 p-4 backdrop-blur-[2px] dark:bg-white/10"
+          onClick={() => setModalDate(null)}
+        >
+          <div
+            className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-[1.5rem] border border-white/80 bg-white p-5 text-black shadow-[0_30px_100px_rgba(31,50,48,0.22)] ring-1 ring-black/5 dark:border-white/15 dark:bg-[#f8fbfa] dark:text-black dark:shadow-[0_30px_100px_rgba(0,0,0,0.34)]"
+            onClick={(event) => event.stopPropagation()}
+          >
             <div className="flex items-start justify-between gap-4">
               <div>
-                <p className="text-xs font-bold uppercase tracking-[0.22em] text-[color:var(--muted)]">
+                <p className="text-xs font-bold uppercase tracking-[0.22em] text-[#687875]">
                   Study tasks
                 </p>
                 <h3 className="mt-2 text-2xl font-semibold">
@@ -499,7 +507,7 @@ export function CalendarHeatmap({
               <button
                 type="button"
                 onClick={() => setModalDate(null)}
-                className="rounded-full border border-[color:var(--border-soft)] bg-[color:var(--panel)] p-2"
+                className="rounded-full border border-black/10 bg-white p-2 text-black transition hover:bg-[#f7fbfa]"
                 aria-label="Close study day"
               >
                 <X className="h-4 w-4" />
@@ -517,12 +525,12 @@ export function CalendarHeatmap({
                   }
                 }}
                 placeholder="Add a study task, e.g. Audit CH 3 questions"
-                className="min-w-0 flex-1 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] px-4 py-3 text-sm outline-none focus:border-[color:var(--accent)]"
+                className="min-w-0 flex-1 rounded-xl border border-black/10 bg-[#f7fbfa] px-4 py-3 text-sm text-black outline-none focus:border-black"
               />
               <button
                 type="button"
                 onClick={addTask}
-                className="inline-flex items-center gap-2 rounded-xl bg-[color:var(--accent)] px-4 py-3 text-sm font-semibold text-white"
+                className="inline-flex items-center gap-2 rounded-xl bg-black px-4 py-3 text-sm font-semibold text-white"
               >
                 <Plus className="h-4 w-4" />
                 Add
@@ -540,12 +548,12 @@ export function CalendarHeatmap({
                     key={task.id}
                     className={`flex items-start gap-3 rounded-xl border p-3 ${
                       carriedForward
-                        ? "border-yellow-400 bg-yellow-50 text-yellow-950 shadow-[0_12px_30px_rgba(234,179,8,0.16)]"
+                          ? "border-yellow-400 bg-yellow-50 text-yellow-950 shadow-[0_12px_30px_rgba(234,179,8,0.16)]"
                         : important
                           ? "border-yellow-400/70 bg-yellow-50 text-yellow-950"
                         : overdue
                           ? "border-red-400/50 bg-red-500/10"
-                          : "border-[color:var(--border-soft)] bg-[color:var(--panel)]"
+                          : "border-black/10 bg-[#f7fbfa] text-black"
                     }`}
                   >
                     <button
@@ -553,8 +561,8 @@ export function CalendarHeatmap({
                       onClick={() => toggleTask(task.id)}
                       className={`mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full border ${
                         task.completed
-                          ? "border-[color:var(--accent)] bg-[color:var(--accent)] text-white"
-                          : "border-[color:var(--border-strong)]"
+                          ? "border-black bg-black text-white"
+                          : "border-black/30"
                       }`}
                       aria-label={task.completed ? "Mark incomplete" : "Mark complete"}
                     >
@@ -575,7 +583,7 @@ export function CalendarHeatmap({
                     <button
                       type="button"
                       onClick={() => deleteTask(task.id)}
-                      className="rounded-full p-2 text-[color:var(--muted)] transition hover:bg-red-500/10 hover:text-red-500"
+                      className="rounded-full p-2 text-[#687875] transition hover:bg-red-500/10 hover:text-red-500"
                       aria-label="Delete task"
                     >
                       <Trash2 className="h-4 w-4" />
@@ -584,14 +592,14 @@ export function CalendarHeatmap({
                 );
               })}
               {tasks.length === 0 ? (
-                <p className="rounded-xl border border-dashed border-[color:var(--border-strong)] p-4 text-sm text-[color:var(--muted)]">
+                <p className="rounded-xl border border-dashed border-black/20 p-4 text-sm text-[#687875]">
                   No tasks yet. Add separate tasks and tick them off as you finish.
                 </p>
               ) : null}
             </div>
 
             {tasks.some((task) => !task.completed) ? (
-              <p className="mt-4 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--accent-soft)] px-4 py-3 text-sm leading-6 text-[color:var(--accent)]">
+              <p className="mt-4 rounded-xl border border-black/10 bg-[#dff6f2] px-4 py-3 text-sm font-semibold leading-6 text-black">
                 Unfinished tasks will carry forward to the next date as yellow “Most important” tasks.
               </p>
             ) : null}
@@ -606,7 +614,7 @@ export function CalendarHeatmap({
               <button
                 type="button"
                 onClick={() => setModalDate(null)}
-                className="rounded-full border border-[color:var(--border-soft)] px-5 py-3 text-sm font-semibold"
+                className="rounded-full border border-black/10 bg-white px-5 py-3 text-sm font-semibold text-black"
               >
                 Cancel
               </button>
@@ -614,7 +622,7 @@ export function CalendarHeatmap({
                 type="button"
                 onClick={saveSelectedDay}
                 disabled={isPending}
-                className="rounded-full bg-[color:var(--accent)] px-5 py-3 text-sm font-semibold text-white disabled:opacity-60"
+                className="rounded-full bg-black px-5 py-3 text-sm font-semibold text-white disabled:opacity-60"
               >
                 {isPending ? "Saving..." : "Save tasks"}
               </button>

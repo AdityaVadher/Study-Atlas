@@ -17,7 +17,7 @@ export default function NotFound() {
             Go to account
           </Link>
           <Link
-            href="/pomodoro"
+            href="/study/focus"
             className="rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] px-5 py-3 text-sm font-bold"
           >
             Open Pomodoro

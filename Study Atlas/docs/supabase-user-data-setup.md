@@ -44,6 +44,6 @@ In Supabase, go to `Table Editor` and confirm RLS is enabled for all Study Atlas
 
 Then go to `Authentication` -> `Users` and confirm new signup users have UUID ids. Those ids will become the `user_id` values for app rows.
 
-## Next implementation step
+## Current implementation
 
-The app currently keeps structured study data in local SQLite. After this migration is applied, the next code step is adding a Supabase data adapter that mirrors the existing `src/lib/db.ts` functions against these Postgres tables, then switching reads/writes per user from SQLite to Supabase.
+The app now reads and writes user-owned study data through Supabase only. The old local database fallback has been removed from the app runtime.

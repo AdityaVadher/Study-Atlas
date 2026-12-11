@@ -92,12 +92,16 @@ export function getLlmProviderStatuses(): LlmProviderStatus[] {
   }));
 }
 
-export function getConfiguredLlmProviders() {
+export function getConfiguredLlmProviders(preferredProvider?: LlmProvider | null) {
   const statuses = new Map(
     getLlmProviderStatuses().map((status) => [status.provider, status]),
   );
+  const order = configuredOrder();
+  const orderedProviders = preferredProvider
+    ? [preferredProvider, ...order.filter((provider) => provider !== preferredProvider)]
+    : order;
 
-  return configuredOrder()
+  return orderedProviders
     .map((provider) => statuses.get(provider))
     .filter((status): status is LlmProviderStatus => Boolean(status?.connected));
 }

@@ -2,7 +2,7 @@ import "server-only";
 
 import { createSupabaseAdminClient } from "@/lib/supabase";
 import { insertSupabaseMaterial } from "@/lib/supabase-materials";
-import type { CardOrigin, CardRank, FlashcardDraft, StudyCardRecord } from "@/lib/types";
+import type { CardOrigin, CardRank, FlashcardDraft, MaterialRecord, StudyCardRecord } from "@/lib/types";
 
 type SupabaseAnalysisRow = {
   id: string;
@@ -131,6 +131,77 @@ function toCardInsert(input: FlashcardDraft & { id?: string; materialId: string;
   };
 }
 
+async function assertSupabaseMaterialOwnership(
+  supabase: ReturnType<typeof getStudyArtifactsClient>,
+  userId: string,
+  materialId: string,
+) {
+  const { data, error } = await supabase
+    .from("materials")
+    .select("id")
+    .eq("id", materialId)
+    .eq("user_id", userId)
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  if (!data) {
+    throw new Error("Choose a material from your own workspace.");
+  }
+}
+
+async function assertSupabaseMaterialsOwnership(
+  supabase: ReturnType<typeof getStudyArtifactsClient>,
+  userId: string,
+  materialIds: string[],
+) {
+  const uniqueIds = Array.from(new Set(materialIds.map((id) => id.trim()).filter(Boolean)));
+
+  if (uniqueIds.length === 0) {
+    return;
+  }
+
+  const { data, error } = await supabase
+    .from("materials")
+    .select("id")
+    .eq("user_id", userId)
+    .in("id", uniqueIds);
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  const ownedIds = new Set((data ?? []).map((row) => String(row.id)));
+  const hasForeignMaterial = uniqueIds.some((id) => !ownedIds.has(id));
+
+  if (hasForeignMaterial) {
+    throw new Error("Choose materials from your own workspace.");
+  }
+}
+
+async function assertSupabaseCardOwnership(
+  supabase: ReturnType<typeof getStudyArtifactsClient>,
+  userId: string,
+  cardId: string,
+) {
+  const { data, error } = await supabase
+    .from("cards")
+    .select("id,materials!inner(user_id)")
+    .eq("id", cardId)
+    .eq("materials.user_id", userId)
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  if (!data) {
+    throw new Error("I couldn't find that flashcard anymore.");
+  }
+}
+
 export async function upsertSupabaseAnalysis(input: {
   materialId: string;
   userId: string;
@@ -139,6 +210,8 @@ export async function upsertSupabaseAnalysis(input: {
   payload: unknown;
 }) {
   const supabase = getStudyArtifactsClient();
+  await assertSupabaseMaterialOwnership(supabase, input.userId, input.materialId);
+
   const now = new Date().toISOString();
   const { error } = await supabase.from("analyses").upsert(
     {
@@ -336,6 +409,8 @@ export async function getSupabaseCardById(id: string, userId: string): Promise<S
 
 export async function insertSupabaseManualCard(userId: string, input: FlashcardDraft & { materialId: string }) {
   const supabase = getStudyArtifactsClient();
+  await assertSupabaseMaterialOwnership(supabase, userId, input.materialId);
+
   const { data, error } = await supabase
     .from("cards")
     .insert(toCardInsert({ ...input, origin: "human" }))
@@ -356,6 +431,8 @@ export async function insertSupabaseCards(userId: string, cards: Array<Flashcard
   }
 
   const supabase = getStudyArtifactsClient();
+  await assertSupabaseMaterialsOwnership(supabase, userId, cards.map((card) => card.materialId));
+
   const createdAt = new Date().toISOString();
   const { error } = await supabase
     .from("cards")
@@ -499,12 +576,15 @@ export async function deleteAllSupabaseCards(userId: string) {
 }
 
 export async function insertSupabaseReviewLog(input: {
+  userId: string;
   cardId: string;
   rating: number;
   dueBefore: string;
   dueAfter: string;
 }) {
   const supabase = getStudyArtifactsClient();
+  await assertSupabaseCardOwnership(supabase, input.userId, input.cardId);
+
   const { error } = await supabase.from("review_logs").insert({
     id: crypto.randomUUID(),
     card_id: input.cardId,
@@ -554,7 +634,36 @@ export async function listSupabaseReviewHeatmapDays(userId: string, limit = 120)
     .slice(-limit);
 }
 
-export async function getOrCreateSupabaseCustomMaterial(userId: string) {
+function toCustomMaterialRecord(row: {
+  id: string;
+  title: string;
+  subject: string | null;
+  category: MaterialRecord["category"];
+  folder_id: string | null;
+  file_name: string | null;
+  mime_type: string | null;
+  file_path: string | null;
+  preview: string;
+  word_count: number;
+  created_at: string;
+}): MaterialRecord {
+  return {
+    id: row.id,
+    title: row.title,
+    subject: row.subject,
+    category: row.category,
+    folderId: row.folder_id,
+    folderName: null,
+    fileName: row.file_name,
+    mimeType: row.mime_type,
+    filePath: row.file_path,
+    preview: row.preview,
+    wordCount: row.word_count,
+    createdAt: row.created_at,
+  };
+}
+
+export async function getOrCreateSupabaseCustomMaterial(userId: string): Promise<MaterialRecord> {
   const supabase = getStudyArtifactsClient();
   const { data: existing, error: existingError } = await supabase
     .from("materials")
@@ -570,7 +679,7 @@ export async function getOrCreateSupabaseCustomMaterial(userId: string) {
   }
 
   if (existing) {
-    return { id: String(existing.id) };
+    return toCustomMaterialRecord(existing as Parameters<typeof toCustomMaterialRecord>[0]);
   }
 
   const id = crypto.randomUUID();
@@ -591,5 +700,18 @@ export async function getOrCreateSupabaseCustomMaterial(userId: string) {
     createdAt,
   });
 
-  return { id };
+  return {
+    id,
+    title: "Personal Flashcards",
+    subject: "Self-authored",
+    category: "textbook",
+    folderId: null,
+    folderName: null,
+    fileName: null,
+    mimeType: null,
+    filePath: null,
+    preview: "Your own handcrafted flashcards live here.",
+    wordCount: 11,
+    createdAt,
+  };
 }

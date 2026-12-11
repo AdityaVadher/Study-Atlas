@@ -1,11 +1,11 @@
 "use client";
 
-import { Cloud, HardDrive, Link2, RefreshCw } from "lucide-react";
+import { Cloud, Link2, RefreshCw, Unlink } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
-type StoragePayload = {
-  preference: "local" | "google-drive";
+export type StoragePayload = {
+  preference: "google-drive";
   drive: { connected: false } | { connected: true; email: string | null; folderId: string; connectedAt: string };
 };
 
@@ -15,7 +15,7 @@ export function StoragePreferenceCard({ initial }: { initial: StoragePayload }) 
   const [message, setMessage] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
-  function setPreference(provider: "local" | "google-drive") {
+  function setPreference(provider: "google-drive") {
     setMessage(null);
     startTransition(async () => {
       const response = await fetch("/api/storage/preference", {
@@ -35,28 +35,41 @@ export function StoragePreferenceCard({ initial }: { initial: StoragePayload }) 
     });
   }
 
+  function disconnectDrive() {
+    if (!state.drive.connected) return;
+
+    const confirmed = window.confirm(
+      "Disconnect Google Drive from this Study Atlas account? Existing files in Drive will not be deleted.",
+    );
+    if (!confirmed) return;
+
+    setMessage(null);
+    startTransition(async () => {
+      const response = await fetch("/api/storage/preference", { method: "DELETE" });
+      const payload = (await response.json()) as StoragePayload & { error?: string };
+
+      if (!response.ok) {
+        setMessage(payload.error ?? "Google Drive could not be disconnected.");
+        return;
+      }
+
+      setState(payload);
+      setMessage("Google Drive disconnected. Existing Drive files were left untouched.");
+      router.refresh();
+    });
+  }
+
   return (
     <section className="rounded-[1.5rem] border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] p-5 shadow-[0_18px_50px_var(--shadow-color)]">
       <div className="flex items-center gap-3">
-        <HardDrive className="h-5 w-5 text-[color:var(--accent)]" />
+        <Cloud className="h-5 w-5 text-[color:var(--accent)]" />
         <div>
           <p className="text-[0.68rem] font-bold uppercase tracking-[0.2em] text-[color:var(--muted)]">File storage</p>
-          <h3 className="text-2xl font-semibold">Choose where files save</h3>
+          <h3 className="text-2xl font-semibold">Cloud file storage</h3>
         </div>
       </div>
 
-      <div className="mt-5 grid gap-3 sm:grid-cols-2">
-        <button
-          type="button"
-          onClick={() => setPreference("local")}
-          disabled={isPending}
-          className={`rounded-xl border px-4 py-4 text-left transition ${state.preference === "local" ? "border-[color:var(--accent)] bg-[color:var(--accent-soft)]" : "border-[color:var(--border-soft)] bg-[color:var(--panel)]"}`}
-        >
-          <HardDrive className="h-5 w-5 text-[color:var(--accent)]" />
-          <span className="mt-3 block text-sm font-bold">Local server</span>
-          <span className="mt-1 block text-xs leading-5 text-[color:var(--muted)]">Store uploads on this machine.</span>
-        </button>
-
+      <div className="mt-5 grid gap-3">
         <button
           type="button"
           onClick={() => setPreference("google-drive")}
@@ -82,6 +95,17 @@ export function StoragePreferenceCard({ initial }: { initial: StoragePayload }) 
           <RefreshCw className="h-4 w-4" />
           Refresh status
         </button>
+        {state.drive.connected ? (
+          <button
+            type="button"
+            onClick={disconnectDrive}
+            disabled={isPending}
+            className="inline-flex items-center gap-2 rounded-xl border border-rose-400/30 bg-rose-500/10 px-4 py-3 text-sm font-semibold text-rose-600 transition hover:border-rose-500 disabled:opacity-60 dark:text-rose-200"
+          >
+            <Unlink className="h-4 w-4" />
+            Disconnect Google Drive
+          </button>
+        ) : null}
       </div>
     </section>
   );

@@ -60,6 +60,7 @@ export function FlashcardsStudio({ data }: { data: FlashcardsPageData }) {
   const [studyMaterialId, setStudyMaterialId] = useState("all");
   const [editing, setEditing] = useState<StudyCardRecord | null>(null);
   const [previewCard, setPreviewCard] = useState<StudyCardRecord | null>(null);
+  const [isPreviewEditing, setIsPreviewEditing] = useState(false);
   const [revealed, setRevealed] = useState(false);
   const [dragX, setDragX] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -174,6 +175,7 @@ export function FlashcardsStudio({ data }: { data: FlashcardsPageData }) {
     }
 
     if (!longPressOpenedEditor.current) {
+      setIsPreviewEditing(false);
       setPreviewCard(card);
     }
   }
@@ -209,6 +211,20 @@ export function FlashcardsStudio({ data }: { data: FlashcardsPageData }) {
             throw new Error(body?.error ?? "Flashcard save failed.");
           }
           setEditing(null);
+          if (editing) {
+            const material = payload.materialId ? materialsById.get(String(payload.materialId)) : undefined;
+            const updatedCard: StudyCardRecord = {
+              ...editing,
+              materialId: String(payload.materialId ?? editing.materialId),
+              materialTitle: material?.title ?? editing.materialTitle,
+              topic: String(payload.topic ?? editing.topic),
+              prompt: String(payload.prompt ?? editing.prompt),
+              answer: String(payload.answer ?? editing.answer),
+              sourceExcerpt: String(payload.sourceExcerpt ?? editing.sourceExcerpt),
+              rank: (payload.rank as CardRank | null) ?? editing.rank,
+            };
+            setCardUpdates((current) => new Map(current).set(updatedCard.id, updatedCard));
+          }
           form.reset();
           router.refresh();
         })
@@ -264,6 +280,12 @@ export function FlashcardsStudio({ data }: { data: FlashcardsPageData }) {
 
   function moveCardRank(cardId: string, rank: CardRank) {
     setError(null);
+    const currentCard = localAllCards.find((card) => card.id === cardId);
+    if (currentCard) {
+      const updatedCard = { ...currentCard, rank };
+      setCardUpdates((current) => new Map(current).set(cardId, updatedCard));
+      setPreviewCard((currentPreview) => currentPreview?.id === cardId ? updatedCard : currentPreview);
+    }
     startTransition(() => {
       void fetch(`/api/cards/${cardId}`, {
         method: "PATCH",
@@ -278,7 +300,53 @@ export function FlashcardsStudio({ data }: { data: FlashcardsPageData }) {
           router.refresh();
         })
         .catch((rankError: unknown) => {
+          if (currentCard) {
+            setCardUpdates((current) => new Map(current).set(cardId, currentCard));
+            setPreviewCard((currentPreview) => currentPreview?.id === cardId ? currentCard : currentPreview);
+          }
           setError(rankError instanceof Error ? rankError.message : "Card category update failed.");
+        });
+    });
+  }
+
+  function savePreviewCard(form: HTMLFormElement) {
+    if (!previewCard) return;
+
+    const formData = new FormData(form);
+    const updatedCard: StudyCardRecord = {
+      ...previewCard,
+      prompt: String(formData.get("prompt") ?? previewCard.prompt),
+      answer: String(formData.get("answer") ?? previewCard.answer),
+    };
+
+    setError(null);
+    setCardUpdates((current) => new Map(current).set(updatedCard.id, updatedCard));
+    setPreviewCard(updatedCard);
+    startTransition(() => {
+      void fetch(`/api/cards/${updatedCard.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          materialId: updatedCard.materialId,
+          topic: updatedCard.topic,
+          prompt: updatedCard.prompt,
+          answer: updatedCard.answer,
+          sourceExcerpt: updatedCard.sourceExcerpt,
+          rank: updatedCard.rank,
+        }),
+      })
+        .then(async (response) => {
+          if (!response.ok) {
+            const body = (await response.json().catch(() => null)) as { error?: string } | null;
+            throw new Error(body?.error ?? "Flashcard save failed.");
+          }
+          setIsPreviewEditing(false);
+          router.refresh();
+        })
+        .catch((saveError: unknown) => {
+          setCardUpdates((current) => new Map(current).set(previewCard.id, previewCard));
+          setPreviewCard(previewCard);
+          setError(saveError instanceof Error ? saveError.message : "Flashcard save failed.");
         });
     });
   }
@@ -777,10 +845,40 @@ export function FlashcardsStudio({ data }: { data: FlashcardsPageData }) {
               )}
             </div>
             {topCard ? (
-              <div className="mt-6 flex justify-center gap-3">
-                <button type="button" onClick={() => review(topCard, ratings.left.value)} className="rounded-full border border-rose-400/30 px-6 py-3 text-sm font-semibold text-rose-500">{ratings.left.label}</button>
-                <button type="button" onClick={() => setRevealed((current) => !current)} className="rounded-full border border-[color:var(--border-soft)] px-6 py-3 text-sm font-semibold">Reveal</button>
-                <button type="button" onClick={() => review(topCard, ratings.right.value)} className="rounded-full bg-[color:var(--accent)] px-6 py-3 text-sm font-semibold text-white">{ratings.right.label}</button>
+              <div className="mt-6 grid gap-3">
+                <div className="flex flex-wrap items-center justify-center gap-2 rounded-[1.1rem] border border-[color:var(--border-soft)] bg-[color:var(--panel)] p-3">
+                  <span className="px-2 text-xs font-bold uppercase tracking-[0.18em] text-[color:var(--muted)]">Category</span>
+                  {cardRanks.map((targetRank) => (
+                    <button
+                      key={targetRank}
+                      type="button"
+                      disabled={topCard.rank === targetRank || isPending}
+                      onClick={() => moveCardRank(topCard.id, targetRank)}
+                      className={`rounded-full border px-3 py-2 text-xs font-bold transition disabled:opacity-100 ${
+                        topCard.rank === targetRank
+                          ? "border-[color:var(--accent)] bg-[color:var(--accent)] text-white"
+                          : "border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] text-[color:var(--foreground-soft)] hover:border-[color:var(--accent)] hover:text-[color:var(--foreground)]"
+                      }`}
+                    >
+                      {targetRank === "N" ? "Neutral" : `${targetRank} · ${rankMeta[targetRank].hint}`}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex flex-wrap justify-center gap-3">
+                  <button type="button" onClick={() => review(topCard, ratings.left.value)} className="rounded-full border border-rose-400/30 px-6 py-3 text-sm font-semibold text-rose-500">{ratings.left.label}</button>
+                  <button type="button" onClick={() => setRevealed((current) => !current)} className="rounded-full border border-[color:var(--border-soft)] px-6 py-3 text-sm font-semibold">Reveal</button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsPreviewEditing(true);
+                      setPreviewCard(topCard);
+                    }}
+                    className="rounded-full border border-[color:var(--border-soft)] px-6 py-3 text-sm font-semibold"
+                  >
+                    Edit card
+                  </button>
+                  <button type="button" onClick={() => review(topCard, ratings.right.value)} className="rounded-full bg-[color:var(--accent)] px-6 py-3 text-sm font-semibold text-white">{ratings.right.label}</button>
+                </div>
               </div>
             ) : null}
           </div>
@@ -797,68 +895,132 @@ export function FlashcardsStudio({ data }: { data: FlashcardsPageData }) {
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 grid place-items-center bg-black/45 p-4 backdrop-blur-sm"
-          onClick={() => setPreviewCard(null)}
+          className="fixed inset-0 z-50 grid place-items-center bg-white/42 p-4 backdrop-blur-[2px] dark:bg-white/10"
+          onClick={() => {
+            setPreviewCard(null);
+            setIsPreviewEditing(false);
+          }}
         >
           <article
-            className="max-h-[86vh] w-full max-w-3xl overflow-auto rounded-[1.5rem] border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] p-6 shadow-[0_30px_100px_rgba(0,0,0,0.35)]"
+            className="max-h-[86vh] w-full max-w-4xl overflow-auto rounded-[1.5rem] border border-white/80 bg-white p-6 text-black shadow-[0_30px_100px_rgba(31,50,48,0.22)] ring-1 ring-black/5 dark:border-white/15 dark:bg-[#f8fbfa] dark:text-black dark:shadow-[0_30px_100px_rgba(0,0,0,0.34)]"
             onClick={(event) => event.stopPropagation()}
           >
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div>
-                <div className="mb-3 flex flex-wrap gap-2">
-                  <span className="rounded-full bg-[color:var(--accent)] px-3 py-1 text-[0.65rem] font-bold uppercase tracking-[0.18em] text-white">
+            <form
+              key={`${previewCard.id}-${isPreviewEditing ? "edit" : "view"}`}
+              onSubmit={(event) => {
+                event.preventDefault();
+                savePreviewCard(event.currentTarget);
+              }}
+            >
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="min-w-0 flex-1">
+                  <div className="mb-3 flex flex-wrap gap-2">
+                    <span className="rounded-full bg-black px-3 py-1 text-[0.65rem] font-bold uppercase tracking-[0.18em] text-white">
                     {previewCard.origin === "ai" ? "AI" : "Human"}
-                  </span>
-                  <span className="rounded-full border border-[color:var(--border-soft)] px-3 py-1 text-[0.65rem] font-bold uppercase tracking-[0.18em]">
+                    </span>
+                    <span className="rounded-full border border-black/10 bg-white px-3 py-1 text-[0.65rem] font-bold uppercase tracking-[0.18em]">
                     {previewCard.rank} · {rankMeta[previewCard.rank].hint}
-                  </span>
+                    </span>
+                  </div>
+                  <p className="text-xs font-semibold uppercase tracking-[0.24em] text-[#687875]">
+                    {previewCard.topic}
+                  </p>
+                  {isPreviewEditing ? (
+                    <textarea
+                      name="prompt"
+                      required
+                      rows={3}
+                      defaultValue={previewCard.prompt}
+                      className="mt-3 w-full resize-y rounded-[1rem] border border-black/10 bg-[#f7fbfa] px-4 py-3 text-2xl font-semibold leading-tight text-black"
+                    />
+                  ) : (
+                    <h3 className="mt-3 text-2xl font-semibold leading-tight">{previewCard.prompt}</h3>
+                  )}
                 </div>
-                <p className="text-xs font-semibold uppercase tracking-[0.24em] text-[color:var(--muted)]">
-                  {previewCard.topic}
-                </p>
-                <h3 className="mt-3 text-2xl font-semibold leading-tight">{previewCard.prompt}</h3>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPreviewCard(null);
+                    setIsPreviewEditing(false);
+                  }}
+                  className="rounded-full border border-black/10 bg-white px-4 py-2 text-sm font-semibold"
+                >
+                  Close
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setPreviewCard(null)}
-                className="rounded-full border border-[color:var(--border-soft)] px-4 py-2 text-sm font-semibold"
-              >
-                Close
-              </button>
-            </div>
-            <div className="mt-6 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] p-5">
-              <p className="whitespace-pre-line text-sm leading-7 text-[color:var(--foreground-soft)]">
-                {previewCard.answer}
+              <div className="mt-6 rounded-xl border border-black/10 bg-[#f7fbfa] p-5">
+                {isPreviewEditing ? (
+                  <textarea
+                    name="answer"
+                    required
+                    rows={7}
+                    defaultValue={previewCard.answer}
+                    className="w-full resize-y bg-transparent text-sm leading-7 text-[#4c5d5a] outline-none"
+                  />
+                ) : (
+                  <p className="whitespace-pre-line text-sm leading-7 text-[#4c5d5a]">
+                    {previewCard.answer}
+                  </p>
+                )}
+              </div>
+              <p className="mt-4 text-xs leading-5 text-[#687875]">
+                Source: {previewCard.sourceExcerpt}
               </p>
-            </div>
-            <p className="mt-4 text-xs leading-5 text-[color:var(--muted)]">
-              Source: {previewCard.sourceExcerpt}
-            </p>
-            <div className="mt-5 flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setIsToolsOpen(true);
-                  setEditing(previewCard);
-                  setPreviewCard(null);
-                }}
-                className="rounded-full bg-[color:var(--accent)] px-5 py-3 text-sm font-semibold text-white"
-              >
-                Edit This Card
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const id = previewCard.id;
-                  setPreviewCard(null);
-                  deleteCard(id);
-                }}
-                className="rounded-full border border-rose-400/30 px-5 py-3 text-sm font-semibold text-rose-500"
-              >
-                Delete
-              </button>
-            </div>
+              {!isPreviewEditing ? (
+                <div className="mt-5 flex flex-wrap items-center gap-2">
+                  <span className="mr-1 text-xs font-bold uppercase tracking-[0.18em] text-[#687875]">Category</span>
+                  {cardRanks.map((targetRank) => (
+                    <button
+                      key={targetRank}
+                      type="button"
+                      disabled={previewCard.rank === targetRank || isPending}
+                      onClick={() => moveCardRank(previewCard.id, targetRank)}
+                      className={`rounded-full border px-3 py-2 text-xs font-bold disabled:opacity-100 ${
+                        previewCard.rank === targetRank
+                          ? "border-black bg-black text-white"
+                          : "border-black/10 text-[#4c5d5a]"
+                      }`}
+                    >
+                      {targetRank === "N" ? "Neutral" : targetRank}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+              <div className="mt-5 flex flex-wrap gap-2">
+                {isPreviewEditing ? (
+                  <>
+                    <button type="submit" disabled={isPending} className="rounded-full bg-black px-5 py-3 text-sm font-semibold text-white">
+                      {isPending ? "Saving..." : "Save card"}
+                    </button>
+                    <button type="button" onClick={() => setIsPreviewEditing(false)} className="rounded-full border border-black/10 px-5 py-3 text-sm font-semibold">
+                      Cancel
+                    </button>
+                  </>
+                ) : (
+                  <>
+                  <button
+                    type="button"
+                    onClick={() => setIsPreviewEditing(true)}
+                    className="rounded-full bg-black px-5 py-3 text-sm font-semibold text-white"
+                  >
+                    Edit This Card
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const id = previewCard.id;
+                      setPreviewCard(null);
+                      setIsPreviewEditing(false);
+                      deleteCard(id);
+                    }}
+                    className="rounded-full border border-rose-400/30 px-5 py-3 text-sm font-semibold text-rose-500"
+                  >
+                    Delete
+                  </button>
+                  </>
+                )}
+              </div>
+            </form>
           </article>
         </div>
       ) : null}

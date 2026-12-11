@@ -3,27 +3,28 @@ import { z } from "zod";
 
 import { requireCurrentAccountUser } from "@/lib/auth";
 import {
-  getUserDriveConnection,
-  getUserStoragePreference,
-  updateUserStoragePreference,
-} from "@/lib/db";
+  deleteSupabaseUserDriveConnection,
+  getSupabaseUserDriveConnection,
+  getSupabaseUserStoragePreference,
+  setSupabaseUserStoragePreference,
+} from "@/lib/supabase-storage";
 
 export const dynamic = "force-dynamic";
 
 const preferenceSchema = z.object({
-  provider: z.enum(["local", "google-drive"]),
+  provider: z.enum(["google-drive"]),
 });
 
-function payload(userId: string) {
-  const connection = getUserDriveConnection(userId);
+async function payload(userId: string) {
+  const connection = await getSupabaseUserDriveConnection(userId);
   return {
-    preference: getUserStoragePreference(userId),
+    preference: await getSupabaseUserStoragePreference(userId),
     drive: connection
       ? {
           connected: true,
-          email: connection.connected_email,
-          folderId: connection.folder_id,
-          connectedAt: connection.connected_at,
+          email: connection.email,
+          folderId: connection.folderId,
+          connectedAt: connection.connectedAt,
         }
       : { connected: false },
   };
@@ -31,7 +32,7 @@ function payload(userId: string) {
 
 export async function GET() {
   const user = await requireCurrentAccountUser();
-  return NextResponse.json(payload(user.id));
+  return NextResponse.json(await payload(user.id));
 }
 
 export async function POST(request: Request) {
@@ -39,18 +40,31 @@ export async function POST(request: Request) {
     const user = await requireCurrentAccountUser();
     const parsed = preferenceSchema.parse(await request.json());
 
-    if (parsed.provider === "google-drive" && !getUserDriveConnection(user.id)) {
+    if (!(await getSupabaseUserDriveConnection(user.id))) {
       return NextResponse.json(
         { error: "Connect Google Drive before choosing it as your storage location." },
         { status: 400 },
       );
     }
 
-    updateUserStoragePreference(user.id, parsed.provider);
-    return NextResponse.json(payload(user.id));
+    await setSupabaseUserStoragePreference(user.id, parsed.provider);
+    return NextResponse.json(await payload(user.id));
   } catch (error) {
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Storage preference could not be saved." },
+      { status: 400 },
+    );
+  }
+}
+
+export async function DELETE() {
+  try {
+    const user = await requireCurrentAccountUser();
+    await deleteSupabaseUserDriveConnection(user.id);
+    return NextResponse.json(await payload(user.id));
+  } catch (error) {
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : "Google Drive could not be disconnected." },
       { status: 400 },
     );
   }

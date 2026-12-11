@@ -197,6 +197,24 @@ export async function insertSupabaseMaterial(input: {
   createdAt: string;
 }) {
   const supabase = getMaterialsClient();
+  const { data: existing, error: existingError } = await supabase
+    .from("materials")
+    .select("user_id")
+    .eq("id", input.id)
+    .maybeSingle();
+
+  if (existingError) {
+    throw new Error(existingError.message);
+  }
+
+  if (existing && String(existing.user_id) !== input.userId) {
+    throw new Error("Choose a material from your own workspace.");
+  }
+
+  if (input.folderId && !(await hasSupabaseFolder(input.userId, input.folderId))) {
+    throw new Error("Choose a folder from your own workspace.");
+  }
+
   const { error } = await supabase.from("materials").upsert(
     {
       id: input.id,

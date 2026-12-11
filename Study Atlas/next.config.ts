@@ -13,24 +13,13 @@ const securityHeaders = [
     key: "Permissions-Policy",
     value: "camera=(), microphone=(), geolocation=()",
   },
-  {
-    key: "Content-Security-Policy",
-    value: [
-      "default-src 'self'",
-      "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
-      "style-src 'self' 'unsafe-inline'",
-      "img-src 'self' data: blob: https:",
-      "font-src 'self' data:",
-      "connect-src 'self' https://*.supabase.co https://api.resend.com https://www.googleapis.com https://oauth2.googleapis.com https://www.google.com https://generativelanguage.googleapis.com https://openrouter.ai https://api.groq.com https://*.sentry.io https://*.ingest.sentry.io",
-      "frame-ancestors 'self'",
-      "base-uri 'self'",
-      "form-action 'self'",
-    ].join("; "),
-  },
 ];
 
 const nextConfig: NextConfig = {
-  serverExternalPackages: ["better-sqlite3", "pdf-parse", "tesseract.js"],
+  turbopack: {
+    root: process.cwd(),
+  },
+  serverExternalPackages: ["pdf-parse", "tesseract.js"],
   async headers() {
     return [
       {
@@ -46,5 +35,8 @@ export default withSentryConfig(nextConfig, {
   project: process.env.SENTRY_PROJECT,
   authToken: process.env.SENTRY_AUTH_TOKEN,
   silent: !process.env.CI,
+  sourcemaps: {
+    disable: process.env.SENTRY_SOURCE_MAP_UPLOAD === "false",
+  },
   widenClientFileUpload: true,
 });

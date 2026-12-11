@@ -2,16 +2,12 @@ import "server-only";
 
 import { DeleteObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { google } from "googleapis";
-import { mkdir, unlink, writeFile } from "node:fs/promises";
-import path from "node:path";
 import { Readable } from "node:stream";
 
 import {
-  getNotesDirectory,
-  getUploadsDirectory,
-  getUserDriveConnection,
-  getUserStoragePreference,
-} from "@/lib/db";
+  getSupabaseUserDriveConnection,
+  getSupabaseUserStoragePreference,
+} from "@/lib/supabase-storage";
 
 type StorageArea = "uploads" | "lecture-notes" | "exports";
 
@@ -19,7 +15,7 @@ type StoredObject = {
   reference: string;
   key: string;
   url: string | null;
-  storage: "local" | "s3" | "google-drive";
+  storage: "s3" | "google-drive";
 };
 
 let s3Client: S3Client | null = null;
@@ -73,34 +69,21 @@ function drive(refreshToken = env("GOOGLE_REFRESH_TOKEN")) {
   return google.drive({ version: "v3", auth });
 }
 
-function userDrive(userId: string) {
-  const connection = getUserDriveConnection(userId);
+async function userDrive(userId: string) {
+  const connection = await getSupabaseUserDriveConnection(userId);
 
   if (!connection) {
-    throw new Error("Connect Google Drive before saving files there.");
+    throw new Error("Connect your Google Drive before uploading files. Production file uploads are cloud-only.");
   }
 
   return {
-    drive: drive(connection.refresh_token),
-    folderId: connection.folder_id,
+    drive: drive(connection.refreshToken),
+    folderId: connection.folderId,
   };
 }
 
 function safeFileName(name: string) {
   return name.replace(/[^\w.\- ]+/g, "_").replace(/\s+/g, "_");
-}
-
-function extensionForFileName(name: string, fallback = ".bin") {
-  const extension = path.extname(name);
-  return extension || fallback;
-}
-
-function localDirectoryForArea(area: StorageArea) {
-  if (area === "lecture-notes") {
-    return getNotesDirectory();
-  }
-
-  return getUploadsDirectory();
 }
 
 function objectKey(area: StorageArea, fileName: string) {
@@ -118,16 +101,16 @@ function publicUrlForKey(key: string) {
   return `${baseUrl.replace(/\/$/, "")}/${key}`;
 }
 
-export function getStorageMode(userId?: string) {
+export async function getStorageMode(userId?: string) {
   if (userId) {
-    return getUserStoragePreference(userId);
+    return getSupabaseUserStoragePreference(userId);
   }
 
   if (isGoogleDriveStorageEnabled()) {
     return "google-drive";
   }
 
-  return isS3StorageEnabled() ? "s3" : "local";
+  return isS3StorageEnabled() ? "s3" : "google-drive";
 }
 
 async function storeInDrive(input: {
@@ -171,8 +154,8 @@ export async function storeObject(input: {
 }): Promise<StoredObject> {
   const bytes = Buffer.from(input.bytes);
 
-  if (input.userId && getUserStoragePreference(input.userId) === "google-drive") {
-    const connection = userDrive(input.userId);
+  if (input.userId && (await getSupabaseUserStoragePreference(input.userId)) === "google-drive") {
+    const connection = await userDrive(input.userId);
     return storeInDrive({
       driveClient: connection.drive,
       folderId: connection.folderId,
@@ -212,18 +195,7 @@ export async function storeObject(input: {
     };
   }
 
-  const directory = localDirectoryForArea(input.area);
-  await mkdir(directory, { recursive: true });
-  const localName = `${crypto.randomUUID()}-${safeFileName(input.fileName) || `file${extensionForFileName(input.fileName)}`}`;
-  const filePath = path.join(/* turbopackIgnore: true */ directory, localName);
-  await writeFile(filePath, bytes);
-
-  return {
-    reference: filePath,
-    key: localName,
-    url: null,
-    storage: "local",
-  };
+  throw new Error("Cloud storage is not configured. Connect Google Drive before uploading files.");
 }
 
 export async function deleteStoredObject(reference: string | null, userId?: string) {
@@ -260,7 +232,7 @@ export async function deleteStoredObject(reference: string | null, userId?: stri
     }
 
     if (userId) {
-      await userDrive(userId).drive.files.delete({ fileId });
+      await (await userDrive(userId)).drive.files.delete({ fileId });
       return;
     }
 
@@ -270,10 +242,4 @@ export async function deleteStoredObject(reference: string | null, userId?: stri
 
     return;
   }
-
-  await unlink(reference).catch((error: unknown) => {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
-      throw error;
-    }
-  });
 }

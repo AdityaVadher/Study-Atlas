@@ -10,13 +10,20 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: absoluteUrl("/account"),
     scope: absoluteUrl("/"),
     display: "standalone",
-    background_color: "#f6f9ff",
-    theme_color: "#2f5fe8",
+    background_color: "#e7f4f1",
+    theme_color: "#050807",
     icons: [
       {
-        src: "/favicon.ico",
-        sizes: "any",
-        type: "image/x-icon",
+        src: "/icon",
+        sizes: "512x512",
+        type: "image/png",
+        purpose: "any",
+      },
+      {
+        src: "/icon",
+        sizes: "512x512",
+        type: "image/png",
+        purpose: "maskable",
       },
     ],
   };

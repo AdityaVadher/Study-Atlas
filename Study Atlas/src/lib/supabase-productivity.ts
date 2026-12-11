@@ -25,6 +25,12 @@ type StudyDayRow = {
   updated_at: string;
 };
 
+type StoredStudyDaySetting = {
+  key: string;
+  value: StudyDayRecord;
+  updated_at: string;
+};
+
 type PomodoroSessionRow = {
   id: string;
   user_id: string;
@@ -119,6 +125,88 @@ function nextDateKey(date: string) {
   return nextDate.toISOString().slice(0, 10);
 }
 
+function isMissingStudyDaysTable(error: { code?: string; message?: string } | null | undefined) {
+  return error?.code === "PGRST205" || error?.message?.includes("study_days");
+}
+
+function studyDaySettingKey(date: string) {
+  return `studyDay:${date}`;
+}
+
+function studyDayRecordFromPayload(value: unknown, key: string, updatedAt: string): StudyDayRecord | null {
+  const date = key.replace(/^studyDay:/, "");
+  const record = value as Partial<StudyDayRecord> | null;
+
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !record) {
+    return null;
+  }
+
+  return {
+    date,
+    target: typeof record.target === "string" ? record.target : "",
+    studied: typeof record.studied === "string" ? record.studied : "",
+    completed: Boolean(record.completed),
+    tasks: Array.isArray(record.tasks) ? normalizeTasks(record.tasks as StudyTaskRecord[]) : [],
+    rolledFromDate: typeof record.rolledFromDate === "string" ? record.rolledFromDate : null,
+    updatedAt,
+  };
+}
+
+async function listStudyDaysFromSettings(userId: string, startDate: string, endDate: string) {
+  const supabase = getProductivityClient();
+  const { data, error } = await supabase
+    .from("app_settings")
+    .select("key,value,updated_at")
+    .eq("user_id", userId)
+    .like("key", "studyDay:%")
+    .order("key", { ascending: true });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  return ((data ?? []) as StoredStudyDaySetting[])
+    .map((row) => studyDayRecordFromPayload(row.value, row.key, row.updated_at))
+    .filter((day): day is StudyDayRecord => Boolean(day))
+    .filter((day) => day.date >= startDate && day.date <= endDate);
+}
+
+async function upsertStudyDayInSettings(input: {
+  userId: string;
+  date: string;
+  tasks: StudyTaskRecord[];
+  updatedAt: string;
+  rolledFromDate?: string | null;
+  studied?: string;
+}) {
+  const supabase = getProductivityClient();
+  const tasks = normalizeTasks(input.tasks);
+  const record: StudyDayRecord = {
+    date: input.date,
+    target: tasks.map((task) => task.text).join("\n"),
+    studied: input.studied ?? "",
+    completed: tasks.length > 0 && tasks.every((task) => task.completed),
+    tasks,
+    rolledFromDate: input.rolledFromDate ?? null,
+    updatedAt: input.updatedAt,
+  };
+  const { error } = await supabase.from("app_settings").upsert(
+    {
+      user_id: input.userId,
+      key: studyDaySettingKey(input.date),
+      value: record,
+      updated_at: input.updatedAt,
+    },
+    { onConflict: "user_id,key" },
+  );
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  return record;
+}
+
 export async function getSupabaseAppSettings(userId: string): Promise<AppSettings> {
   const supabase = getProductivityClient();
   const { data, error } = await supabase
@@ -178,6 +266,9 @@ export async function listSupabaseStudyDays(userId: string, startDate: string, e
     .order("date", { ascending: true });
 
   if (error) {
+    if (isMissingStudyDaysTable(error)) {
+      return listStudyDaysFromSettings(userId, startDate, endDate);
+    }
     throw new Error(error.message);
   }
 
@@ -209,6 +300,16 @@ export async function upsertSupabaseStudyDay(input: {
   );
 
   if (error) {
+    if (isMissingStudyDaysTable(error)) {
+      const saved = await upsertStudyDayInSettings({
+        userId: input.userId,
+        date: input.date,
+        tasks,
+        updatedAt,
+      });
+      await syncCarryForwardTasks({ userId: input.userId, date: input.date, tasks, updatedAt, useSettingsStore: true });
+      return saved;
+    }
     throw new Error(error.message);
   }
 
@@ -233,7 +334,33 @@ async function syncCarryForwardTasks(input: {
   date: string;
   tasks: StudyTaskRecord[];
   updatedAt: string;
+  useSettingsStore?: boolean;
 }) {
+  if (input.useSettingsStore) {
+    const tomorrow = nextDateKey(input.date);
+    const unfinishedCarryForwardTasks = input.tasks
+      .filter((task) => !task.completed)
+      .map((task) => ({
+        id: crypto.randomUUID(),
+        text: task.text,
+        completed: false,
+        carriedFromDate: input.date,
+        priority: "important" as const,
+      }));
+
+    if (unfinishedCarryForwardTasks.length > 0) {
+      await upsertStudyDayInSettings({
+        userId: input.userId,
+        date: tomorrow,
+        tasks: unfinishedCarryForwardTasks,
+        updatedAt: input.updatedAt,
+        rolledFromDate: input.date,
+      });
+    }
+
+    return;
+  }
+
   const supabase = getProductivityClient();
   const tomorrow = nextDateKey(input.date);
   const unfinishedCarryForwardTasks = input.tasks

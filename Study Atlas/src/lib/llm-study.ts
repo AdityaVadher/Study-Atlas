@@ -574,8 +574,9 @@ export async function generateStudyPackWithLLM(input: {
   subject: string | null;
   category: MaterialCategory;
   content: string;
+  provider?: LlmProvider | null;
 }) {
-  const providers = getConfiguredLlmProviders();
+  const providers = getConfiguredLlmProviders(input.provider);
   const errors: string[] = [];
 
   for (const provider of providers) {
@@ -604,8 +605,9 @@ export async function generateNotesWithLLM(input: {
   subject: string | null;
   category: MaterialCategory;
   content: string;
+  provider?: LlmProvider | null;
 }) {
-  const providers = getConfiguredLlmProviders();
+  const providers = getConfiguredLlmProviders(input.provider);
   const errors: string[] = [];
 
   for (const provider of providers) {
@@ -644,8 +646,9 @@ export async function generateFlashcardsWithLLM(input: {
   subject: string | null;
   category: MaterialCategory;
   content: string;
+  provider?: LlmProvider | null;
 }) {
-  const providers = getConfiguredLlmProviders();
+  const providers = getConfiguredLlmProviders(input.provider);
   const errors: string[] = [];
 
   for (const provider of providers) {

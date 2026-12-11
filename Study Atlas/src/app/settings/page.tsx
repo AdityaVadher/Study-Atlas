@@ -7,6 +7,11 @@ import { NavOrderManager } from "@/components/app-nav";
 import { SettingsTargetForm } from "@/components/settings-target-form";
 import { StoragePreferenceCard } from "@/components/storage-preference-card";
 import { getCurrentAccountUser } from "@/lib/auth";
+import { timed } from "@/lib/perf";
+import {
+  getSupabaseUserDriveConnection,
+  getSupabaseUserStoragePreference,
+} from "@/lib/supabase-storage";
 
 export const dynamic = "force-dynamic";
 
@@ -26,20 +31,20 @@ export default async function SettingsPage() {
     redirect("/account");
   }
 
-  const [{ getUserDriveConnection, getUserStoragePreference }, { getSettingsDataForUser }] = await Promise.all([
-    import("@/lib/db"),
-    import("@/lib/materials"),
+  const { getCachedSettingsDataForUser } = await import("@/lib/materials");
+  const [settings, driveConnection, preference] = await Promise.all([
+    timed("page.settings.appSettings", () => getCachedSettingsDataForUser(user.id)),
+    timed("page.settings.driveConnection", () => getSupabaseUserDriveConnection(user.id)),
+    timed("page.settings.storagePreference", () => getSupabaseUserStoragePreference(user.id)),
   ]);
-  const settings = await getSettingsDataForUser(user.id);
-  const driveConnection = getUserDriveConnection(user.id);
   const storage = {
-    preference: getUserStoragePreference(user.id),
+    preference,
     drive: driveConnection
       ? {
           connected: true as const,
-          email: driveConnection.connected_email,
-          folderId: driveConnection.folder_id,
-          connectedAt: driveConnection.connected_at,
+          email: driveConnection.email,
+          folderId: driveConnection.folderId,
+          connectedAt: driveConnection.connectedAt,
         }
       : { connected: false as const },
   };

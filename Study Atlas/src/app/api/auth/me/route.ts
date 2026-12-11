@@ -6,5 +6,5 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  return NextResponse.json({ user: await getCurrentAccountUser() });
+  return NextResponse.json({ user: await getCurrentAccountUser({ refreshCookies: true }) });
 }

@@ -1,6 +1,6 @@
 # Study Atlas
 
-Study Atlas is a local-first study workspace for turning textbooks, past papers,
+Study Atlas is a Supabase-backed study workspace for turning textbooks, past papers,
 and question banks into revision material.
 
 ## What It Does
@@ -21,7 +21,7 @@ spend tokens for the other.
 - Next.js 16
 - React 19
 - Tailwind CSS 4
-- SQLite via `better-sqlite3`
+- Supabase Auth and Postgres
 - PDF extraction via `pdf-parse`
 - OCR via `tesseract.js`
 
@@ -64,9 +64,8 @@ Restart `npm run dev` after changing env vars.
 
 ## Cloud File Storage
 
-By default, uploaded files and exported notebooks are written under the local
-`data/` folder. To store new uploads and exports on S3-compatible cloud storage,
-set:
+Production file uploads are cloud-only. Users can connect their own Google Drive
+from Settings; server-side S3-compatible storage can also be enabled with:
 
 ```env
 STUDY_ATLAS_STORAGE_PROVIDER=s3
