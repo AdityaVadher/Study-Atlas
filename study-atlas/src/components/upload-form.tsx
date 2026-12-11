@@ -74,7 +74,7 @@ export function UploadForm() {
       <div className="rounded-2xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] px-4 py-3 text-sm leading-6 text-[color:var(--muted)]">
         The subject is used as the folder automatically. If the subject folder does not exist, Study Atlas creates it.
       </div>
-      <div className="grid gap-4 md:grid-cols-[0.8fr_1.2fr]">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
         <select
           name="category"
           defaultValue="textbook"
@@ -89,7 +89,7 @@ export function UploadForm() {
           name="file"
           type="file"
           accept=".pdf,.txt,.md,image/*"
-          className="rounded-2xl border border-dashed border-[color:var(--border-strong)] bg-[color:var(--panel)] px-4 py-3 text-sm file:mr-3 file:rounded-full file:border-0 file:bg-[color:var(--accent)] file:px-4 file:py-2 file:text-sm file:font-medium file:text-white"
+          className="w-full min-w-0 rounded-2xl border border-dashed border-[color:var(--border-strong)] bg-[color:var(--panel)] px-4 py-3 text-sm file:mr-3 file:rounded-full file:border-0 file:bg-[color:var(--accent)] file:px-4 file:py-2 file:text-sm file:font-medium file:text-white"
         />
       </div>
       <textarea

@@ -6,9 +6,9 @@ import { useState, useTransition } from "react";
 
 import { trackStudyAtlasEvent } from "@/lib/client-analytics";
 
-export function GlobalSearch() {
+export function GlobalSearch({ initialQuery = "" }: { initialQuery?: string }) {
   const router = useRouter();
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const [isPending, startTransition] = useTransition();
 
   function submit(formData: FormData) {
@@ -20,6 +20,7 @@ export function GlobalSearch() {
       queryLength: nextQuery.length,
     });
 
+    setQuery(nextQuery);
     startTransition(() => {
       router.push(href);
     });
@@ -29,20 +30,27 @@ export function GlobalSearch() {
     <form
       action={submit}
       role="search"
-      className="hidden min-h-12 items-center gap-3 rounded-full bg-white/42 px-5 text-[#566664] ring-1 ring-white/55 backdrop-blur md:flex dark:bg-white/8 dark:text-[color:var(--foreground-soft)] dark:ring-white/10"
+      aria-label="Study Library"
+      className="flex min-h-12 min-w-0 items-center gap-2 rounded-full bg-[color:var(--nav-bg)] pl-4 pr-1 text-[color:var(--foreground)] ring-1 ring-[color:var(--border-soft)] backdrop-blur focus-within:ring-2 focus-within:ring-[color:var(--accent)]"
     >
-      <Search className="h-5 w-5" strokeWidth={2.25} />
       <input
         name="search"
+        type="search"
         value={query}
         onChange={(event) => setQuery(event.target.value)}
-        placeholder="Search notes, PDFs, cards"
-        className="min-w-0 flex-1 bg-transparent text-sm font-semibold placeholder:text-[#6a7976] dark:placeholder:text-[#7f918d]"
-        aria-label="Search notes, PDFs, and cards"
+        placeholder="Search study materials"
+        className="min-w-0 flex-1 bg-transparent py-2 text-sm font-semibold placeholder:text-[color:var(--muted)]"
+        aria-label="Search study materials"
       />
-      {isPending ? (
-        <span className="text-xs font-black uppercase tracking-[0.16em] text-[color:var(--muted)]">Searching</span>
-      ) : null}
+      <button
+        type="submit"
+        disabled={isPending}
+        aria-label="Search"
+        className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-[color:var(--foreground-soft)] hover:bg-[color:var(--nav-active-bg)] disabled:opacity-50"
+      >
+        <Search className="size-5" strokeWidth={2.25} aria-hidden="true" />
+      </button>
+      <span role="status" className="sr-only">{isPending ? "Searching study materials…" : ""}</span>
     </form>
   );
 }

@@ -70,6 +70,7 @@ export function AppShell(props: {
   title: string;
   description: string;
   badge?: string;
+  searchQuery?: string;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -116,7 +117,7 @@ export function AppShell(props: {
             <AppNav variant="top" />
           </div>
 
-          <GlobalSearch />
+          <GlobalSearch key={props.searchQuery ?? ""} initialQuery={props.searchQuery} />
 
           <div className="flex items-center gap-2">
             <Link
