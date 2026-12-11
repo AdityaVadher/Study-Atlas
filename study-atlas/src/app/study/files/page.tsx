@@ -176,7 +176,7 @@ export default async function LibraryPage({
         </section>
       </div>
 
-      <section className="rounded-[2rem] border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] p-6">
+      <section className="min-w-0 rounded-[2rem] border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.22em] text-[color:var(--muted)]">
@@ -188,7 +188,7 @@ export default async function LibraryPage({
             Easy · Medium · Difficult
           </span>
         </div>
-        <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {courseSubjects.length === 0 ? (
             <p className="rounded-[1.5rem] border border-dashed border-[color:var(--border-strong)] bg-[color:var(--panel)] p-4 text-sm text-[color:var(--muted)]">
               Add subjects and chapters in Course Track to see difficulty flags here.
@@ -196,13 +196,13 @@ export default async function LibraryPage({
           ) : null}
           {courseSubjects.map((subject) => (
             <article key={subject.id} className="rounded-[1.5rem] border border-[color:var(--border-soft)] bg-[color:var(--panel)] p-4">
-              <h4 className="text-lg font-semibold">{subject.name}</h4>
-              <div className="mt-3 grid gap-2">
+              <h4 className="text-lg font-semibold [overflow-wrap:anywhere]">{subject.name}</h4>
+              <div className="mt-3 grid grid-cols-1 gap-2">
                 {subject.chapters.map((chapter) => (
                   <div key={chapter.id} className="flex items-center justify-between gap-3 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] px-3 py-2">
                     <span className="min-w-0 truncate text-sm font-semibold">{chapter.title}</span>
                     <span
-                      className={`rounded-full border px-2.5 py-1 text-[0.65rem] font-bold uppercase tracking-[0.12em] ${
+                      className={`shrink-0 rounded-full border px-2.5 py-1 text-[0.65rem] font-bold uppercase tracking-[0.12em] ${
                         chapter.difficulty === "easy"
                           ? "border-emerald-400/40 bg-emerald-400/15 text-emerald-700 dark:text-emerald-200"
                           : chapter.difficulty === "difficult"
