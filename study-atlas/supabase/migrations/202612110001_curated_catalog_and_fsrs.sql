@@ -10,10 +10,10 @@
 --   * Scheduling uses FSRS. card_progress / card_reviews columns mirror the ts-fsrs Card / ReviewLog fields.
 --
 -- The existing per-user tables (materials, cards, review_logs, course_subjects, course_chapters, ...)
--- are left untouched so the current app keeps working. 202612110002 copies legacy cards into the new tables.
+-- are left untouched so the current app keeps working until the code is switched over.
 
-create extension if not exists pgcrypto;
-create extension if not exists vector;  -- pgvector: Database > Extensions > vector in the Supabase dashboard
+create extension if not exists pgcrypto with schema extensions;
+create extension if not exists vector with schema extensions;  -- pgvector (Supabase keeps extensions in the extensions schema)
 
 -- =====================================================================
 -- SHARED CATALOG
@@ -90,7 +90,7 @@ create table if not exists public.content_chunks (
   page_to integer not null,
   heading text,
   body text not null,
-  embedding vector(768),                     -- must match the embedding model's output size
+  embedding extensions.vector(768),                     -- must match the embedding model's output size
   created_at timestamptz not null default now(),
   check (page_to >= page_from)
 );
@@ -219,7 +219,7 @@ create index if not exists catalog_chapters_subject_idx on public.catalog_chapte
 create index if not exists study_modules_subject_idx on public.study_modules(subject_id);
 create index if not exists content_chunks_module_page_idx on public.content_chunks(module_id, page_from);
 create index if not exists content_chunks_chapter_idx on public.content_chunks(chapter_id);
-create index if not exists content_chunks_embedding_idx on public.content_chunks using hnsw (embedding vector_cosine_ops);
+create index if not exists content_chunks_embedding_idx on public.content_chunks using hnsw (embedding extensions.vector_cosine_ops);
 create index if not exists study_cards_chapter_idx on public.study_cards(chapter_id) where status = 'active';
 create index if not exists study_cards_owner_idx on public.study_cards(owner_id) where owner_id is not null;
 create index if not exists card_progress_due_idx on public.card_progress(user_id, due) where not suspended;
@@ -320,6 +320,10 @@ as $$
       )
   );
 $$;
+
+-- Helpers are only needed by RLS policies for signed-in users; don't expose them to anon via /rpc.
+revoke execute on function public.is_published_course(uuid), public.is_published_subject(uuid), public.is_published_chapter(uuid), public.is_published_module(uuid), public.can_view_study_card(uuid) from public, anon;
+grant execute on function public.is_published_course(uuid), public.is_published_subject(uuid), public.is_published_chapter(uuid), public.is_published_module(uuid), public.can_view_study_card(uuid) to authenticated, service_role;
 
 drop policy if exists "courses published read" on public.courses;
 create policy "courses published read" on public.courses for select to authenticated using (is_published);

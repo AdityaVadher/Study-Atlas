@@ -1,14 +1,14 @@
 # Curated content + FSRS progress setup
 
-Two migrations add the tables for curated CA Final content (and later other courses) with per-student progress.
+One migration adds the tables for curated CA Final content (and later other courses) with per-student progress.
 
 ## Apply
 
-1. Supabase Dashboard → `Database` → `Extensions`: enable `vector` (pgvector).
-2. `SQL Editor`: run `supabase/migrations/202612110001_curated_catalog_and_fsrs.sql`.
-3. `SQL Editor`: run `supabase/migrations/202612110002_backfill_legacy_cards.sql`.
+Run `supabase/migrations/202612110001_curated_catalog_and_fsrs.sql` in the SQL Editor. It installs `vector` (pgvector) into the `extensions` schema itself.
 
-Both are safe to re-run. Neither changes or deletes the existing tables, so the current app keeps working until the code is switched over.
+It is safe to re-run and doesn't change or delete the existing tables, so the current app keeps working until the code is switched over.
+
+Applied to the Study Atlas Supabase project on 2026-12-11.
 
 ## What it creates
 
@@ -34,11 +34,9 @@ Views: `user_review_days` (reviews per day, for streaks) and `user_chapter_maste
 - Set `courses.is_published = true` only when a course is ready; until then students can't see any of it.
 - The embedding column is `vector(768)`. If you use an embedding model with a different output size, change the dimension before loading chunks.
 
-## Backfill
+## Legacy cards
 
-- Every existing card becomes a personal card for its owner (`origin` `ai` or `human`, `legacy_material_id` set, no chapter).
-- FSRS starts fresh: copied cards are `state = 0` (New) but keep their old due date.
-- Old reviews are kept in `card_reviews` with `is_legacy = true`. Ratings are mapped to FSRS's scale: 1–2 → Again, 3 → Hard, 4 → Good, 5 → Easy.
+Old user-generated cards are not copied over; official decks replace them. The `legacy_*` columns and `card_reviews.is_legacy` stay in case anything needs importing later.
 
 ## Not done yet
 
