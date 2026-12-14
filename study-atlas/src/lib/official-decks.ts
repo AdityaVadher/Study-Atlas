@@ -170,12 +170,58 @@ export async function importOfficialDeck(courseId: string, rows: OfficialDeckRow
   if (courseError) throw new Error(courseError.message);
   if (!course) throw new Error("That course doesn't exist.");
 
-  // Subjects
+  // Look up the course subjects without changing the catalog.
   const { data: subjectRows, error: subjectError } = await supabase
     .from("catalog_subjects")
     .select("id,code,name,sort_order")
     .eq("course_id", courseId);
   if (subjectError) throw new Error(subjectError.message);
+
+  // Check card keys before making any catalog changes.
+  type ExistingCard = {
+    id: string;
+    external_key: string;
+    chapter_id: string;
+    topic: string;
+    prompt: string;
+    answer: string;
+    explanation: string | null;
+    source_page: number | null;
+    sort_order: number;
+    status: string;
+    content_version: number;
+  };
+  const existingCards = new Map<string, ExistingCard>();
+
+  for (const keys of chunk(rows.map((row) => row.cardKey), 200)) {
+    const { data, error } = await supabase
+      .from("study_cards")
+      .select("id,external_key,chapter_id,topic,prompt,answer,explanation,source_page,sort_order,status,content_version")
+      .is("owner_id", null)
+      .in("external_key", keys);
+    if (error) throw new Error(error.message);
+    for (const card of (data ?? []) as ExistingCard[]) {
+      existingCards.set(card.external_key, card);
+    }
+  }
+
+  const existingChapterIds = [...new Set([...existingCards.values()].map((card) => card.chapter_id))];
+  const courseSubjectIds = new Set((subjectRows ?? []).map((subject) => subject.id));
+  const courseChapterIds = new Set<string>();
+
+  for (const ids of chunk(existingChapterIds, 200)) {
+    const { data, error } = await supabase.from("catalog_chapters").select("id,subject_id").in("id", ids);
+    if (error) throw new Error(error.message);
+    for (const chapter of data ?? []) {
+      if (courseSubjectIds.has(chapter.subject_id)) courseChapterIds.add(chapter.id);
+    }
+  }
+
+  for (const card of existingCards.values()) {
+    if (!courseChapterIds.has(card.chapter_id)) {
+      throw new Error(`Card key "${card.external_key}" already belongs to another course. Use a distinct card key.`);
+    }
+  }
 
   const subjects = new Map((subjectRows ?? []).map((row) => [String(row.code), row as { id: string; code: string; name: string; sort_order: number }]));
   let nextSubjectSort = Math.max(0, ...Array.from(subjects.values()).map((row) => row.sort_order)) + 1;
@@ -235,34 +281,6 @@ export async function importOfficialDeck(courseId: string, rows: OfficialDeckRow
       const { error } = await supabase.from("catalog_chapters").update({ title: row.chapterTitle }).eq("id", existing.id);
       if (error) throw new Error(error.message);
       existing.title = row.chapterTitle;
-    }
-  }
-
-  // Cards
-  type ExistingCard = {
-    id: string;
-    external_key: string;
-    chapter_id: string;
-    topic: string;
-    prompt: string;
-    answer: string;
-    explanation: string | null;
-    source_page: number | null;
-    sort_order: number;
-    status: string;
-    content_version: number;
-  };
-  const existingCards = new Map<string, ExistingCard>();
-
-  for (const keys of chunk(rows.map((row) => row.cardKey), 200)) {
-    const { data, error } = await supabase
-      .from("study_cards")
-      .select("id,external_key,chapter_id,topic,prompt,answer,explanation,source_page,sort_order,status,content_version")
-      .is("owner_id", null)
-      .in("external_key", keys);
-    if (error) throw new Error(error.message);
-    for (const card of (data ?? []) as ExistingCard[]) {
-      existingCards.set(card.external_key, card);
     }
   }
 
