@@ -8,3 +8,7 @@ data/
 npm-debug.log*
 tsconfig.tsbuildinfo
 .vercel
+
+/public/pdf.worker.min.mjs
+/supabase/.temp/
+/public/pdf.min.mjs

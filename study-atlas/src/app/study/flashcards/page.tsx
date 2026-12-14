@@ -1,3 +1,4 @@
+import {sourceLinks} from "@/lib/reader";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
@@ -35,7 +36,7 @@ export default async function FlashcardsPage() {
       badge={`${data.counts.dueReviews + data.counts.newAvailable} to study today`}
     >
       <StudyTabs />
-      <FlashcardsStudio data={data} />
+      <FlashcardsStudio links={await sourceLinks(user.id)} data={data} />
     </AppShell>
   );
 }

@@ -10,3 +10,11 @@ test("IST midnight, repeat ratings, prior window and distinct coverage",()=>{
  assert.equal(a.days.at(-1).date,"2026-12-15");
  assert.deepEqual(a.states,[1,0,1,0]);
 });
+
+import {solvedQuestion} from "../src/lib/reader-types.ts";
+test("all linked cards are required and unmapped questions never count",()=>{
+ const solved=new Set(["a","b"]);
+ assert.equal(solvedQuestion({cards:[]},solved),false);
+ assert.equal(solvedQuestion({cards:["a","b"]},solved),true);
+ assert.equal(solvedQuestion({cards:["a","c"]},solved),false);
+});

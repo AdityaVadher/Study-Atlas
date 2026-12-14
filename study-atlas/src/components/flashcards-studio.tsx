@@ -68,8 +68,8 @@ const rankMeta: Record<CardRank, { label: string; hint: string; glass: string; b
     label: "A",
     hint: "High Priority",
     glass:
-      "border-white/40 bg-[linear-gradient(135deg,rgba(255,255,255,0.68),rgba(99,102,241,0.22),rgba(255,255,255,0.22))] shadow-[0_35px_110px_rgba(99,102,241,0.22)] backdrop-blur-2xl dark:bg-[linear-gradient(135deg,rgba(255,255,255,0.20),rgba(99,102,241,0.20),rgba(255,255,255,0.08))]",
-    board: "border-indigo-400/35 bg-indigo-500/10",
+      "border-white/40 bg-[linear-gradient(135deg,rgba(255,255,255,0.68),rgba(0,131,224,0.22),rgba(255,255,255,0.22))] shadow-[0_35px_110px_rgba(0,131,224,0.22)] backdrop-blur-2xl dark:bg-[linear-gradient(135deg,rgba(255,255,255,0.20),rgba(0,131,224,0.20),rgba(255,255,255,0.08))]",
+    board: "border-sky-400/35 bg-sky-500/10",
   },
   B: {
     label: "B",
@@ -87,7 +87,10 @@ const rankMeta: Record<CardRank, { label: string; hint: string; glass: string; b
   },
 };
 
-export function FlashcardsStudio({ data }: { data: FlashcardsPageData }) {
+export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;links:Record<string,{href:string;label:string}[]> }) {
+  function references(id:string){
+    return links[id]?.map(ref=><a key={ref.href} className="tool mt-2" href={ref.href} target="_blank" rel="noopener">Open paper · {ref.label} ↗</a>);
+  }
   const router = useRouter();
   const importRef = useRef<HTMLFormElement>(null);
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -944,6 +947,7 @@ export function FlashcardsStudio({ data }: { data: FlashcardsPageData }) {
                 </div>
               )}
             </div>
+            {revealed && topCard && references(topCard.id)}
             {practice ? (
               <div className="mt-4 flex justify-center">
                 <button
@@ -1086,6 +1090,7 @@ export function FlashcardsStudio({ data }: { data: FlashcardsPageData }) {
               {previewCard.explanation && !isPreviewEditing ? (
                 <p className="mt-4 whitespace-pre-line text-sm leading-7 text-[#4c5d5a]">{previewCard.explanation}</p>
               ) : null}
+              {references(previewCard.id)}
               {sourceLine(previewCard) ? (
                 <p className="mt-4 text-xs leading-5 text-[#687875]">
                   Source: {sourceLine(previewCard)}

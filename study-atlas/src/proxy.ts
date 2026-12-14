@@ -11,6 +11,7 @@ export function proxy(request: NextRequest) {
     "img-src 'self' data: blob: https:",
     "font-src 'self' data:",
     "connect-src 'self' https://*.supabase.co https://api.resend.com https://www.googleapis.com https://oauth2.googleapis.com https://www.google.com https://generativelanguage.googleapis.com https://openrouter.ai https://api.groq.com https://*.sentry.io https://*.ingest.sentry.io",
+    "worker-src 'self'",
     "object-src 'none'",
     "frame-ancestors 'self'",
     "base-uri 'self'",

@@ -1,3 +1,5 @@
+import {Bookshelf} from "@/components/bookshelf";
+import {isAdminUser} from "@/lib/admin";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
@@ -39,6 +41,7 @@ export default async function NotesPage() {
       badge={data.llm.connected ? `${activeProvider} ready · ${data.llm.model}` : "Local mode"}
     >
       <StudyTabs />
+      <Bookshelf userId={user.id} admin={isAdminUser(user)} notes />
       <NotesWorkspace guides={data.guides} lectureNotes={data.lectureNotes} />
 
       <details className="group rounded-[1.25rem] border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] shadow-[0_16px_45px_var(--shadow-color)]">
