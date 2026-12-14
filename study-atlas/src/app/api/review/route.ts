@@ -11,11 +11,13 @@ export async function POST(request: Request) {
     const body = (await request.json()) as {
       cardId?: string;
       rating?: number;
+      durationMs?: number;
     };
 
     const card = await reviewCard(user.id, {
       cardId: body.cardId ?? "",
       rating: Number(body.rating),
+      durationMs: typeof body.durationMs === "number" ? Math.max(0, Math.round(body.durationMs)) : undefined,
     });
 
     return NextResponse.json({ card });

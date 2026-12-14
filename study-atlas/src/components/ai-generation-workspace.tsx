@@ -2,22 +2,18 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Brain, FileText, Loader2, Sparkles, WandSparkles } from "lucide-react";
+import { FileText, Loader2, Sparkles, WandSparkles } from "lucide-react";
 
 import type { LlmProvider, LlmProviderStatus, MaterialRecord } from "@/lib/types";
-
-type GenerationMode = "notes" | "flashcards";
 
 export function AiGenerationWorkspace({
   materials,
   providers,
   defaultProvider,
-  mode,
 }: {
   materials: MaterialRecord[];
   providers: LlmProviderStatus[];
   defaultProvider: LlmProvider | null;
-  mode: GenerationMode;
 }) {
   const router = useRouter();
   const connectedProviders = providers.filter((provider) => provider.connected);
@@ -30,7 +26,6 @@ export function AiGenerationWorkspace({
     () => materials.find((material) => material.id === materialId) ?? null,
     [materialId, materials],
   );
-  const isNotes = mode === "notes";
 
   function generate() {
     if (!materialId) {
@@ -41,7 +36,7 @@ export function AiGenerationWorkspace({
     setError(null);
     setSuccess(null);
     startTransition(() => {
-      void fetch(`/api/materials/${materialId}/${isNotes ? "generate-notes" : "generate-cards"}`, {
+      void fetch(`/api/materials/${materialId}/generate-notes`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ provider: provider === "auto" ? null : provider }),
@@ -51,11 +46,7 @@ export function AiGenerationWorkspace({
           if (!response.ok) {
             throw new Error(payload?.error ?? "Generation failed.");
           }
-          setSuccess(
-            isNotes
-              ? `Generated ${payload?.count ?? 0} note sections.`
-              : `Generated ${payload?.count ?? 0} flashcards.`,
-          );
+          setSuccess(`Generated ${payload?.count ?? 0} note sections.`);
           router.refresh();
         })
         .catch((generateError: unknown) => {
@@ -71,10 +62,10 @@ export function AiGenerationWorkspace({
           <div>
             <p className="text-xs font-black uppercase tracking-[0.22em] text-white/45">Generation console</p>
             <h2 className="mt-2 text-4xl font-black tracking-[-0.08em]">
-              {isNotes ? "Build AI notes" : "Build AI flashcards"}
+              Build AI notes
             </h2>
           </div>
-          {isNotes ? <FileText className="h-8 w-8 text-[#18c97b]" /> : <Brain className="h-8 w-8 text-[#eef04c]" />}
+          <FileText className="h-8 w-8 text-[#18c97b]" />
         </div>
 
         <div className="mt-7 grid gap-4">
@@ -131,7 +122,7 @@ export function AiGenerationWorkspace({
             className="no-control-motion inline-flex h-14 items-center justify-center gap-2 rounded-full bg-white px-6 text-sm font-black text-black transition duration-100 hover:bg-[#dff6f2] disabled:cursor-not-allowed disabled:opacity-45"
           >
             {isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <WandSparkles className="h-4 w-4" />}
-            {isPending ? "Generating..." : isNotes ? "Generate notes" : "Generate flashcards"}
+            {isPending ? "Generating..." : "Generate notes"}
           </button>
         </div>
 
@@ -160,9 +151,7 @@ export function AiGenerationWorkspace({
         <div className="mt-6 rounded-[1.2rem] bg-[#dff6f2] p-5 text-black">
           <Sparkles className="h-5 w-5" />
           <p className="mt-3 text-sm font-black leading-6">
-            {isNotes
-              ? "AI notes will be rebuilt from the selected source and then appear in Study > Notes."
-              : "AI flashcards will replace the generated card set for this source and then appear in Study > Flashcards."}
+            AI notes will be rebuilt from the selected source and then appear in Study &gt; Notes.
           </p>
         </div>
       </div>

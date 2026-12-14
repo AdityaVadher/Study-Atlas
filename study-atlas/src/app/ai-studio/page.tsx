@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Brain, FileText, MessageSquareText, Settings2 } from "lucide-react";
+import { FileText, MessageSquareText, Settings2 } from "lucide-react";
 import { redirect } from "next/navigation";
 
 import { AiStudioTabs } from "@/components/ai-studio-tabs";
@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "AI Studio",
-  description: "Generate Study Atlas AI notes, flashcards, and ask questions against your study library.",
+  description: "Generate Study Atlas AI notes and ask questions against your study library.",
   robots: {
     index: false,
     follow: false,
@@ -32,7 +32,6 @@ export default async function AiStudioPage() {
     dashboard.llm.providers.find((provider) => provider.provider === dashboard.llm.provider)?.label ?? "LLM";
   const studioCards = [
     { title: "AI Notes", detail: "Generate clean notes from source books and lecture material.", href: "/ai-studio/notes", icon: FileText, tone: "bg-[#dff6f2]" },
-    { title: "AI Flashcards", detail: "Turn high-yield material into spaced-recall cards.", href: "/ai-studio/flashcards", icon: Brain, tone: "bg-[#fcffe8]" },
     { title: "Ask Library", detail: "Ask questions against your uploaded books, notes, and PDFs.", href: "/ai-studio/ask", icon: MessageSquareText, tone: "bg-white" },
   ];
 

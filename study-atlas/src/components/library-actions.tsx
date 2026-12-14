@@ -6,29 +6,9 @@ import { useRouter } from "next/navigation";
 export function LibraryActions({ materialId }: { materialId: string }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
-  const [isGeneratingFlashcards, setIsGeneratingFlashcards] = useState(false);
   const [isGeneratingNotes, setIsGeneratingNotes] = useState(false);
   const [isGenerating, startGenerating] = useTransition();
   const [isDeleting, startDeleting] = useTransition();
-
-  function handleGenerateFlashcards() {
-    setError(null);
-    setIsGeneratingFlashcards(true);
-    startGenerating(() => {
-      void fetch(`/api/materials/${materialId}/generate-cards`, { method: "POST" })
-        .then(async (response) => {
-          if (!response.ok) {
-            const payload = (await response.json().catch(() => null)) as { error?: string } | null;
-            throw new Error(payload?.error ?? "AI flashcards generation failed.");
-          }
-          router.refresh();
-        })
-        .catch((generateError: unknown) => {
-          setError(generateError instanceof Error ? generateError.message : "AI flashcards generation failed.");
-        })
-        .finally(() => setIsGeneratingFlashcards(false));
-    });
-  }
 
   function handleGenerateNotes() {
     setError(null);
@@ -50,7 +30,7 @@ export function LibraryActions({ materialId }: { materialId: string }) {
   }
 
   function handleDelete() {
-    if (!window.confirm("Delete this material and its generated flashcards?")) {
+    if (!window.confirm("Delete this material? Flashcards you filed under it will stay, unfiled.")) {
       return;
     }
 
@@ -75,15 +55,7 @@ export function LibraryActions({ materialId }: { materialId: string }) {
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
-          disabled={isGenerating || isGeneratingFlashcards || isGeneratingNotes}
-          onClick={handleGenerateFlashcards}
-          className="rounded-full border border-[color:var(--border-soft)] px-4 py-2 text-xs font-semibold transition hover:border-[color:var(--accent)]"
-        >
-          {isGeneratingFlashcards ? "Generating flashcards..." : "Generate AI Flashcards"}
-        </button>
-        <button
-          type="button"
-          disabled={isGenerating || isGeneratingFlashcards || isGeneratingNotes}
+          disabled={isGenerating || isGeneratingNotes}
           onClick={handleGenerateNotes}
           className="rounded-full border border-[color:var(--border-soft)] px-4 py-2 text-xs font-semibold transition hover:border-[color:var(--accent)]"
         >
@@ -98,11 +70,9 @@ export function LibraryActions({ materialId }: { materialId: string }) {
           {isDeleting ? "Deleting..." : "Delete Textbook"}
         </button>
       </div>
-      {isGeneratingFlashcards || isGeneratingNotes ? (
+      {isGeneratingNotes ? (
         <p className="rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] px-3 py-2 text-xs text-[color:var(--muted)]">
-          {isGeneratingNotes
-            ? "Your connected LLM provider is building notes. They will appear in Notes and Summaries after generation finishes."
-            : "Your connected LLM provider is building the flashcards. They will appear after generation finishes."}
+          Your connected LLM provider is building notes. They will appear in Notes and Summaries after generation finishes.
         </p>
       ) : null}
       {error ? <p className="text-xs leading-5 text-rose-500">{error}</p> : null}

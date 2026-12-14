@@ -37,7 +37,7 @@ export default async function SummariesPage() {
       badge={data.llm.connected ? `${activeProvider} ready · ${data.llm.model}` : "Local mode"}
     >
       <AiStudioTabs />
-      <AiGenerationWorkspace materials={data.materials} providers={data.llm.providers} defaultProvider={data.llm.provider} mode="notes" />
+      <AiGenerationWorkspace materials={data.materials} providers={data.llm.providers} defaultProvider={data.llm.provider} />
     </AppShell>
   );
 }

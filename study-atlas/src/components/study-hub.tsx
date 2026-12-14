@@ -329,7 +329,7 @@ export function StudyHub({ dashboardData }: { dashboardData: DashboardData }) {
                     </h3>
                   </div>
                   <span className="rounded-full border border-amber-200/70 bg-amber-50 px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-amber-800">
-                    {card.materialTitle}
+                    {card.deckTitle}
                   </span>
                 </div>
 
