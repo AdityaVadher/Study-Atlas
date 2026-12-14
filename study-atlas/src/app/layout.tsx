@@ -97,6 +97,7 @@ export default async function RootLayout({
       className={`${spaceGrotesk.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
+        <script nonce={nonce} dangerouslySetInnerHTML={{__html: "try{if(localStorage.getItem('study-atlas-theme')==='dark')document.documentElement.dataset.theme='dark'}catch{}"}} />
         <script
           type="application/ld+json"
           nonce={nonce}

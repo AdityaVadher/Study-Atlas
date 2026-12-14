@@ -1,3 +1,4 @@
+import {studyDate} from "@/lib/study-date";
 import "server-only";
 
 import { addDays, differenceInCalendarDays, format, startOfWeek, subDays } from "date-fns";
@@ -487,11 +488,11 @@ function buildReviewCalendarData(input: {
   reviewDays?: ReviewDaySummary[];
 }): ReviewCalendarData {
   const rawDays = input.reviewDays ?? [];
-  const today = new Date();
+  const today = studyDate();
   const weekStart = startOfWeek(today, { weekStartsOn: 1 });
   const startDate = subDays(today, 369);
   const map = new Map(rawDays.map((day) => [day.date, day]));
-  const days = Array.from({ length: 84 }, (_, index) => {
+  const days = Array.from({ length: 370 }, (_, index) => {
     const date = format(addDays(startDate, index), "yyyy-MM-dd");
     return map.get(date) ?? { date, reviews: 0, averageRating: 0 };
   });
@@ -518,7 +519,7 @@ function buildReviewCalendarData(input: {
   });
 
   let currentStreak = 0;
-  for (let cursor = 0; cursor < 84; cursor += 1) {
+  for (let cursor = 0; cursor < 370; cursor += 1) {
     const date = format(subDays(today, cursor), "yyyy-MM-dd");
     const day = map.get(date);
     if (!day || day.reviews === 0) {
@@ -602,7 +603,7 @@ async function getReviewCalendarDataForUserWithSettings(
   userId: string,
   settings: AppSettings,
 ): Promise<ReviewCalendarData> {
-  const today = new Date();
+  const today = studyDate();
   const startDate = subDays(today, 370);
   const startDateKey = format(startDate, "yyyy-MM-dd");
   const endDateKey = format(addDays(today, 14), "yyyy-MM-dd");
@@ -851,7 +852,7 @@ function getSmartRevisionQueue(input: {
       title: `${chapter.priorityLabel}: ${chapter.title}`,
       detail: `${subject} · ${chapter.priorityReason}`,
       action: "Track chapter",
-      href: "/study/course-track",
+      href: "/course-track",
       priority: chapter.priorityLabel === "High yield" ? "high" : "normal",
       metric: `${chapter.masteryScore}% mastery`,
     });

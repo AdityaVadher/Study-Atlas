@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   ArrowDown,
   ArrowUp,
-  CalendarRange,
+  CalendarRange, GraduationCap,
   LayoutDashboard,
   PanelsTopLeft,
   Settings,
@@ -31,6 +31,7 @@ export const navItems: NavItem[] = [
   { id: "analysis", href: "/analysis", label: "Analysis", icon: LayoutDashboard },
   { id: "study", href: "/study", label: "Study", icon: PanelsTopLeft },
   { id: "calendar", href: "/calendar", label: "Calendar", icon: CalendarRange },
+  { id: "course-track", href: "/course-track", label: "Course Track", icon: GraduationCap },
   { id: "ai-studio", href: "/ai-studio", label: "AI Studio", icon: WandSparkles },
   { id: "settings", href: "/settings", label: "Settings", icon: Settings },
   { id: "account", href: "/account", label: "Account", icon: UserCircle },
@@ -40,6 +41,7 @@ const topNavItemIds = new Set([
   "analysis",
   "study",
   "calendar",
+  "course-track",
   "ai-studio",
 ]);
 
@@ -107,7 +109,7 @@ export function AppNav({
     <nav
       className={
         variant === "top"
-          ? "inline-flex max-w-full flex-wrap items-center gap-1 rounded-full bg-white/42 p-1 ring-1 ring-white/55 backdrop-blur dark:bg-white/7 dark:ring-white/10"
+          ? "atlas-nav"
           : variant === "mobile"
             ? "flex flex-wrap gap-2 pb-1"
           : "grid gap-2"
@@ -130,7 +132,7 @@ export function AppNav({
               collapsed && variant === "desktop"
                 ? "mx-auto h-12 w-12 justify-center px-0 py-0"
                 : variant === "top"
-                  ? "gap-2 px-4 py-2.5 text-sm"
+                  ? "gap-2 px-3 py-2.5 text-sm"
                   : "gap-3 px-4 py-3"
             } ${
               active
