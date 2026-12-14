@@ -512,3 +512,15 @@ export async function listReviewDays(userId: string, limit = 120): Promise<Revie
     .sort((a, b) => a.date.localeCompare(b.date))
     .slice(-limit);
 }
+
+export async function reviewWindow(userId:string, since:Date){
+ const logs: {card_id:string;rating:number;reviewed_at:string}[]=[];
+ const db=client();
+ for(let offset=0;;offset+=PAGE_SIZE){
+  const {data,error}=await db.from("card_reviews").select("card_id,rating,reviewed_at").eq("user_id",userId)
+  .gte("reviewed_at",since.toISOString()).order("reviewed_at").order("id").range(offset,offset+PAGE_SIZE-1);
+  if(error)throw new Error(error.message);
+  logs.push(...data);
+  if(data.length<PAGE_SIZE)return logs;
+ }
+}
