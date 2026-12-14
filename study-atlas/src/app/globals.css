@@ -475,7 +475,7 @@ html[data-theme="dark"] .atlas-detail :is(.bg-white,[class*="bg-white/"],[class*
 }
 
 .study-atlas-logo {
-  background: url("/brand/flashcard-box.png") center / contain no-repeat;
+  background: url("/brand/flashcard-box.svg") center / contain no-repeat;
 }
 
 [data-theme="dark"] .study-atlas-logo {
