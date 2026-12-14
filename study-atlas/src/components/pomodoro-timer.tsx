@@ -275,7 +275,7 @@ export function PomodoroTimer() {
                     max={240}
                     value={customFocus}
                     onChange={(event) => setCustomFocus(event.target.value)}
-                    className="rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] px-3 py-2 text-base font-semibold tracking-normal text-[color:var(--foreground)] outline-none focus:border-[color:var(--accent)]"
+                    className="min-h-11 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] px-3 py-2 text-base font-semibold tracking-normal text-[color:var(--foreground)] outline-none focus:border-[color:var(--accent)]"
                   />
                 </label>
                 <label className="grid gap-1 text-xs font-semibold uppercase tracking-[0.14em] text-[color:var(--muted)]">
@@ -286,7 +286,7 @@ export function PomodoroTimer() {
                     max={120}
                     value={customBreak}
                     onChange={(event) => setCustomBreak(event.target.value)}
-                    className="rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] px-3 py-2 text-base font-semibold tracking-normal text-[color:var(--foreground)] outline-none focus:border-[color:var(--accent)]"
+                    className="min-h-11 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] px-3 py-2 text-base font-semibold tracking-normal text-[color:var(--foreground)] outline-none focus:border-[color:var(--accent)]"
                   />
                 </label>
               </div>

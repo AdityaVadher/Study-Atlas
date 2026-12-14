@@ -385,7 +385,7 @@ export function CourseTrackBoard({ data }: { data: CourseTrackData }) {
                       }))
                     }
                     placeholder="New chapter"
-                    className="min-w-[220px] flex-1 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] px-4 py-2 text-sm outline-none focus:border-[color:var(--border-strong)]"
+                    className="min-h-11 min-w-[min(220px,100%)] flex-1 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] px-4 py-2 text-sm outline-none focus:border-[color:var(--border-strong)]"
                   />
                   <button
                     type="button"
@@ -445,7 +445,7 @@ export function CourseTrackBoard({ data }: { data: CourseTrackData }) {
                       <div key={chapter.id} className="grid gap-3 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] p-4 lg:grid-cols-[1fr_auto] lg:items-center">
                         <div>
                           <div className="flex flex-wrap items-center gap-2">
-                            <label className="inline-flex items-center" title={`Select ${chapter.title}`}>
+                            <label className="inline-flex size-11 items-center justify-center" title={`Select ${chapter.title}`}>
                               <input
                                 type="checkbox"
                                 checked={selectedChapterIds.includes(chapter.id)}
@@ -478,7 +478,7 @@ export function CourseTrackBoard({ data }: { data: CourseTrackData }) {
                             onChange={(event) =>
                               updateDifficulty(chapter, event.target.value as CourseChapterRecord["difficulty"])
                             }
-                            className="rounded-full border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] px-3 py-2 text-xs font-semibold"
+                            className="min-h-11 rounded-full border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] px-3 py-2 text-xs font-semibold"
                             aria-label={`Difficulty for ${chapter.title}`}
                           >
                             {difficultyOptions.map((option) => (

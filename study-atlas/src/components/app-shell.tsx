@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { Settings, UserCircle } from "lucide-react";
+import { useCallback, useRef, useState } from "react";
+import { KeyboardShortcuts } from "./keyboard-shortcuts";
+import { Search, Settings, UserCircle, X } from "lucide-react";
 
 import { AppNav } from "@/components/app-nav";
 import { GlobalSearch } from "@/components/global-search";
@@ -27,10 +29,34 @@ export function AppShell(props: {
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
+  const [searchOpen, setSearchOpen] = useState(false);
+  const header = useRef<HTMLElement>(null);
+  const searchToggle = useRef<HTMLButtonElement>(null);
+  const openSearch = useCallback(() => {
+    setSearchOpen(true);
+    requestAnimationFrame(() => {
+      const field =
+        header.current?.querySelector<HTMLInputElement>("input[type=search]");
+      field?.focus();
+      field?.select();
+    });
+  }, []);
   return (
     <div className="relative z-10 min-h-screen atlas-workspace text-[color:var(--foreground)]">
       <NavigationProgress />
-      <header className="atlas-header px-4 py-3 sm:px-6 lg:px-8">
+      <header
+        ref={header}
+        data-search-open={searchOpen}
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && e.target instanceof HTMLInputElement) {
+            e.preventDefault();
+            setSearchOpen(false);
+            e.target.blur();
+            searchToggle.current?.focus();
+          }
+        }}
+        className="atlas-header px-4 py-3 sm:px-6 lg:px-8"
+      >
         <div className="mx-auto atlas-top max-w-[1800px]">
           <Link
             href="/analysis"
@@ -52,7 +78,19 @@ export function AppShell(props: {
             initialQuery={props.searchQuery}
           />
 
-          <div className="flex items-center gap-2">
+          <div className="atlas-actions flex items-center gap-2">
+            <button
+              type="button"
+              ref={searchToggle}
+              aria-expanded={searchOpen}
+              aria-controls="library-search"
+              className="mobile-search size-11 place-items-center rounded-full bg-white/48 dark:bg-white/8"
+              aria-label={searchOpen ? "Hide search" : "Open search"}
+              onClick={() => (searchOpen ? setSearchOpen(false) : openSearch())}
+            >
+              {searchOpen ? <X size={19} /> : <Search size={19} />}
+            </button>
+            <KeyboardShortcuts onSearch={openSearch} />
             <Link
               href="/settings"
               title="Settings"

@@ -605,7 +605,7 @@ function PeriodPager({
         scroll={false}
         prefetch
         aria-label="Previous period"
-        className={`${pill} w-[30px] px-0 ${glassArrow}`}
+        className={`${pill} min-w-11 !px-0 ${glassArrow}`}
       >
         <ChevronLeft className="h-4 w-4" strokeWidth={2} />
       </Link>
@@ -622,7 +622,7 @@ function PeriodPager({
         scroll={false}
         prefetch
         aria-label="Next period"
-        className={`${pill} w-[30px] px-0 ${glassArrow}`}
+        className={`${pill} min-w-11 !px-0 ${glassArrow}`}
       >
         <ChevronRight className="h-4 w-4" strokeWidth={2} />
       </Link>

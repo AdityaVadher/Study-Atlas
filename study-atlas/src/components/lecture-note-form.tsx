@@ -21,7 +21,7 @@ export function LectureNoteForm({
   return (
     <form
       ref={formRef}
-      className="grid gap-5"
+      className="lecture-upload grid gap-5"
       onSubmit={(event) => {
         event.preventDefault();
         const formData = new FormData(event.currentTarget);
@@ -95,7 +95,7 @@ export function LectureNoteForm({
           Upload file
           <span className="flex min-h-12 items-center gap-3 rounded-xl border border-dashed border-[color:var(--border-strong)] bg-[color:var(--panel)] px-4 py-2 text-sm font-medium normal-case tracking-normal text-[color:var(--foreground)]">
             <FileUp className="h-4 w-4 shrink-0 text-[color:var(--accent)]" />
-            <input name="file" type="file" accept=".pdf,.txt,.md,.doc,.docx,image/*" className="min-w-0 flex-1 text-sm file:mr-3 file:rounded-full file:border-0 file:bg-[color:var(--accent)] file:px-3 file:py-2 file:text-xs file:font-semibold file:text-white" />
+            <input name="file" type="file" accept=".pdf,.txt,.md,.doc,.docx,image/*" className="min-h-11 min-w-0 flex-1 text-sm file:min-h-11 file:mr-3 file:rounded-full file:border-0 file:bg-[color:var(--accent)] file:px-3 file:py-2 file:text-xs file:font-semibold file:text-white" />
           </span>
         </label>
       </div>

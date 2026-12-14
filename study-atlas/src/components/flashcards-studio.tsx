@@ -447,11 +447,12 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
     }
 
     function onKeyDown(event: KeyboardEvent) {
-      if (!topCard || event.metaKey || event.ctrlKey || event.altKey || isTypingTarget(event.target)) {
+      if (!topCard || event.defaultPrevented || event.repeat || event.isComposing || event.shiftKey || document.querySelector("dialog[open]") || event.metaKey || event.ctrlKey || event.altKey || isTypingTarget(event.target)) {
         return;
       }
 
       if (!revealed && (event.key === " " || event.key === "Enter")) {
+        if(event.target instanceof Element && event.target.closest("a,summary,button")) return;
         event.preventDefault();
         setRevealed(true);
         return;
@@ -471,10 +472,10 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
   return (
     <div className="grid gap-6">
       <div className="grid gap-3 md:grid-cols-[1fr_auto] md:items-center">
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-3 gap-2 sm:gap-3">
           {stats.map(([label, value]) => (
-            <div key={label} className="rounded-[1.2rem] border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] p-4">
-              <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[color:var(--muted)]">{label}</p>
+            <div key={label} className="rounded-[1.2rem] border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] p-2 sm:p-4">
+              <p className="text-[10px] sm:text-xs font-semibold uppercase sm:tracking-[0.22em] text-[color:var(--muted)]">{label}</p>
               <p className="mt-2 text-3xl font-semibold">{value}</p>
             </div>
           ))}
@@ -484,7 +485,7 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
             <button
               key={option}
               type="button"
-              onClick={() => setMode(option)}
+              onClick={(event) => {setMode(option); if(option==="study") event.currentTarget.blur()}}
               className={`rounded-full px-5 py-2 text-sm font-semibold capitalize transition ${
                 mode === option ? "bg-[color:var(--accent)] text-white" : "text-[color:var(--muted)]"
               }`}
@@ -601,7 +602,7 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
                                 event.stopPropagation();
                                 moveCardRank(card.id, targetRank);
                               }}
-                              className="rounded-full border border-[color:var(--border-soft)] px-3 py-1.5 text-xs font-semibold disabled:opacity-40"
+                              className="min-w-11 rounded-full border border-[color:var(--border-soft)] px-3 py-1.5 text-xs font-semibold disabled:opacity-40"
                             >
                               {targetRank === "N" ? "Neutral" : targetRank}
                             </button>
@@ -1105,7 +1106,7 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
                       type="button"
                       disabled={previewCard.rank === targetRank || isPending}
                       onClick={() => moveCardRank(previewCard.id, targetRank)}
-                      className={`rounded-full border px-3 py-2 text-xs font-bold disabled:opacity-100 ${
+                      className={`min-w-11 rounded-full border px-3 py-2 text-xs font-bold disabled:opacity-100 ${
                         previewCard.rank === targetRank
                           ? "border-black bg-black text-white"
                           : "border-black/10 text-[#4c5d5a] dark:text-[var(--foreground-soft)]"

@@ -91,6 +91,7 @@ function Page({
   const [lines, setLines] = useState<Stroke[]>([]);
   const [ready, setReady] = useState(false);
   const [message, setMessage] = useState("Loading page…");
+  const [drawing, setDrawing] = useState(false);
   const [dirty, setDirty] = useState(false);
   const latest = useRef<Stroke[]>([]);
   const revision = useRef<string | null>(null);
@@ -174,6 +175,43 @@ function Page({
     setMessage("Unsaved");
     setLines(next);
   }
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (
+        !ready ||
+        e.defaultPrevented ||
+        writing.current ||
+        e.repeat ||
+        e.isComposing ||
+        e.shiftKey ||
+        e.altKey ||
+        document.querySelector("dialog[open]")
+      )
+        return;
+      if (
+        e.target instanceof HTMLElement &&
+        (e.target.isContentEditable ||
+          e.target.closest("input,textarea,select"))
+      )
+        return;
+      if (e.ctrlKey || e.metaKey) {
+        if (e.key.toLowerCase() === "z" && !saving && !failed && lines.length) {
+          e.preventDefault();
+          edit(lines.slice(0, -1));
+        }
+        return;
+      }
+      if (dirty || zoom > 100) return;
+      const next =
+        page + (e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0);
+      if (next !== page && next >= 1 && next <= pages) {
+        e.preventDefault();
+        setPage(next);
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [ready, saving, failed, lines, dirty, zoom, page, pages, setPage]);
   function move(e: PointerEvent<SVGSVGElement>) {
     const active = writing.current;
     if (!active || e.pointerId !== active.pointer) return;
@@ -191,6 +229,7 @@ function Page({
     const active = writing.current;
     if (!active || active.pointer !== e.pointerId) return;
     writing.current = null;
+    setDrawing(false);
     draft.current!.points.clear();
     edit([...lines, active.stroke]);
   }
@@ -200,7 +239,7 @@ function Page({
     opacity: t === "Pen" ? 1 : 0.38,
   });
   return (
-    <section className="min-w-0">
+    <section data-ink-busy={dirty || drawing} className="min-w-0">
       <div className="surface sticky top-0 z-10 flex flex-wrap items-center gap-2 !p-3">
         <button
           className="tool"
@@ -295,6 +334,7 @@ function Page({
               )
                 return;
               e.currentTarget.setPointerCapture(e.pointerId);
+              setDrawing(true);
               writing.current = {
                 pointer: e.pointerId,
                 stroke: { tool, points: [] },

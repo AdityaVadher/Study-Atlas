@@ -59,6 +59,7 @@ export async function Bookshelf({
                 </small>
                 <h2>
                   <Link
+                    className="flex min-h-11 items-center"
                     href={"/study/" + (paper ? "files" : "notes") + "/" + d.id}
                   >
                     {d.title} ↗

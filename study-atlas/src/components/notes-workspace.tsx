@@ -203,7 +203,7 @@ export function NotesWorkspace({
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && !event.defaultPrevented && !document.querySelector("dialog[open]") && !(event.target instanceof HTMLElement && (event.target.isContentEditable || event.target.closest("input,textarea,select")))) {
         closeWorkspace();
       }
     }
@@ -330,9 +330,9 @@ export function NotesWorkspace({
   }
 
   return (
-    <section className="flex h-[min(880px,calc(100vh-5.5rem))] min-h-[560px] flex-col overflow-hidden rounded-[1.25rem] border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] text-[color:var(--foreground)] shadow-[0_24px_70px_var(--shadow-color)]">
-      <div className="shrink-0 flex items-center justify-between gap-4 border-b border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] px-3 py-2">
-        <div className="flex min-w-0 flex-1 items-center gap-4">
+    <section className="notes-workspace min-w-0 flex h-[min(880px,calc(100vh-5.5rem))] min-h-[560px] flex-col overflow-hidden rounded-[1.25rem] border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] text-[color:var(--foreground)] shadow-[0_24px_70px_var(--shadow-color)]">
+      <div className="shrink-0 flex items-start justify-between gap-2 sm:gap-4 border-b border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] px-3 py-2">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 sm:gap-4">
           <div className="inline-flex shrink-0 rounded-xl bg-[color:var(--panel)] p-1">
             {[
               ["live", "Live Activity"],
@@ -341,8 +341,11 @@ export function NotesWorkspace({
               <button
                 key={value}
                 type="button"
-                onClick={() => setFileTab(value as "live" | "all")}
-                className={`rounded-lg px-5 py-2 text-sm font-semibold transition ${
+                onClick={() => {
+                  setFileTab(value as "live" | "all");
+                  if (window.matchMedia("(max-width: 1023px)").matches) setIsFilePanePinned(true);
+                }}
+                className={`rounded-lg px-2 sm:px-5 py-2 text-sm font-semibold transition ${
                   fileTab === value
                     ? "bg-[color:var(--panel-strong)] shadow-sm"
                     : "text-[color:var(--muted)] hover:text-[color:var(--foreground)]"
@@ -353,7 +356,7 @@ export function NotesWorkspace({
             ))}
           </div>
           {activeGuide || activeLecture ? (
-            <div className="flex min-w-0 items-center gap-3 border-l border-[color:var(--border-soft)] pl-4">
+            <div className="flex flex-wrap min-w-0 items-center gap-3 sm:border-l border-[color:var(--border-soft)] pl-4">
               <div className="min-w-0">
                 <p className="text-[0.65rem] font-bold uppercase tracking-[0.18em] text-[color:var(--muted)]">
                   {activeGuide ? `${activeGuide.category} notes` : activeLecture?.folderName ?? "Lecture note"}
@@ -389,14 +392,14 @@ export function NotesWorkspace({
           <button
             type="button"
             onClick={closeWorkspace}
-            className="rounded-md bg-[color:var(--panel)] px-2 py-1 text-xs font-semibold transition hover:text-[color:var(--foreground)]"
+            className="hidden sm:block rounded-md bg-[color:var(--panel)] px-2 py-1 text-xs font-semibold transition hover:text-[color:var(--foreground)]"
           >
             Esc
           </button>
           <button
             type="button"
             onClick={closeWorkspace}
-            className="rounded-lg p-1 transition hover:bg-[color:var(--panel)] hover:text-[color:var(--foreground)]"
+            className="grid place-items-center rounded-lg p-1 transition hover:bg-[color:var(--panel)] hover:text-[color:var(--foreground)]"
             aria-label="Close notes workspace"
             title="Close notes workspace"
           >
@@ -406,14 +409,15 @@ export function NotesWorkspace({
       </div>
 
       <div
-        className={`grid min-h-0 flex-1 transition-[grid-template-columns,grid-template-rows] duration-300 ${
+        className={`grid grid-cols-[minmax(0,1fr)] min-h-0 flex-1 transition-[grid-template-columns,grid-template-rows] duration-300 ${
           isFilePaneExpanded
-            ? "grid-rows-[minmax(220px,32%)_minmax(0,1fr)] lg:grid-cols-[280px_minmax(0,1fr)] lg:grid-rows-1"
+            ? "grid-rows-[minmax(260px,38%)_minmax(0,1fr)] lg:grid-cols-[280px_minmax(0,1fr)] lg:grid-rows-1"
             : "grid-rows-[56px_minmax(0,1fr)] lg:grid-cols-[58px_minmax(0,1fr)] lg:grid-rows-1"
         }`}
       >
         <aside
-          onMouseEnter={() => setIsFilePaneHovered(true)}
+          data-expanded={isFilePaneExpanded}
+          onMouseEnter={() => setIsFilePaneHovered(window.matchMedia("(min-width: 1024px) and (hover: hover)").matches)}
           onMouseLeave={() => setIsFilePaneHovered(false)}
           className={`flex min-h-0 flex-col overflow-hidden border-b border-[color:var(--border-soft)] bg-[color:var(--panel)] transition-[padding] duration-300 lg:border-b-0 lg:border-r ${
             isFilePaneExpanded ? "p-4" : "p-2"
@@ -598,12 +602,13 @@ export function NotesWorkspace({
         </aside>
 
         <main className="flex min-h-0 min-w-0 flex-col bg-[color:var(--panel-strong)]">
-          <div className="z-10 shrink-0 flex items-center justify-between gap-3 border-b border-[color:var(--border-soft)] bg-[color:var(--panel-strong)]/95 px-4 py-2 backdrop-blur">
-            <div className="flex items-center gap-4">
+          <div className="z-10 shrink-0 flex flex-wrap items-center justify-between gap-1 border-b border-[color:var(--border-soft)] bg-[color:var(--panel-strong)]/95 px-4 py-2 backdrop-blur">
+            <div className="flex items-center gap-1 sm:gap-4">
               <button
                 type="button"
                 onClick={() => setIsFilePanePinned((isPinned) => !isPinned)}
                 className="inline-flex items-center gap-2 rounded-lg p-2 text-[color:var(--foreground-soft)] transition hover:bg-[color:var(--accent-soft)] hover:text-[color:var(--accent)]"
+                aria-expanded={isFilePaneExpanded}
                 aria-label={isFilePanePinned ? "Unpin file pane" : "Pin file pane"}
                 title={isFilePanePinned ? "Unpin file pane" : "Pin file pane"}
               >

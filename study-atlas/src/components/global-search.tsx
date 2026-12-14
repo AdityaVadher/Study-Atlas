@@ -29,17 +29,17 @@ export function GlobalSearch({ initialQuery = "" }: { initialQuery?: string }) {
   return (
     <form
       action={submit}
-      role="search"
+      id="library-search" role="search"
       aria-label="Study Library"
       className="flex min-h-12 min-w-0 items-center gap-2 rounded-full bg-[color:var(--nav-bg)] pl-4 pr-1 text-[color:var(--foreground)] ring-1 ring-[color:var(--border-soft)] backdrop-blur focus-within:ring-2 focus-within:ring-[color:var(--accent)]"
     >
       <input
-        name="search"
+        name="search" aria-keyshortcuts="Control+k Meta+k /"
         type="search"
         value={query}
         onChange={(event) => setQuery(event.target.value)}
-        placeholder="Search study materials"
-        className="min-w-0 flex-1 bg-transparent py-2 text-sm font-semibold placeholder:text-[color:var(--muted)]"
+        placeholder="Search Library"
+        className="min-h-11 min-w-0 flex-1 bg-transparent py-2 text-sm font-semibold placeholder:text-[color:var(--muted)]"
         aria-label="Search study materials"
       />
       <button
