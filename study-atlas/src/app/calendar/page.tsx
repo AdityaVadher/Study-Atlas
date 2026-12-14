@@ -407,7 +407,7 @@ function Panel({
 
 function heatClass(value: number, isFuture = false) {
   const base =
-    "border border-black/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_10px_28px_rgba(31,50,48,0.07)]";
+    "border border-[var(--border-soft)]";
   if (isFuture) return `${base} bg-[var(--panel)] text-[var(--foreground)]`;
   if (value >= 75)
     return `${base} bg-[color:var(--chart-primary,#18c97b)] text-black`;
@@ -1076,7 +1076,9 @@ export default async function CalendarPage({
           eyebrow={format(selectedMonthStart, "MMMM yyyy")}
           action={monthPager}
         >
-          <div className="grid grid-cols-7 gap-2">
+          <div className="grid grid-cols-7 gap-1 sm:gap-2">
+            {["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(d=><span key={d} className="text-center text-xs text-muted pb-2">{d}</span>)}
+            {Array.from({length:(selectedMonthStart.getDay()+6)%7},(_,i)=><span key={i}/>)}
             {monthDays.map((day) => {
               const score =
                 day.reviews * 8 + day.focusMinutes + day.tasksDone * 15;
@@ -1098,14 +1100,14 @@ export default async function CalendarPage({
                     },
                   )}
                   scroll={false}
-                  prefetch
-                  className={`group grid aspect-square place-items-center rounded-2xl text-xs font-black transition duration-100 hover:-translate-y-0.5 hover:border-black/20 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_16px_36px_rgba(31,50,48,0.13)] ${
+                  prefetch={false}
+                  className={`group grid min-w-0 aspect-square place-items-center rounded-2xl text-xs font-black transition duration-100 hover:-translate-y-0.5 hover:border-black/20 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_16px_36px_rgba(31,50,48,0.13)] ${
                     isSelected
                       ? "outline outline-2 -outline-offset-2 outline-black/28 dark:outline-white/30"
                       : ""
                   } ${heatClass(score, isFuture)}`}
                 >
-                  <span className="grid h-8 w-8 place-items-center rounded-full border border-black/8 bg-white/72 text-black shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_6px_16px_rgba(31,50,48,0.08)] group-hover:bg-white">
+                  <span className="grid h-7 w-7 place-items-center rounded-full">
                     {format(dayDate, "d")}
                   </span>
                 </Link>

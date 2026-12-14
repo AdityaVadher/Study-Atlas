@@ -25,14 +25,14 @@ export default async function Analysis({searchParams}:{searchParams:Promise<{day
  ["Active days",a.days.filter(d=>d.total).length+" / "+span, a.ratings[0]+" rated Again"],
  ];
  return <AppShell title="Analysis" description="Your flashcard progress">
- <header className="flex flex-wrap items-center justify-between gap-4"><div><p className="text-xs font-bold tracking-widest text-accent uppercase">Analysis / Flashcards</p><h1 className="headline mt-2">Your recall</h1></div>
+ <header className="flex flex-wrap items-center justify-between gap-4"><div><p className="text-xs font-bold tracking-widest text-accent uppercase">Flashcard analysis</p><h1 className="headline mt-2">Recall overview</h1></div>
  <div className="flex gap-2">{[7,28].map(n=><Link key={n} href={"/analysis?days="+n} aria-current={span===n?"page":undefined} className={span===n?"action":"tool"}>{n} days</Link>)}</div></header>
  <section className="atlas-grid">{stats.map(([name,value,detail])=><article key={name} className="surface"><h2>{name}</h2><strong className="metric">{value}</strong><small>{detail}</small></article>)}</section>
  <section className="grid gap-4 lg:grid-cols-[1.8fr_1fr]">
  <article className="surface"><h2>Daily reviews</h2><small>Recall counts Hard, Good and Easy. Each rating counts once.</small>
  <div className="flex h-52 items-end gap-1 mt-6 border-b border-[var(--border-strong)]">
  {a.days.map(d=><div key={d.date} title={d.date+" · "+d.total+" reviews · "+d.miss+" Again"} className="flex h-full flex-1 flex-col justify-end bg-[var(--panel)] rounded-t-md">
- <div className="bg-orange-400 rounded-t-sm" style={{height:d.miss*100/peak+"%"}}/><div className="bg-[var(--accent)]" style={{height:(d.total-d.miss)*100/peak+"%"}}/></div>)}
+ <div className="bg-orange-400 rounded-t-sm" style={{height:d.miss*100/peak+"%"}}/><div className="atlas-bar" style={{height:(d.total-d.miss)*100/peak+"%"}}/></div>)}
  </div><div className="flex justify-between mt-2 subtle"><span>{a.days[0].date}</span><span>Peak · {peak===1&&!a.total?0:peak}</span><span>Today</span></div>
  <div className="grid grid-cols-2 sm:grid-cols-4 mt-5 gap-2">{["Again","Hard","Good","Easy"].map((r,i)=><div key={r}><span className={"inline-block mr-2 size-2 rounded-full "+(i?"bg-[var(--accent)]":"bg-orange-400")}/>{r} <b>{a.ratings[i]}</b></div>)}</div>
  </article>

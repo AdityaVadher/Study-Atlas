@@ -116,7 +116,7 @@ function toPomodoroSessionRecord(row: PomodoroSessionRow): PomodoroSessionRecord
 }
 
 function localDateKey(isoDate: string) {
-  return isoDate.slice(0, 10);
+  return new Date(Date.parse(isoDate)+330*60000).toISOString().slice(0,10);
 }
 
 function nextDateKey(date: string) {
@@ -521,8 +521,8 @@ async function listSupabasePomodoroSessionRows(userId: string, startDate: string
     .from("pomodoro_sessions")
     .select("id,user_id,intention,focus_minutes,break_minutes,completed_at")
     .eq("user_id", userId)
-    .gte("completed_at", `${startDate}T00:00:00.000Z`)
-    .lte("completed_at", `${endDate}T23:59:59.999Z`)
+    .gte("completed_at", `${startDate}T00:00:00.000+05:30`)
+    .lte("completed_at", `${endDate}T23:59:59.999+05:30`)
     .order("completed_at", { ascending: true });
 
   if (error) {

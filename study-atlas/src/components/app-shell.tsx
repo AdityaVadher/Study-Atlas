@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { Settings, UserCircle } from "lucide-react";
+import { Layers, Settings, UserCircle } from "lucide-react";
 
 import { AppNav } from "@/components/app-nav";
 import { GlobalSearch } from "@/components/global-search";
@@ -13,8 +13,8 @@ import { ThemeToggle } from "@/components/theme-toggle";
 
 function LogoMark() {
   return (
-    <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-indigo-600 text-white">
-      <span className="h-6 w-6 rounded-full border-[5px] border-current" />
+    <div className="grid size-10 shrink-0 place-items-center rounded-full atlas-logo text-white">
+      <Layers size={24} strokeWidth={2.1} />
     </div>
   );
 }
@@ -28,7 +28,7 @@ export function AppShell(props: {
 }) {
   const pathname = usePathname();
   return (
-    <div className="relative z-10 min-h-screen bg-[var(--page-bg)] text-[color:var(--foreground)]">
+    <div className="relative z-10 min-h-screen atlas-workspace text-[color:var(--foreground)]">
       <NavigationProgress />
       <header className="atlas-header px-4 py-3 sm:px-6 lg:px-8">
         <div className="mx-auto atlas-top max-w-[1480px]">
