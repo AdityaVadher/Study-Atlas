@@ -60,11 +60,6 @@ export const metadata: Metadata = {
       "A personal study workspace for textbooks, past papers, flashcards, notes, summaries, and revision scheduling.",
     images: [absoluteUrl("/opengraph-image")],
   },
-  icons: {
-    icon: [{ url: "/icon", sizes: "512x512", type: "image/png" }, { url: "/favicon.ico" }],
-    shortcut: "/favicon.ico",
-    apple: [{ url: "/apple-icon", sizes: "512x512", type: "image/png" }],
-  },
 };
 
 const jsonLd = {

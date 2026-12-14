@@ -13,14 +13,6 @@ import { LegalFooter } from "@/components/legal-footer";
 import { NavigationProgress } from "@/components/navigation-progress";
 import { ThemeToggle } from "@/components/theme-toggle";
 
-function LogoMark() {
-  return (
-    <div className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-black text-white dark:bg-white dark:text-black">
-      <span className="h-6 w-6 rounded-full border-[5px] border-current" />
-    </div>
-  );
-}
-
 export function AppShell(props: {
   title: string;
   description: string;
@@ -63,7 +55,10 @@ export function AppShell(props: {
             prefetch
             className="no-control-motion flex min-h-12 items-center gap-3"
           >
-            <LogoMark />
+            <span
+              aria-hidden="true"
+              className="study-atlas-logo size-10 shrink-0 sm:size-11"
+            />
             <span className="text-2xl font-semibold tracking-[-0.055em] sm:text-[1.7rem]">
               Study Atlas
             </span>

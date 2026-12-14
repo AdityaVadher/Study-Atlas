@@ -473,3 +473,11 @@ html[data-theme="dark"] .atlas-detail :is(.bg-white,[class*="bg-white/"],[class*
 @media(min-width:768px){
  .lecture-upload>div:has(>label+label) {grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+.study-atlas-logo {
+  background: url("/brand/flashcard-box.png") center / contain no-repeat;
+}
+
+[data-theme="dark"] .study-atlas-logo {
+  filter: invert(1);
+}
