@@ -34,7 +34,7 @@ export default async function Analysis({searchParams}:{searchParams:Promise<{day
  {a.days.map(d=><div key={d.date} title={d.date+" · "+d.total+" reviews · "+d.miss+" Again"} className="flex h-full flex-1 flex-col justify-end bg-[var(--panel)] rounded-t-md">
  <div className="bg-orange-400 rounded-t-sm" style={{height:d.miss*100/peak+"%"}}/><div className="atlas-bar" style={{height:(d.total-d.miss)*100/peak+"%"}}/></div>)}
  </div><div className="flex justify-between mt-2 subtle"><span>{a.days[0].date}</span><span>Peak · {peak===1&&!a.total?0:peak}</span><span>Today</span></div>
- <div className="grid grid-cols-2 sm:grid-cols-4 mt-5 gap-2">{["Again","Hard","Good","Easy"].map((r,i)=><div key={r}><span className={"inline-block mr-2 size-2 rounded-full "+(i?"bg-[var(--accent)]":"bg-orange-400")}/>{r} <b>{a.ratings[i]}</b></div>)}</div>
+ <div className="grid grid-cols-2 sm:grid-cols-4 mt-5 gap-2">{["Again","Hard","Good","Easy"].map((r,i)=><div key={r}><span className={"inline-block mr-2 size-2 rounded-full "+(i?"atlas-bar":"bg-orange-400")}/>{r} <b>{a.ratings[i]}</b></div>)}</div>
  </article>
  <div className="grid gap-4"><article className="surface"><h2>Today’s queue</h2><strong className="metric">{counts.dueReviews} due</strong><small>{counts.newAvailable} new cards available</small>
  <div className="my-4">{next?.miss?<p>Revisit <b>{next.name}</b>. You rated Again {next.miss} times in {next.reviews} reviews.</p>:<p>{a.total?"No Again ratings in this period.":"Review a card to start tracking your recall."}</p>}</div>
