@@ -1514,7 +1514,7 @@ export default async function CalendarPage({
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-[90] flex items-center justify-center bg-[#e7f1ef]/72 p-4 dark:bg-[#e7f1ef]/42"
+          className="fixed inset-0 z-[90] flex items-center justify-center bg-[#e7f1ef]/72 p-4 dark:bg-black/65"
         >
           <Link
             href={closeSelectedDayHref}
@@ -1523,7 +1523,7 @@ export default async function CalendarPage({
             className="absolute inset-0 cursor-default"
             aria-label="Close selected day analysis"
           />
-          <article className="relative z-10 flex max-h-[min(720px,calc(100dvh-2rem))] w-full max-w-2xl flex-col overflow-hidden rounded-[1.35rem] border border-black/10 bg-white text-black shadow-[0_24px_70px_rgba(31,50,48,0.20)] ring-1 ring-white/80 dark:border-white/15 dark:bg-[#f8fbfa] dark:text-black dark:shadow-[0_24px_70px_rgba(0,0,0,0.32)]">
+          <article className="relative z-10 flex max-h-[min(720px,calc(100dvh-2rem))] w-full max-w-2xl flex-col overflow-hidden rounded-[1.35rem] border border-black/10 bg-white text-black shadow-[0_24px_70px_rgba(31,50,48,0.20)] ring-1 ring-white/80 dark:border-white/15 atlas-detail dark:shadow-[0_24px_70px_rgba(0,0,0,0.32)]">
             <header className="flex shrink-0 flex-wrap items-start justify-between gap-4 border-b border-black/8 px-5 py-4 sm:px-6">
               <div>
                 <p className="text-[0.68rem] font-bold uppercase tracking-[0.2em] text-[color:var(--text-muted-strong,#687875)]">
@@ -1538,7 +1538,7 @@ export default async function CalendarPage({
               </div>
               <div className="flex items-center gap-2">
                 <span
-                  className={`rounded-full px-3 py-2 text-xs font-black ${selectedStudyDay?.completed ? "bg-[color:var(--chart-primary,#18c97b)] text-black" : "bg-black/6 text-black"}`}
+                  className={`rounded-full px-3 py-2 text-xs font-black ${selectedStudyDay?.completed ? "bg-[color:var(--chart-primary,#18c97b)] text-black" : "bg-black/6 text-black dark:bg-white/10 dark:text-white"}`}
                 >
                   {selectedStudyDay?.completed
                     ? "Target completed"

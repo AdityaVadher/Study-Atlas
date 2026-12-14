@@ -18,10 +18,10 @@ const SWIPE_THRESHOLD = 90;
 const MANAGE_PAGE_SIZE = 120;
 
 const ratingStyles: Record<number, string> = {
-  1: "border-rose-400/40 text-rose-600",
-  2: "border-amber-400/40 text-amber-700",
+  1: "border-rose-400/40 text-rose-600 dark:text-rose-300",
+  2: "border-amber-400/40 text-amber-700 dark:text-amber-200",
   3: "border-[color:var(--accent)] bg-[color:var(--accent)] text-white",
-  4: "border-emerald-400/40 text-emerald-700",
+  4: "border-emerald-400/40 text-emerald-700 dark:text-sky-200 dark:border-sky-300/40",
 };
 
 function originLabel(card: StudyCardRecord) {
@@ -76,7 +76,7 @@ const rankMeta: Record<CardRank, { label: string; hint: string; glass: string; b
     hint: "Important",
     glass:
       "border-white/35 bg-[linear-gradient(135deg,rgba(255,255,255,0.66),rgba(45,212,191,0.20),rgba(255,255,255,0.22))] shadow-[0_35px_110px_rgba(20,184,166,0.18)] backdrop-blur-2xl dark:bg-[linear-gradient(135deg,rgba(255,255,255,0.18),rgba(20,184,166,0.16),rgba(255,255,255,0.08))]",
-    board: "border-teal-400/30 bg-teal-500/10",
+    board: "border-teal-400/30 bg-teal-500/10 dark:bg-white/5 dark:border-white/20",
   },
   C: {
     label: "C",
@@ -1019,14 +1019,14 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 grid place-items-center bg-white/42 p-4 backdrop-blur-[2px] dark:bg-white/10"
+          className="fixed inset-0 z-50 grid place-items-center bg-white/42 p-4 backdrop-blur-[2px] dark:bg-black/65"
           onClick={() => {
             setPreviewCard(null);
             setIsPreviewEditing(false);
           }}
         >
           <article
-            className="max-h-[86vh] w-full max-w-4xl overflow-auto rounded-[1.5rem] border border-white/80 bg-white p-6 text-black shadow-[0_30px_100px_rgba(31,50,48,0.22)] ring-1 ring-black/5 dark:border-white/15 dark:bg-[#f8fbfa] dark:text-black dark:shadow-[0_30px_100px_rgba(0,0,0,0.34)]"
+            className="max-h-[86vh] w-full max-w-4xl overflow-auto rounded-[1.5rem] border border-white/80 bg-white p-6 text-black shadow-[0_30px_100px_rgba(31,50,48,0.22)] ring-1 ring-black/5 dark:border-white/15 atlas-detail dark:shadow-[0_30px_100px_rgba(0,0,0,0.34)]"
             onClick={(event) => event.stopPropagation()}
           >
             <form
@@ -1046,7 +1046,7 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
                     {previewCard.rank} · {rankMeta[previewCard.rank].hint}
                     </span>
                   </div>
-                  <p className="text-xs font-semibold uppercase tracking-[0.24em] text-[#687875]">
+                  <p className="text-xs font-semibold uppercase tracking-[0.24em] text-[#687875] dark:text-[var(--muted)]">
                     {previewCard.topic}
                   </p>
                   {isPreviewEditing ? (
@@ -1079,26 +1079,26 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
                     required
                     rows={7}
                     defaultValue={previewCard.answer}
-                    className="w-full resize-y bg-transparent text-sm leading-7 text-[#4c5d5a] outline-none"
+                    className="w-full resize-y bg-transparent text-sm leading-7 text-[#4c5d5a] dark:text-[var(--foreground-soft)] outline-none"
                   />
                 ) : (
-                  <p className="whitespace-pre-line text-sm leading-7 text-[#4c5d5a]">
+                  <p className="whitespace-pre-line text-sm leading-7 text-[#4c5d5a] dark:text-[var(--foreground-soft)]">
                     {previewCard.answer}
                   </p>
                 )}
               </div>
               {previewCard.explanation && !isPreviewEditing ? (
-                <p className="mt-4 whitespace-pre-line text-sm leading-7 text-[#4c5d5a]">{previewCard.explanation}</p>
+                <p className="mt-4 whitespace-pre-line text-sm leading-7 text-[#4c5d5a] dark:text-[var(--foreground-soft)]">{previewCard.explanation}</p>
               ) : null}
               {references(previewCard.id)}
               {sourceLine(previewCard) ? (
-                <p className="mt-4 text-xs leading-5 text-[#687875]">
+                <p className="mt-4 text-xs leading-5 text-[#687875] dark:text-[var(--muted)]">
                   Source: {sourceLine(previewCard)}
                 </p>
               ) : null}
               {!isPreviewEditing ? (
                 <div className="mt-5 flex flex-wrap items-center gap-2">
-                  <span className="mr-1 text-xs font-bold uppercase tracking-[0.18em] text-[#687875]">Category</span>
+                  <span className="mr-1 text-xs font-bold uppercase tracking-[0.18em] text-[#687875] dark:text-[var(--muted)]">Category</span>
                   {cardRanks.map((targetRank) => (
                     <button
                       key={targetRank}
@@ -1108,7 +1108,7 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
                       className={`rounded-full border px-3 py-2 text-xs font-bold disabled:opacity-100 ${
                         previewCard.rank === targetRank
                           ? "border-black bg-black text-white"
-                          : "border-black/10 text-[#4c5d5a]"
+                          : "border-black/10 text-[#4c5d5a] dark:text-[var(--foreground-soft)]"
                       }`}
                     >
                       {targetRank === "N" ? "Neutral" : targetRank}
