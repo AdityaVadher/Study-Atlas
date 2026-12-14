@@ -11,6 +11,7 @@ import { AppNav } from "@/components/app-nav";
 import { GlobalSearch } from "@/components/global-search";
 import { LegalFooter } from "@/components/legal-footer";
 import { NavigationProgress } from "@/components/navigation-progress";
+import { MiniFocus } from "./mini-focus";
 import { ThemeToggle } from "@/components/theme-toggle";
 
 export function AppShell(props: {
@@ -116,6 +117,7 @@ export function AppShell(props: {
           <LegalFooter />
         </section>
       </main>
+      {pathname !== "/study/focus" && <MiniFocus />}
     </div>
   );
 }

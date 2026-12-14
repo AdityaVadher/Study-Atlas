@@ -24,7 +24,7 @@ function modeLabel(mode: TimerMode) {
   return mode === "focus" ? "Focus" : "Break";
 }
 
-export function PomodoroTimer({ owner, subject }: { owner: string; subject?: string | null }) {
+export function PomodoroTimer({ owner, subject, subjects=[] }: { subjects?: string[]; owner: string; subject?: string | null }) {
   const { clock, secondsLeft, status, retry, sync, change, toggle } = useFocusClock(owner);
   const { mode, focusMinutes, breakMinutes, intention, sessionsDone } = clock;
   const isRunning = clock.deadline !== null;
@@ -151,7 +151,12 @@ export function PomodoroTimer({ owner, subject }: { owner: string; subject?: str
               <Target className="h-5 w-5 text-[color:var(--accent)]" />
               <h3 className="text-xl font-semibold">Session intention</h3>
             </div>
-            {subject && intention !== subject && (
+            {subjects.length>0 && <select aria-label="Focus subject" className="tool mt-3 w-full min-w-0" disabled={isRunning}
+              value={subjects.includes(intention)?intention:""} onChange={e=>change({intention:e.target.value})}>
+              <option value="">Custom intention</option>
+              {subjects.map(name=><option key={name}>{name}</option>)}
+            </select>}
+            {!isRunning && subject && intention !== subject && (
               <button className="tool mt-3 max-w-full text-left break-words" type="button"
                 onClick={() => change({ intention: subject })}>
                 <span className="min-w-0 [overflow-wrap:anywhere]">Use today’s subject · {subject}</span>

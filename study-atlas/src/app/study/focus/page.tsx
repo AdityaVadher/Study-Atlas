@@ -27,7 +27,7 @@ export default async function PomodoroPage() {
       badge="Focus mode"
     >
       <StudyTabs />
-      <PomodoroTimer subject={subject} key={user?.id} owner={user?.id ?? "guest"} />
+      <PomodoroTimer subjects={plan?.subjects} subject={subject} key={user?.id} owner={user?.id ?? "guest"} />
     </AppShell>
   );
 }

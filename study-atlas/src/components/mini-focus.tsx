@@ -1,0 +1,75 @@
+"use client";
+import Link from "next/link";
+import { Pause, Play, Timer, ChevronDown } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useFocusClock } from "./focus-sync";
+
+export function MiniFocus() {
+  const [owner, setOwner] = useState("");
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/auth/me", { cache: "no-store", signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => setOwner(data?.user?.id ?? ""))
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
+  return owner ? <Controls key={owner} owner={owner} /> : null;
+}
+function Controls({ owner }: { owner: string }) {
+  const { clock, secondsLeft, toggle, retry, sync } = useFocusClock(owner);
+  const [compact, setCompact] = useState(
+    () => window.matchMedia("(max-width: 1023px)").matches,
+  );
+  const running = clock.deadline !== null;
+  const time =
+    Math.floor(secondsLeft / 60) +
+    ":" +
+    String(secondsLeft % 60).padStart(2, "0");
+  return (
+    <aside
+      aria-label="Quick focus"
+      className="fixed z-30 bottom-[calc(.75rem+env(safe-area-inset-bottom))] right-3 flex items-center rounded-full border border-current/10 bg-[var(--panel-strong)] shadow-lg backdrop-blur-xl"
+    >
+      {compact ? (
+        <button
+          aria-label="Expand focus timer"
+          onClick={() => setCompact(false)}
+          className="flex gap-1 items-center justify-center min-w-11 h-11 px-3 tabular-nums"
+        >
+          <Timer size={17} />
+          {running && time}
+          {retry && "!"}
+        </button>
+      ) : (
+        <>
+          <button
+            aria-label={running ? "Pause timer" : "Start timer"}
+            className="grid size-11 place-items-center"
+            onClick={toggle}
+          >
+            {running ? <Pause size={17} /> : <Play size={17} />}
+          </button>
+          <Link
+            href="/study/focus"
+            className="flex gap-2 items-center h-11 text-sm font-bold tabular-nums"
+          >
+            {clock.mode === "focus" ? "Focus" : "Break"} {time}
+          </Link>
+          {retry && (
+            <button className="px-2" onClick={sync}>
+              Retry
+            </button>
+          )}
+          <button
+            aria-label="Collapse focus timer"
+            onClick={() => setCompact(true)}
+            className="grid size-11 place-items-center"
+          >
+            <ChevronDown size={17} />
+          </button>
+        </>
+      )}
+    </aside>
+  );
+}

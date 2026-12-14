@@ -112,7 +112,7 @@ export default async function SettingsPage() {
                 <h3 className="text-2xl font-semibold">Personal targets</h3>
               </div>
             </div>
-            <SettingsTargetForm settings={settings} />
+            <SettingsTargetForm owner={user.id} settings={settings} />
           </section>
         </div>
       </section>

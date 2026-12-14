@@ -1,4 +1,6 @@
-import { revisionSubject, examLabel } from "@/lib/study-plan";
+import { DayPlanner } from "@/components/day-planner";
+import { plannerDays, subjectTimeRows } from "@/lib/planner";
+import { revisionSubject, examLabel, daysBetween } from "@/lib/study-plan";
 import { studyDate } from "@/lib/study-date";
 import type { Metadata } from "next";
 import {
@@ -19,7 +21,7 @@ import { getCurrentAccountUser } from "@/lib/auth";
 import { timed } from "@/lib/perf";
 import type {
   AppOverviewData,
-  PomodoroSessionRecord,
+
 } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -501,30 +503,6 @@ function parsePeriodMode(value?: string): PeriodMode {
   return value === "month" ? "month" : "week";
 }
 
-function subjectTimeRows(
-  subjects: string[],
-  sessions: PomodoroSessionRecord[],
-) {
-  const rows = new Map<string, number>();
-  subjects.forEach((subject) => rows.set(subject, 0));
-  rows.set("Unassigned", 0);
-
-  sessions.forEach((session) => {
-    const intention = session.intention?.toLowerCase() ?? "";
-    const match = subjects.find((subject) =>
-      intention.includes(subject.toLowerCase()),
-    );
-    const key = match ?? "Unassigned";
-    rows.set(key, (rows.get(key) ?? 0) + session.focusMinutes);
-  });
-
-  return [...rows.entries()]
-    .map(([name, minutes]) => ({ name, minutes }))
-    .filter((row) => row.minutes > 0 || row.name !== "Unassigned")
-    .sort((a, b) => b.minutes - a.minutes)
-    .slice(0, 6);
-}
-
 const glass = [
   "inline-flex items-center gap-1 rounded-full p-1",
   "bg-black/[0.06] border border-black/[0.1]",
@@ -685,7 +663,9 @@ export default async function CalendarPage({
   const pomodoroMode = parsePeriodMode(params?.pomodoro);
   const subjectMode = parsePeriodMode(params?.subject);
   const selectedDayParam =
-    params?.day && /^\d{4}-\d{2}-\d{2}$/.test(params.day) ? params.day : null;
+    params?.day && /^\d{4}-\d{2}-\d{2}$/.test(params.day) &&
+    Number.isFinite(Date.parse(params.day)) && new Date(params.day).toISOString().startsWith(params.day)
+      ? params.day : null;
   const selectedDayKey = selectedDayParam ?? format(today, "yyyy-MM-dd");
   const selectedWeekEnd = addDays(selectedWeekStart, 6);
   const activityDays = getRecentActivity(data, 370);
@@ -703,7 +683,11 @@ export default async function CalendarPage({
   const selectedStudyDay = calendar.studyDays.find(
     (day) => day.date === selectedDayKey,
   );
-  const selectedDayTarget = selectedStudyDay?.target?.trim() || "No target set";
+  const todayKey = format(today, "yyyy-MM-dd");
+  const planner = daysBetween(todayKey,selectedDayKey) >= -370 && daysBetween(todayKey,selectedDayKey) <= 365
+    ? <DayPlanner key={user.id+selectedDayKey} owner={user.id} today={todayKey} date={selectedDayKey}
+        days={plannerDays(calendar.studyDays,selectedDayKey,todayKey)} />
+    : <p>Choose a date within one year of today to edit tasks.</p>;
   const selectedDayAchievement =
     selectedStudyDay?.studied?.trim() || "No study log yet";
   const selectedDayTasks = selectedStudyDay?.tasks ?? [];
@@ -786,6 +770,12 @@ export default async function CalendarPage({
     0,
   );
   const plan = settings.studyPlan;
+  const countdown = plan && daysBetween(todayKey,plan.examDate);
+  const goals = [
+    {label:"Today", minutes:activityByDate.get(todayKey)?.focusMinutes ?? 0, days:1},
+    {label:"Week of "+format(selectedWeekStart,"d MMM"), minutes:selectedWeekFocus, days:7, hours:settings.weeklyFocusHours},
+    {label:format(selectedMonthStart,"MMMM yyyy"), minutes:selectedMonthFocus, days:monthLength, hours:settings.monthlyFocusHours},
+  ];
   const subjectTime = subjectTimeRows(
     [...new Set([...(plan?.subjects ?? []), ...courseTrack.subjects.map(s => s.name)])],
     subjectMode === "month" ? selectedMonthSessions : selectedWeekSessions,
@@ -1047,7 +1037,37 @@ export default async function CalendarPage({
         title="Calendar"
         description="Visual study analytics for recall, focus, course progress, and exam readiness."
       >
-        <h1 className="headline">Study calendar</h1>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h1 className="headline">Study calendar</h1>
+          {plan && countdown !== undefined ? <strong>
+            {countdown < 0 ? "Exam passed" : countdown === 0 ? "Exam today" : countdown === 1 ? "Exam tomorrow" : countdown+" days to exam"}
+            {" · "}{format(new Date(plan.examDate+"T00:00:00"),"d MMM yyyy")}
+          </strong> : <Link className="tool" href="/onboarding">Set exam date</Link>}
+        </div>
+        <div className="grid gap-4 items-start lg:grid-cols-2">
+          <section className="surface min-w-0">
+            {!selectedDayParam ? planner : <h2>Daily plan</h2>}
+            <Link className="tool mt-3" href={analysisHrefWithState(selectedMonthStart,selectedWeekStart,{day:format(addDays(today,1),"yyyy-MM-dd")})}>Plan tomorrow</Link>
+          </section>
+          <section className="surface grid gap-4">
+            <div className="flex flex-wrap justify-between items-center gap-2">
+              <h2>Focus targets</h2>
+              <Link className="tool" href="/settings">Edit targets</Link>
+            </div>
+            {goals.map(({label,minutes,days,hours})=>{
+              const target=hours ? hours*60 : settings.dailyFocusMinutes*days;
+              return <div key={label} className="grid gap-1">
+                <div className="flex flex-wrap justify-between gap-1">
+                  <strong>{label}</strong>
+                  <span>{formatHoursFromMinutes(minutes)} of {formatHoursFromMinutes(target)}</span>
+                </div>
+                <progress className="w-full h-2 accent-[var(--accent)]" aria-label={label} value={Math.min(minutes,target)} max={target}/>
+                <small>{minutes>=target?"Goal reached":formatHoursFromMinutes(target-minutes)+" left"}</small>
+              </div>;
+            })}
+            <small>Completed Focus sessions count towards these goals. Weekly and monthly targets use your daily goal unless set separately.</small>
+          </section>
+        </div>
         {plan && (
           <section className="surface">
             <div className="flex items-center justify-between flex-wrap gap-2">
@@ -1529,8 +1549,8 @@ export default async function CalendarPage({
                   label: "Total",
                   value: `${Math.round((subjectMode === "month" ? selectedMonthFocus : selectedWeekFocus) / 60)}h`,
                 },
-                { label: "Subjects", value: String(subjectTime.length) },
-                { label: "Top subject", value: subjectTime[0]?.name ?? "None" },
+                { label: "Subjects", value: String(subjectTime.filter(row=>row.name!=="Unassigned" && row.minutes>0).length) },
+                { label: "Top subject", value: subjectTime.find(row=>row.name!=="Unassigned" && row.minutes>0)?.name ?? "None" },
               ]}
             />
           </Panel>
@@ -1600,7 +1620,7 @@ export default async function CalendarPage({
                   ],
                   [
                     "Tasks",
-                    `${selectedDay.tasksDone}/${selectedDayTasks.length}`,
+                    `${selectedDayTasks.filter(task=>task.completed).length}/${selectedDayTasks.length}`,
                     "completed",
                   ],
                   [
@@ -1626,37 +1646,7 @@ export default async function CalendarPage({
                 ))}
               </div>
 
-              <div className="mt-4 grid gap-3 md:grid-cols-2">
-                <div className="rounded-[0.95rem] border border-black/8 bg-[color:var(--surface-info-soft,#dff6f2)] p-4">
-                  <p className="text-xs font-bold uppercase tracking-[0.16em] text-[color:var(--text-muted-strong,#50605d)]">
-                    Target
-                  </p>
-                  <p className="mt-2 text-sm font-bold leading-6">
-                    {selectedDayTarget}
-                  </p>
-                </div>
-                <div className="rounded-[0.95rem] border border-black/8 bg-[color:var(--surface-warning-soft,#fcffe8)] p-4">
-                  <p className="text-xs font-bold uppercase tracking-[0.16em] text-[color:var(--text-muted-strong,#50605d)]">
-                    Tasks
-                  </p>
-                  <div className="mt-2 grid gap-2">
-                    {selectedDayTasks.length > 0 ? (
-                      selectedDayTasks.slice(0, 5).map((task) => (
-                        <p
-                          key={task.id}
-                          className="rounded-xl bg-white/70 px-3 py-2 text-sm font-bold leading-5"
-                        >
-                          {task.completed ? "Done" : "Open"}: {task.text}
-                        </p>
-                      ))
-                    ) : (
-                      <p className="text-sm font-bold leading-6">
-                        No tasks planned for this day.
-                      </p>
-                    )}
-                  </div>
-                </div>
-              </div>
+              <div className="mt-5">{planner}</div>
             </div>
           </article>
         </div>

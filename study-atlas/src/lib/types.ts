@@ -271,6 +271,8 @@ export interface CourseTrackData {
 }
 
 export interface AppSettings {
+  weeklyFocusHours?: number;
+  monthlyFocusHours?: number;
   studyPlan?: import("./study-plan").StudyPlan;
   dailyFocusMinutes: number;
   weeklyReviewTarget: number;

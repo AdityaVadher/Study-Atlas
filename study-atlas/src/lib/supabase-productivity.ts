@@ -87,7 +87,7 @@ function toStudyDayRecord(row: StudyDayRow): StudyDayRecord {
 
   if (tasks.length === 0 && row.target.trim()) {
     tasks.push({
-      id: crypto.randomUUID(),
+      id: `legacy-${row.date}`,
       text: row.target.trim(),
       completed: Boolean(row.completed),
       carriedFromDate: row.rolled_from_date,
@@ -127,7 +127,7 @@ function nextDateKey(date: string) {
 }
 
 function isMissingStudyDaysTable(error: { code?: string; message?: string } | null | undefined) {
-  return error?.code === "PGRST205" || error?.message?.includes("study_days");
+  return error?.code === "PGRST205" || error?.code === "42P01";
 }
 
 function studyDaySettingKey(date: string) {
@@ -159,7 +159,8 @@ async function listStudyDaysFromSettings(userId: string, startDate: string, endD
     .from("app_settings")
     .select("key,value,updated_at")
     .eq("user_id", userId)
-    .like("key", "studyDay:%")
+    .gte("key", studyDaySettingKey(startDate))
+    .lte("key", studyDaySettingKey(endDate))
     .order("key", { ascending: true });
 
   if (error) {
@@ -172,55 +173,21 @@ async function listStudyDaysFromSettings(userId: string, startDate: string, endD
     .filter((day) => day.date >= startDate && day.date <= endDate);
 }
 
-async function upsertStudyDayInSettings(input: {
-  userId: string;
-  date: string;
-  tasks: StudyTaskRecord[];
-  updatedAt: string;
-  rolledFromDate?: string | null;
-  studied?: string;
-}) {
-  const supabase = getProductivityClient();
-  const tasks = normalizeTasks(input.tasks);
-  const record: StudyDayRecord = {
-    date: input.date,
-    target: tasks.map((task) => task.text).join("\n"),
-    studied: input.studied ?? "",
-    completed: tasks.length > 0 && tasks.every((task) => task.completed),
-    tasks,
-    rolledFromDate: input.rolledFromDate ?? null,
-    updatedAt: input.updatedAt,
-  };
-  const { error } = await supabase.from("app_settings").upsert(
-    {
-      user_id: input.userId,
-      key: studyDaySettingKey(input.date),
-      value: record,
-      updated_at: input.updatedAt,
-    },
-    { onConflict: "user_id,key" },
-  );
-
-  if (error) {
-    throw new Error(error.message);
-  }
-
-  return record;
-}
-
 export async function getSupabaseAppSettings(userId: string): Promise<AppSettings> {
   const supabase = getProductivityClient();
   const { data, error } = await supabase
     .from("app_settings")
     .select("key,value")
     .eq("user_id", userId)
-    .in("key", ["dailyFocusMinutes", "weeklyReviewTarget", "weeklyPomodoroTarget", "studyPlan"]);
+    .in("key", ["dailyFocusMinutes", "weeklyFocusHours", "monthlyFocusHours", "weeklyReviewTarget", "weeklyPomodoroTarget", "studyPlan"]);
 
   if (error) throw new Error(error.message);
 
   const values = new Map(((data ?? []) as AppSettingRow[]).map(row => [row.key, row.value]));
   const plan = planSchema.safeParse(values.get("studyPlan"));
   return {
+    weeklyFocusHours: Number(values.get("weeklyFocusHours")) || 0,
+    monthlyFocusHours: Number(values.get("monthlyFocusHours")) || 0,
     dailyFocusMinutes: Number(values.get("dailyFocusMinutes")) || defaultProductivitySettings.dailyFocusMinutes,
     weeklyReviewTarget: Number(values.get("weeklyReviewTarget")) || defaultProductivitySettings.weeklyReviewTarget,
     weeklyPomodoroTarget: Number(values.get("weeklyPomodoroTarget")) || defaultProductivitySettings.weeklyPomodoroTarget,
@@ -272,172 +239,50 @@ export async function upsertSupabaseStudyDay(input: {
   userId: string;
   date: string;
   tasks: StudyTaskRecord[];
+  expected?: string | null;
 }): Promise<StudyDayRecord> {
-  const supabase = getProductivityClient();
-  const updatedAt = new Date().toISOString();
+  const client = getProductivityClient();
+  const {userId, date, expected} = input;
   const tasks = normalizeTasks(input.tasks);
-  const completed = tasks.length > 0 && tasks.every((task) => task.completed);
-
-  const { error } = await supabase.from("study_days").upsert(
-    {
-      user_id: input.userId,
-      date: input.date,
-      target: tasks.map((task) => task.text).join("\n"),
-      studied: "",
-      tasks,
-      completed,
-      rolled_from_date: null,
-      updated_at: updatedAt,
-    },
-    { onConflict: "user_id,date" },
-  );
-
-  if (error) {
-    if (isMissingStudyDaysTable(error)) {
-      const saved = await upsertStudyDayInSettings({
-        userId: input.userId,
-        date: input.date,
-        tasks,
-        updatedAt,
-      });
-      await syncCarryForwardTasks({ userId: input.userId, date: input.date, tasks, updatedAt, useSettingsStore: true });
-      return saved;
-    }
-    throw new Error(error.message);
+  const changes = {
+    target: tasks.map(task => task.text).join("\n"),
+    tasks,
+    completed: tasks.length > 0 && tasks.every(task => task.completed),
+    updated_at: new Date().toISOString(),
+  };
+  const conflict = () => new Error("Plan changed on another device. Reload and try again.");
+  const table = client.from("study_days");
+  const row = {user_id:userId, date, ...changes};
+  // Compare at write time. Null means the planner saw no existing day.
+  const write = expected === undefined ? table.upsert(row, {onConflict:"user_id,date"})
+    : expected === null ? table.insert(row)
+    : table.update(changes).eq("user_id",userId).eq("date",date).eq("updated_at",expected);
+  const {data,error} = await write.select().maybeSingle();
+  if (!isMissingStudyDaysTable(error)) {
+    if (error?.code === "23505" || (!error && !data)) throw conflict();
+    if (error) throw new Error(error.message);
+    return toStudyDayRecord(data as StudyDayRow);
   }
 
-  await syncCarryForwardTasks({ userId: input.userId, date: input.date, tasks, updatedAt });
-
-  const { data: saved, error: savedError } = await supabase
-    .from("study_days")
-    .select("user_id,date,target,studied,tasks,completed,rolled_from_date,updated_at")
-    .eq("user_id", input.userId)
-    .eq("date", input.date)
-    .single();
-
-  if (savedError || !saved) {
-    throw new Error(savedError?.message ?? "The study day could not be saved.");
-  }
-
-  return toStudyDayRecord(saved as StudyDayRow);
-}
-
-async function syncCarryForwardTasks(input: {
-  userId: string;
-  date: string;
-  tasks: StudyTaskRecord[];
-  updatedAt: string;
-  useSettingsStore?: boolean;
-}) {
-  if (input.useSettingsStore) {
-    const tomorrow = nextDateKey(input.date);
-    const unfinishedCarryForwardTasks = input.tasks
-      .filter((task) => !task.completed)
-      .map((task) => ({
-        id: crypto.randomUUID(),
-        text: task.text,
-        completed: false,
-        carriedFromDate: input.date,
-        priority: "important" as const,
-      }));
-
-    if (unfinishedCarryForwardTasks.length > 0) {
-      await upsertStudyDayInSettings({
-        userId: input.userId,
-        date: tomorrow,
-        tasks: unfinishedCarryForwardTasks,
-        updatedAt: input.updatedAt,
-        rolledFromDate: input.date,
-      });
-    }
-
-    return;
-  }
-
-  const supabase = getProductivityClient();
-  const tomorrow = nextDateKey(input.date);
-  const unfinishedCarryForwardTasks = input.tasks
-    .filter((task) => !task.completed)
-    .map((task) => ({
-      id: crypto.randomUUID(),
-      text: task.text,
-      completed: false,
-      carriedFromDate: input.date,
-      priority: "important" as const,
-    }));
-
-  const { data: nextDay, error: nextDayError } = await supabase
-    .from("study_days")
-    .select("user_id,date,target,studied,tasks,completed,rolled_from_date,updated_at")
-    .eq("user_id", input.userId)
-    .eq("date", tomorrow)
-    .maybeSingle();
-
-  if (nextDayError) {
-    throw new Error(nextDayError.message);
-  }
-
-  const existingNextDay = nextDay ? toStudyDayRecord(nextDay as StudyDayRow) : null;
-  const keptNextTasks = (existingNextDay?.tasks ?? []).filter((task) => task.carriedFromDate !== input.date);
-
-  if (unfinishedCarryForwardTasks.length > 0) {
-    const mergedNextTasks = [...unfinishedCarryForwardTasks, ...keptNextTasks];
-    const { error } = await supabase.from("study_days").upsert(
-      {
-        user_id: input.userId,
-        date: tomorrow,
-        target: mergedNextTasks.map((task) => task.text).join("\n"),
-        studied: existingNextDay?.studied ?? "",
-        tasks: mergedNextTasks,
-        completed: false,
-        rolled_from_date: input.date,
-        updated_at: input.updatedAt,
-      },
-      { onConflict: "user_id,date" },
-    );
-
-    if (error) {
-      throw new Error(error.message);
-    }
-
-    return;
-  }
-
-  if (!existingNextDay) {
-    return;
-  }
-
-  if (keptNextTasks.length === 0 && !existingNextDay.studied.trim()) {
-    const { error } = await supabase
-      .from("study_days")
-      .delete()
-      .eq("user_id", input.userId)
-      .eq("date", tomorrow)
-      .eq("rolled_from_date", input.date);
-
-    if (error) {
-      throw new Error(error.message);
-    }
-
-    return;
-  }
-
-  if (keptNextTasks.length !== existingNextDay.tasks.length) {
-    const { error } = await supabase
-      .from("study_days")
-      .update({
-        target: keptNextTasks.map((task) => task.text).join("\n"),
-        tasks: keptNextTasks,
-        completed: keptNextTasks.length > 0 && keptNextTasks.every((task) => task.completed),
-        updated_at: input.updatedAt,
-      })
-      .eq("user_id", input.userId)
-      .eq("date", tomorrow);
-
-    if (error) {
-      throw new Error(error.message);
-    }
-  }
+  // Older installations keep the entire record in a single settings value.
+  const key = studyDaySettingKey(date);
+  const previous = (await listStudyDaysFromSettings(userId,date,date))[0];
+  const version = previous?.updatedAt ?? null;
+  if (expected !== undefined && expected !== version) throw conflict();
+  const value: StudyDayRecord = {
+    date, tasks, target:changes.target, completed:changes.completed,
+    studied: previous?.studied ?? "", rolledFromDate:previous?.rolledFromDate ?? null,
+    updatedAt: changes.updated_at,
+  };
+  const settings = client.from("app_settings");
+  const payload = {value, updated_at:value.updatedAt};
+  const save = version === null ? settings.insert({user_id:userId,key,...payload})
+    : settings.update(payload).eq("user_id",userId).eq("key",key).eq("updated_at",version);
+  const result = await save.select("updated_at").maybeSingle();
+  if (result.error?.code === "23505") throw conflict();
+  if (result.error) throw new Error(result.error.message);
+  if (!result.data) throw conflict();
+  return {...value, updatedAt:result.data.updated_at};
 }
 
 export async function insertSupabasePomodoroSession(input: {

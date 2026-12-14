@@ -1,0 +1,220 @@
+"use client";
+
+import { useEffect, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { Star, Trash2 } from "lucide-react";
+import type { StudyDayRecord, StudyTaskRecord } from "@/lib/types";
+
+type Day = StudyDayRecord & { openIds?: string[] };
+export function DayPlanner({
+  owner,
+  date,
+  days,
+  today,
+}: {
+  owner: string;
+  date: string;
+  days: Day[];
+  today: string;
+}) {
+  const router = useRouter();
+  const [text, setText] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [pending, transition] = useTransition();
+  const [error, setError] = useState("");
+  const [remove, setRemove] = useState("");
+  const busy = saving || pending;
+  const selected = days.find((day) => day.date === date);
+  const rows = days
+    .flatMap((day) =>
+      day.tasks
+        .filter((task) => !day.openIds || day.openIds.includes(task.id))
+        .map((task) => ({ day, task })),
+    )
+    .sort(
+      (a, b) =>
+        Number(a.task.completed) - Number(b.task.completed) ||
+        Number(b.task.priority === "important") -
+          Number(a.task.priority === "important"),
+    );
+  useEffect(() => {
+    const timer = setTimeout(
+      () => router.refresh(),
+      Math.max(
+        1000,
+        Date.parse(today + "T00:00:00+05:30") + 86401000 - Date.now(),
+      ),
+    );
+    return () => clearTimeout(timer);
+  }, [router, today]);
+  async function save(
+    day: Day | undefined,
+    tasks: StudyTaskRecord[],
+    adding = false,
+  ) {
+    if (busy) return;
+    setError("");
+    setSaving(true);
+    try {
+      const res = await fetch("/api/study-days", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Study-Owner": owner },
+        body: JSON.stringify({
+          date: day?.date ?? date,
+          expected: day?.updatedAt ?? null,
+          tasks,
+        }),
+      });
+      const result = await res.json();
+      if (!res.ok || !result.studyDay) {
+        setError(
+          res.status === 409
+            ? result.error
+            : "Could not save. Check your connection and try again.",
+        );
+        if (res.status === 409) transition(() => router.refresh());
+        return;
+      }
+      if (adding) setText("");
+      setRemove("");
+      transition(() => router.refresh());
+    } catch {
+      setError("Could not save. Check your connection and try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
+  return (
+    <section className="grid min-w-0 gap-3">
+      <div className="flex flex-wrap justify-between gap-2 items-center">
+        <h2>{date === today ? "Today’s plan" : "Daily plan"}</h2>
+        <small role="status">
+          {busy
+            ? "Saving…"
+            : rows.filter((r) => !r.task.completed).length + " open"}
+        </small>
+      </div>
+      <fieldset disabled={busy} className="grid min-w-0 gap-2">
+        <form
+          className="flex min-w-0 gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!text.trim()) return;
+            void save(
+              selected,
+              [
+                ...(selected?.tasks ?? []),
+                {
+                  id: crypto.randomUUID(),
+                  text: text.trim(),
+                  priority: "normal",
+                  completed: false,
+                  carriedFromDate: null,
+                },
+              ],
+              true,
+            );
+          }}
+        >
+          <input
+            aria-label="Study task"
+            maxLength={500}
+            className="w-0 min-w-0 flex-1 rounded-xl border border-current/20 px-3"
+            placeholder="Add a study task"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+          <button
+            className="action"
+            disabled={!text.trim() || (selected?.tasks.length ?? 0) >= 80}
+          >
+            Add task
+          </button>
+        </form>
+        {rows.map(({ day, task }) => {
+          const key = day.date + task.id;
+          const change = (patch: Partial<StudyTaskRecord>) =>
+            save(
+              day,
+              day.tasks.map((t) => (t.id === task.id ? { ...t, ...patch } : t)),
+            );
+          const important = task.priority === "important";
+          return (
+            <div
+              key={key}
+              className="flex items-center gap-1 border-b border-current/10 py-1"
+            >
+              <label className="flex items-center gap-3 min-w-0 flex-1 min-h-11 cursor-pointer">
+                <input
+                  type="checkbox"
+                  className="size-5 shrink-0"
+                  checked={task.completed}
+                  onChange={() => change({ completed: !task.completed })}
+                />
+                <span className="min-w-0 [overflow-wrap:anywhere]">
+                  <span
+                    className={
+                      task.completed
+                        ? "line-through opacity-60"
+                        : important
+                          ? "font-bold"
+                          : ""
+                    }
+                  >
+                    {task.text}
+                  </span>
+                  {(day.date !== date || task.carriedFromDate) && (
+                    <small className="block">
+                      Carried from {task.carriedFromDate ?? day.date}
+                    </small>
+                  )}
+                </span>
+              </label>
+              <button
+                aria-label={"Prioritise " + task.text}
+                aria-pressed={important}
+                className="size-11 shrink-0 grid place-items-center"
+                onClick={() =>
+                  change({ priority: important ? "normal" : "important" })
+                }
+              >
+                <Star size={18} fill={important ? "currentColor" : "none"} />
+              </button>
+              {remove === key ? (
+                <>
+                  <button
+                    className="tool"
+                    onClick={() =>
+                      save(
+                        day,
+                        day.tasks.filter((t) => t.id !== task.id),
+                      )
+                    }
+                  >
+                    Delete
+                  </button>
+                  <button className="tool" onClick={() => setRemove("")}>
+                    Cancel
+                  </button>
+                </>
+              ) : (
+                <button
+                  className="size-11 shrink-0 grid place-items-center"
+                  aria-label={"Remove " + task.text}
+                  onClick={() => setRemove(key)}
+                >
+                  <Trash2 size={17} />
+                </button>
+              )}
+            </div>
+          );
+        })}
+      </fieldset>
+      {error && <p role="alert">{error}</p>}
+      <small>
+        Star important tasks. Unfinished work appears in today’s plan
+        automatically.
+      </small>
+    </section>
+  );
+}

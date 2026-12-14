@@ -146,7 +146,8 @@ const reviewSchema = z.object({
 });
 
 const studyDaySchema = z.object({
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Choose a valid calendar date."),
+  date: z.iso.date(),
+  expected: z.iso.datetime({offset:true}).nullable().optional(),
   tasks: z
     .array(
       z.object({
@@ -262,6 +263,8 @@ const lectureNoteSchema = z.object({
 });
 
 const appSettingsSchema = z.object({
+  weeklyFocusHours: z.number().min(0).max(168).multipleOf(0.5).optional(),
+  monthlyFocusHours: z.number().min(0).max(744).multipleOf(0.5).optional(),
   dailyFocusMinutes: z.number().int().min(15).max(720),
   weeklyReviewTarget: z.number().int().min(1).max(1000),
   weeklyPomodoroTarget: z.number().int().min(1).max(200),
@@ -613,7 +616,7 @@ async function getReviewCalendarDataForUserWithSettings(
   const endDateKey = format(addDays(today, 14), "yyyy-MM-dd");
 
   const [studyDays, pomodoroSessions, totalPomodoro, reviewDays] = await Promise.all([
-    timed("calendar.studyDays", () => listSupabaseStudyDays(userId, startDateKey, endDateKey)),
+    timed("calendar.studyDays", () => listSupabaseStudyDays(userId, startDateKey, format(addDays(today, 365), "yyyy-MM-dd"))),
     timed("calendar.pomodoroSessions", () => listSupabasePomodoroSessions(userId, startDateKey, endDateKey)),
     timed("calendar.pomodoroTotals", () => getSupabasePomodoroTotals(userId)),
     timed("calendar.reviewHeatmap", () => listReviewDays(userId, 370)),
@@ -661,6 +664,7 @@ export async function saveStudyDay(userId: string, input: unknown) {
   const payload = {
     userId,
     date: parsed.date,
+    expected: parsed.expected,
     tasks:
       parsed.tasks?.map((task) => ({
         id: task.id || crypto.randomUUID(),
