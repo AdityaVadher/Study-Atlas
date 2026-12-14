@@ -18,3 +18,10 @@ test("all linked cards are required and unmapped questions never count",()=>{
  assert.equal(solvedQuestion({cards:["a","b"]},solved),true);
  assert.equal(solvedQuestion({cards:["a","c"]},solved),false);
 });
+
+import {verifiedAnswers} from "../src/lib/evidence.ts";
+test("answer rendering rejects fabricated quotes and invalid citations",()=>{
+ const sources=[{source_label:"Audit",href:"/study/notes",passage:"The engagement partner shall review the work."}];
+ const actual=verifiedAnswers(sources,[{index:1,quote:sources[0].passage},{index:0,quote:"The partner may skip the review."},{index:0,quote:sources[0].passage}]);
+ assert.deepEqual(actual,sources);
+});
