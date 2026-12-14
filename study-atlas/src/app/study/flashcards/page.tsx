@@ -27,14 +27,12 @@ export default async function FlashcardsPage() {
 
   const { getCachedFlashcardsPageDataForUser } = await import("@/lib/materials");
   const data = await timed("page.flashcards.totalData", () => getCachedFlashcardsPageDataForUser(user.id));
-  const activeProvider =
-    data.llm.providers.find((provider) => provider.provider === data.llm.provider)?.label ?? "LLM";
 
   return (
     <AppShell
       title="Active recall gets its own room."
-      description="Review what is due, create your own cards, and keep the card vault separate from reading mode."
-      badge={data.llm.connected ? `${activeProvider} ready · ${data.llm.model}` : "Local mode"}
+      description="Review what is due, work through new cards from your decks, and keep your own cards alongside them."
+      badge={`${data.counts.dueReviews + data.counts.newAvailable} to study today`}
     >
       <StudyTabs />
       <FlashcardsStudio data={data} />

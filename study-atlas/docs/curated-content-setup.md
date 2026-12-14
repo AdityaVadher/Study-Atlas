@@ -1,14 +1,15 @@
 # Curated content + FSRS progress setup
 
-One migration adds the tables for curated CA Final content (and later other courses) with per-student progress.
+Two migrations add the tables for curated CA Final content (and later other courses) with per-student progress.
 
 ## Apply
 
-Run `supabase/migrations/202612110001_curated_catalog_and_fsrs.sql` in the SQL Editor. It installs `vector` (pgvector) into the `extensions` schema itself.
+Run these in the SQL Editor, in order:
 
-It is safe to re-run and doesn't change or delete the existing tables, so the current app keeps working until the code is switched over.
+1. `supabase/migrations/202612110001_curated_catalog_and_fsrs.sql` (tables, RLS; installs `vector` into the `extensions` schema)
+2. `supabase/migrations/202612140001_study_queue_functions.sql` (card order, stable deck keys, and the server-only functions that build each student's queue)
 
-Applied to the Study Atlas Supabase project on 2026-12-11.
+Both are safe to re-run. Applied to the Study Atlas Supabase project on 2026-12-11 and 2026-12-14.
 
 ## What it creates
 
@@ -38,6 +39,25 @@ Views: `user_review_days` (reviews per day, for streaks) and `user_chapter_maste
 
 Old user-generated cards are not copied over; official decks replace them. The `legacy_*` columns and `card_reviews.is_legacy` stay in case anything needs importing later.
 
+## Uploading official decks
+
+1. Set `STUDY_ATLAS_ADMIN_EMAILS` (comma-separated) in the deployment's environment variables and redeploy.
+2. Sign in with one of those emails and open `/admin/decks`. Anyone else gets a 404.
+3. Create the course (e.g. name `CA Final`, slug `ca-final`). New courses are hidden from students.
+4. Download the template, fill one row per card, then **Check file** and **Import deck**.
+5. When the decks look right, press **Publish**.
+
+Columns: `subject_code`, `subject_name`, `chapter_number`, `chapter_title`, `question`, `answer` are required. `card_key` is strongly recommended: it is the card's permanent ID, so fixing a typo and re-uploading updates the card in place and keeps every student's progress. Rows without a `card_key` get one made from subject + chapter + question, so editing the question of such a card later creates a new card. Optional: `topic`, `explanation` (shown under the answer), `source_page`.
+
+Uploads never delete cards. To remove one later, set its `status` to `retired` in the database.
+
+## How studying works
+
+- Each day's queue is due reviews first, then up to 20 new cards (`NEW_CARDS_PER_DAY` in `src/lib/study-cards.ts`). Days start at midnight IST.
+- Scheduling is FSRS via `ts-fsrs`. Ratings: Again, Hard, Good, Easy (keys 1–4); the answer must be revealed before rating.
+- Students can tag any card S/A/B/C and create, edit or delete only their own cards.
+
 ## Not done yet
 
-The app code still reads and writes `cards` / `review_logs`. Next steps: switch the study screen and `/api/review` to `study_cards` + `card_progress` + `card_reviews` using `ts-fsrs`, then build Ask Library on `content_chunks`.
+- Ask Library on `content_chunks`.
+- A setting for the daily new-card limit, and filtering decks by a student's target exam attempt.

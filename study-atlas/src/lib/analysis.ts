@@ -1,7 +1,6 @@
 import "server-only";
 
 import type {
-  FlashcardDraft,
   HighlightLink,
   MaterialDetail,
   NoteSection,
@@ -343,49 +342,6 @@ export function buildNotes(text: string, limit = 4) {
     title,
     bullets,
   }));
-}
-
-export function generateFlashcards(text: string, limit = 12) {
-  const sentences = scoreSentences(splitIntoSentences(text))
-    .sort((left, right) => right.score - left.score)
-    .slice(0, limit * 2);
-
-  const cards: FlashcardDraft[] = [];
-  const prompts = new Set<string>();
-
-  sentences.forEach(({ sentence }) => {
-    if (cards.length >= limit) {
-      return;
-    }
-
-    const cleaned = sentence.replace(/\s+/g, " ").trim();
-    const topic = titleCase(getTopKeywords(cleaned, 1)[0] ?? "Key Idea");
-
-    const pattern =
-      cleaned.match(/^(.{4,80}?)\s+(?:is|are|refers to|means)\s+(.{8,220})$/i) ??
-      cleaned.match(/^(.{4,80}?):\s*(.{8,220})$/i);
-
-    const prompt = pattern
-      ? `What should you remember about ${pattern[1].replace(/[.:]+$/, "")}?`
-      : `Explain ${topic}.`;
-
-    const answer = pattern ? pattern[2] : cleaned;
-
-    if (prompts.has(prompt)) {
-      return;
-    }
-
-    prompts.add(prompt);
-    cards.push({
-      topic,
-      prompt: clip(prompt, 120),
-      answer: clip(answer, 240),
-      sourceExcerpt: clip(cleaned, 180),
-      rank: "N",
-    });
-  });
-
-  return cards.slice(0, limit);
 }
 
 export function buildPaperInsights(

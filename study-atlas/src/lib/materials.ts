@@ -10,11 +10,10 @@ import {
   buildPaperInsights,
   buildPaperInsightsFromTopics,
   createPreview,
-  generateFlashcards,
   summarizeText,
   wordCount,
 } from "@/lib/analysis";
-import { generateFlashcardsWithLLM, generateNotesWithLLM } from "@/lib/llm-study";
+import { generateNotesWithLLM } from "@/lib/llm-study";
 import {
   deleteSupabaseCourseChapter,
   deleteSupabaseCourseChapters,
@@ -40,26 +39,22 @@ import {
   listSupabaseLectureNotes,
 } from "@/lib/supabase-lecture-notes";
 import {
-  deleteAllSupabaseCards,
   deleteSupabaseAnalysesForMaterial,
-  deleteSupabaseCard,
-  countSupabaseCards,
-  countSupabaseDueCards,
-  getSupabaseCardById,
-  getOrCreateSupabaseCustomMaterial,
-  insertSupabaseCards,
-  insertSupabaseManualCard,
-  insertSupabaseReviewLog,
-  listSupabaseAllCards,
   listSupabaseAnalysesByKindForUser,
-  listSupabaseDueCards,
-  listSupabaseReviewHeatmapDays,
-  replaceSupabaseCardsForMaterial,
-  updateSupabaseCard,
-  updateSupabaseCardRank,
-  updateSupabaseCardSchedule,
   upsertSupabaseAnalysis,
 } from "@/lib/supabase-study-artifacts";
+import {
+  createPersonalCards,
+  deleteAllPersonalCards,
+  deletePersonalCard,
+  getStudyCardCounts,
+  listDueStudyCards,
+  listReviewDays,
+  listStudyCards,
+  reviewStudyCard,
+  setCardRank,
+  updatePersonalCard,
+} from "@/lib/study-cards";
 import {
   getSupabaseAppSettings,
   getSupabasePomodoroTotals,
@@ -143,8 +138,9 @@ const createMaterialSchema = z.object({
 });
 
 const reviewSchema = z.object({
-  cardId: z.string().min(1),
-  rating: z.number().int().min(1).max(5),
+  cardId: z.string().uuid(),
+  rating: z.number().int().min(1).max(4),
+  durationMs: z.number().int().min(0).optional(),
 });
 
 const studyDaySchema = z.object({
@@ -323,48 +319,6 @@ async function refreshPaperInsights(userId: string) {
   }));
 }
 
-function nextReviewSchedule(input: {
-  dueAt: string;
-  intervalDays: number;
-  ease: number;
-  repetitions: number;
-  rating: number;
-}) {
-  const now = new Date();
-
-  if (input.rating <= 2) {
-    return {
-      dueAt: addDays(now, 1).toISOString(),
-      intervalDays: 1,
-      ease: Math.max(1.3, input.ease - 0.2),
-      repetitions: 0,
-    };
-  }
-
-  const repetitions = input.repetitions + 1;
-  let intervalDays = 1;
-
-  if (repetitions === 1) {
-    intervalDays = 1;
-  } else if (repetitions === 2) {
-    intervalDays = 3;
-  } else {
-    const multiplier =
-      input.rating === 3 ? Math.max(1.3, input.ease - 0.25) : input.ease + (input.rating === 5 ? 0.2 : 0);
-    intervalDays = Math.max(4, Math.round(input.intervalDays * multiplier));
-  }
-
-  const easeAdjustment =
-    0.1 - (5 - input.rating) * (0.08 + (5 - input.rating) * 0.02);
-
-  return {
-    dueAt: addDays(now, intervalDays).toISOString(),
-    intervalDays,
-    ease: Math.max(1.3, input.ease + easeAdjustment),
-    repetitions,
-  };
-}
-
 export async function createMaterial(input: {
   userId: string;
   title: string;
@@ -446,7 +400,6 @@ export async function createMaterial(input: {
   const notes: NotesAnalysis = {
     sections: buildNotes(extracted.content, 4),
   };
-  const flashcards = generateFlashcards(extracted.content, 12);
 
   const notebookPayload = { html: buildNotebookHtml({ title: material.title, summary, notes }) };
 
@@ -454,7 +407,6 @@ export async function createMaterial(input: {
     mirrorAnalysisToSupabase(input.userId, material.id, "summary", `${material.title} summary`, summary),
     mirrorAnalysisToSupabase(input.userId, material.id, "notes", `${material.title} notes`, notes),
     mirrorAnalysisToSupabase(input.userId, material.id, "notebook-html", `${material.title} notebook`, notebookPayload),
-    replaceSupabaseCardsForMaterial(material.id, input.userId, flashcards, "human"),
   ]);
 
   await refreshPaperInsights(input.userId);
@@ -464,15 +416,14 @@ export async function createMaterial(input: {
 }
 
 export async function getDashboardDataForUser(userId: string): Promise<DashboardData> {
-  const [materials, summariesRows, notesRows, notebookRows, paperInsightRows, dueCards, totalCards, dueCardCount] = await Promise.all([
+  const [materials, summariesRows, notesRows, notebookRows, paperInsightRows, dueCards, cardCounts] = await Promise.all([
     timed("dashboard.materials", () => listSupabaseMaterials(userId)),
     timed("dashboard.summaries", () => listSupabaseAnalysesByKindForUser<SummaryAnalysis>("summary", userId)),
     timed("dashboard.notes", () => listSupabaseAnalysesByKindForUser<NotesAnalysis>("notes", userId)),
     timed("dashboard.notebookHtml", () => listSupabaseAnalysesByKindForUser<{ html: string }>("notebook-html", userId)),
     timed("dashboard.paperInsights", () => listSupabaseAnalysesByKindForUser<PaperInsightsAnalysis>("paper-insights", userId)),
-    timed("dashboard.dueCards", () => listSupabaseDueCards(userId, 8)),
-    timed("dashboard.totalCards", () => countSupabaseCards(userId)),
-    timed("dashboard.dueCardCount", () => countSupabaseDueCards(userId)),
+    timed("dashboard.dueCards", () => listDueStudyCards(userId, 8)),
+    timed("dashboard.cardCounts", () => getStudyCardCounts(userId)),
   ]);
   const summaries = new Map(
     summariesRows.map((entry) => [
@@ -499,8 +450,8 @@ export async function getDashboardDataForUser(userId: string): Promise<Dashboard
       textbooks: materials.filter((material) => material.category === "textbook").length,
       papers: materials.filter((material) => material.category === "past-paper").length,
       questionBanks: materials.filter((material) => material.category === "question-bank").length,
-      totalCards,
-      dueCards: dueCardCount,
+      totalCards: cardCounts.totalCards,
+      dueCards: cardCounts.dueToday,
     },
     llm: getLlmStatus(),
     materials,
@@ -661,7 +612,7 @@ async function getReviewCalendarDataForUserWithSettings(
     timed("calendar.pomodoroDays", () => listSupabasePomodoroDaySummaries(userId, startDateKey, endDateKey)),
     timed("calendar.pomodoroSessions", () => listSupabasePomodoroSessions(userId, startDateKey, endDateKey)),
     timed("calendar.pomodoroTotals", () => getSupabasePomodoroTotals(userId)),
-    timed("calendar.reviewHeatmap", () => listSupabaseReviewHeatmapDays(userId, 370)),
+    timed("calendar.reviewHeatmap", () => listReviewDays(userId, 370)),
   ]);
 
   return buildReviewCalendarData({
@@ -746,12 +697,12 @@ function buildCourseTrackData(
         return matches > 0 ? total + topic.frequency * Math.min(2, matches) : total;
       }, 0);
       const relatedCards = cards.filter((card) => {
-        const text = `${card.materialTitle} ${card.topic} ${card.prompt}`.toLowerCase();
+        const text = `${card.deckTitle} ${card.subjectName ?? ""} ${card.chapterTitle ?? ""} ${card.topic} ${card.prompt}`.toLowerCase();
         return normalizeTerms(`${subject.name} ${chapter.title}`).some((term) => text.includes(term));
       });
       const weakCardPenalty = relatedCards.reduce((penalty, card) => {
-        if (card.repetitions === 0) return penalty + 4;
-        if (card.ease < 2.25) return penalty + 7;
+        if (card.reps === 0) return penalty + 4;
+        if (card.lapses >= 2 || card.difficulty >= 7) return penalty + 7;
         return penalty;
       }, 0);
       const highYieldScore = clampScore(relatedTopicFrequency * 12 + difficultyWeight);
@@ -828,7 +779,7 @@ export async function getCourseTrackDataForUser(
     timed("courseTrack.paperInsights", () => listSupabaseAnalysesByKindForUser<PaperInsightsAnalysis>("paper-insights", userId)),
     options.includeCardScoring === false
       ? Promise.resolve([])
-      : timed("courseTrack.allCards", () => listSupabaseAllCards(userId)),
+      : timed("courseTrack.allCards", () => listStudyCards(userId)),
   ]);
 
   return buildCourseTrackData(
@@ -953,11 +904,10 @@ export async function getOverviewDataForUser(userId: string): Promise<AppOvervie
 
 export async function getAnalysisPageDataForUser(userId: string): Promise<AppOverviewData> {
   const settings = await timed("page.analysis.settings", () => getSettingsDataForUser(userId));
-  const [materials, dueCards, totalCards, dueCardCount, calendar, courseTrack] = await Promise.all([
+  const [materials, dueCards, cardCounts, calendar, courseTrack] = await Promise.all([
     timed("page.analysis.materials", () => listSupabaseMaterials(userId)),
-    timed("page.analysis.dueCards", () => listSupabaseDueCards(userId, 24)),
-    timed("page.analysis.totalCards", () => countSupabaseCards(userId)),
-    timed("page.analysis.dueCardCount", () => countSupabaseDueCards(userId)),
+    timed("page.analysis.dueCards", () => listDueStudyCards(userId, 24)),
+    timed("page.analysis.cardCounts", () => getStudyCardCounts(userId)),
     timed("page.analysis.calendar", () => getReviewCalendarDataForUserWithSettings(userId, settings)),
     timed("page.analysis.courseTrack", () => getCourseTrackDataForUser(userId, { includeCardScoring: false })),
   ]);
@@ -966,8 +916,8 @@ export async function getAnalysisPageDataForUser(userId: string): Promise<AppOve
       textbooks: materials.filter((material) => material.category === "textbook").length,
       papers: materials.filter((material) => material.category === "past-paper").length,
       questionBanks: materials.filter((material) => material.category === "question-bank").length,
-      totalCards,
-      dueCards: dueCardCount,
+      totalCards: cardCounts.totalCards,
+      dueCards: cardCounts.dueToday,
     },
     llm: getLlmStatus(),
     materials,
@@ -1041,16 +991,21 @@ export async function getLibraryPageDataForUser(userId: string): Promise<Library
 }
 
 export async function getFlashcardsPageDataForUser(userId: string): Promise<FlashcardsPageData> {
-  const [dueCards, allCards, materials, calendar] = await Promise.all([
-    timed("page.flashcards.dueCards", () => listSupabaseDueCards(userId, 24)),
-    timed("page.flashcards.allCards", () => listSupabaseAllCards(userId)),
+  const [dueCards, cardCounts, allCards, materials, calendar] = await Promise.all([
+    timed("page.flashcards.dueCards", () => listDueStudyCards(userId, 200)),
+    timed("page.flashcards.cardCounts", () => getStudyCardCounts(userId)),
+    timed("page.flashcards.allCards", () => listStudyCards(userId)),
     timed("page.flashcards.materials", () => listSupabaseMaterials(userId)),
     timed("page.flashcards.calendar", () => getReviewCalendarDataForUser(userId)),
   ]);
 
   return {
-    llm: getLlmStatus(),
     dueCards,
+    counts: {
+      dueReviews: cardCounts.dueReviews,
+      newAvailable: cardCounts.newAvailable,
+      newPerDay: cardCounts.newPerDay,
+    },
     allCards,
     materials,
     calendar,
@@ -1146,126 +1101,90 @@ export async function removeCourseSubject(userId: string, id: string) {
   invalidateUserDataCache(userId);
 }
 
-export async function createManualFlashcard(userId: string, input: FlashcardDraft & { materialId?: string }) {
-  const parsed = manualCardSchema.parse(input);
-  const material = parsed.materialId
-    ? await getMaterialForUser(userId, parsed.materialId)
-    : await getOrCreateSupabaseCustomMaterial(userId);
-
-  if (!material) {
-    throw new Error("I couldn't create a home for your custom flashcards.");
+async function personalCardMaterialId(userId: string, materialId?: string) {
+  if (!materialId) {
+    return null;
   }
 
-  const draft = {
-    materialId: material.id,
+  const material = await getMaterialForUser(userId, materialId);
+
+  if (!material) {
+    throw new Error("Choose a material from your own workspace.");
+  }
+
+  return material.id;
+}
+
+export async function createManualFlashcard(userId: string, input: FlashcardDraft & { materialId?: string }) {
+  const parsed = manualCardSchema.parse(input);
+
+  await createPersonalCards(userId, [{
+    materialId: await personalCardMaterialId(userId, parsed.materialId),
     topic: parsed.topic,
     prompt: parsed.prompt,
     answer: parsed.answer,
     sourceExcerpt: parsed.sourceExcerpt,
-    rank: parsed.rank ?? ("N" as CardRank),
-  };
-
-  await mirrorMaterialToSupabase(userId, material);
-  await insertSupabaseManualCard(userId, draft);
+    rank: parsed.rank ?? "N",
+  }]);
   invalidateUserDataCache(userId);
 }
 
 export async function editFlashcard(userId: string, input: FlashcardDraft & { id: string; materialId?: string }) {
   const parsed = manualCardSchema.parse(input);
-  const material = parsed.materialId
-    ? await getMaterialForUser(userId, parsed.materialId)
-    : await getOrCreateSupabaseCustomMaterial(userId);
 
-  if (!material) {
-    throw new Error("I couldn't find a material for this flashcard.");
-  }
-
-  const update = {
-    id: input.id,
-    materialId: material.id,
+  await updatePersonalCard(userId, input.id, {
+    materialId: await personalCardMaterialId(userId, parsed.materialId),
     topic: parsed.topic,
     prompt: parsed.prompt,
     answer: parsed.answer,
     sourceExcerpt: parsed.sourceExcerpt,
-    rank: parsed.rank ?? ("N" as CardRank),
-  };
-
-  await updateSupabaseCard(update, userId);
+    rank: parsed.rank,
+  });
   invalidateUserDataCache(userId);
 }
 
 export async function moveFlashcardRank(userId: string, input: { id: string; rank: CardRank }) {
-  await updateSupabaseCardRank(input.id, input.rank, userId);
+  await setCardRank(userId, input.id, input.rank);
   invalidateUserDataCache(userId);
 }
 
 export async function removeFlashcard(userId: string, id: string) {
-  await deleteSupabaseCard(id, userId);
+  await deletePersonalCard(userId, id);
   invalidateUserDataCache(userId);
 }
 
+/** Clears the student's own cards. Official decks are not affected. */
 export async function clearFlashcardLibrary(userId: string) {
-  await deleteAllSupabaseCards(userId);
+  await deleteAllPersonalCards(userId);
   invalidateUserDataCache(userId);
 }
 
 export async function importFlashcards(userId: string, cards: Array<FlashcardDraft & { materialId?: string }>) {
-  const defaultMaterial = await getOrCreateSupabaseCustomMaterial(userId);
+  const materialIds = new Map<string, string | null>();
+  const parsedCards = [];
 
-  if (!defaultMaterial) {
-    throw new Error("I couldn't create a home for your imported flashcards.");
-  }
-
-  await mirrorMaterialToSupabase(userId, defaultMaterial);
-
-  const parsedCards = await Promise.all(cards.map(async (card) => {
+  for (const card of cards) {
     const parsed = manualCardSchema.parse(card);
-    const material = parsed.materialId ? await getMaterialForUser(userId, parsed.materialId) : defaultMaterial;
+    const key = parsed.materialId ?? "";
 
-    if (!material) {
-      throw new Error("Choose a material from your own workspace.");
+    if (!materialIds.has(key)) {
+      materialIds.set(key, await personalCardMaterialId(userId, parsed.materialId));
     }
 
-    return {
-      materialId: material.id,
+    parsedCards.push({
+      materialId: materialIds.get(key) ?? null,
       topic: parsed.topic,
       prompt: parsed.prompt,
       answer: parsed.answer,
       sourceExcerpt: parsed.sourceExcerpt,
       rank: parsed.rank ?? ("N" as CardRank),
-    };
-  }));
-
-  await insertSupabaseCards(userId, parsedCards);
-  invalidateUserDataCache(userId);
-
-  return parsedCards.length;
-}
-
-export async function regenerateFlashcardsForMaterial(userId: string, materialId: string, provider?: LlmProvider | null) {
-  const material = await getMaterialForUser(userId, materialId);
-
-  if (!material) {
-    throw new Error("I couldn't find that textbook.");
+    });
   }
 
-  if (!hasAnyLlmProvider()) {
-    throw new Error("No LLM provider is connected yet, so AI flashcard generation is unavailable.");
-  }
-
-  const generated = await generateFlashcardsWithLLM({
-    title: material.title,
-    subject: material.subject,
-    category: material.category,
-    content: material.content,
-    provider,
-  });
-
-  await mirrorMaterialToSupabase(userId, material);
-  await replaceSupabaseCardsForMaterial(material.id, userId, generated.flashcards);
+  const count = await createPersonalCards(userId, parsedCards);
   invalidateUserDataCache(userId);
 
-  return generated.flashcards.length;
+  return count;
 }
 
 export async function regenerateNotesForMaterial(userId: string, materialId: string, provider?: LlmProvider | null) {
@@ -1424,48 +1343,9 @@ export async function removeLectureNote(userId: string, id: string) {
   invalidateUserDataCache(userId);
 }
 
-export async function reviewCard(userId: string, input: { cardId: string; rating: number }) {
+export async function reviewCard(userId: string, input: { cardId: string; rating: number; durationMs?: number }) {
   const parsed = reviewSchema.parse(input);
-  const card = await getSupabaseCardById(parsed.cardId, userId);
-
-  if (!card) {
-    throw new Error("I couldn't find that flashcard anymore.");
-  }
-
-  const next = nextReviewSchedule({
-    dueAt: card.dueAt,
-    intervalDays: card.intervalDays,
-    ease: card.ease,
-    repetitions: card.repetitions,
-    rating: parsed.rating,
-  });
-  const reviewedAt = new Date().toISOString();
-  const schedule = {
-    id: card.id,
-    dueAt: next.dueAt,
-    intervalDays: next.intervalDays,
-    ease: next.ease,
-    repetitions: next.repetitions,
-    lastReviewedAt: reviewedAt,
-  };
-  const review = {
-    userId,
-    cardId: card.id,
-    rating: parsed.rating,
-    dueBefore: card.dueAt,
-    dueAfter: next.dueAt,
-  };
-
-  await updateSupabaseCardSchedule(schedule, userId);
-  await insertSupabaseReviewLog(review);
+  const card = await reviewStudyCard(userId, parsed);
   invalidateUserDataCache(userId);
-
-  return {
-    ...card,
-    dueAt: next.dueAt,
-    intervalDays: next.intervalDays,
-    ease: next.ease,
-    repetitions: next.repetitions,
-    lastReviewedAt: reviewedAt,
-  };
+  return card;
 }

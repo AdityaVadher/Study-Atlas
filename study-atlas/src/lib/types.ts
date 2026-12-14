@@ -9,7 +9,7 @@ export type MaterialCategory = (typeof materialCategories)[number];
 export const cardRanks = ["N", "S", "A", "B", "C"] as const;
 export type CardRank = (typeof cardRanks)[number];
 
-export const cardOrigins = ["ai", "human"] as const;
+export const cardOrigins = ["official", "human", "ai"] as const;
 export type CardOrigin = (typeof cardOrigins)[number];
 
 export const chapterDifficulties = ["easy", "medium", "difficult"] as const;
@@ -88,21 +88,43 @@ export interface PaperTopicsAnalysis {
 
 export interface StudyCardRecord {
   id: string;
-  materialId: string;
-  materialTitle: string;
+  isOfficial: boolean;
+  /** Library material a personal card is filed under; null for official cards and unfiled personal cards. */
+  materialId: string | null;
+  /** Short label for where the card lives: "FR · Ch 3 Title" for official cards, the material title for personal ones. */
+  deckTitle: string;
+  subjectCode: string | null;
+  subjectName: string | null;
+  chapterId: string | null;
+  chapterNumber: string | null;
+  chapterTitle: string | null;
   topic: string;
   prompt: string;
   answer: string;
+  explanation: string | null;
   sourceExcerpt: string;
+  sourcePage: number | null;
   origin: CardOrigin;
+  contentVersion: number;
   rank: CardRank;
   dueAt: string;
-  intervalDays: number;
-  ease: number;
-  repetitions: number;
+  /** FSRS state: 0 New, 1 Learning, 2 Review, 3 Relearning. */
+  state: number;
+  stability: number;
+  difficulty: number;
+  reps: number;
+  lapses: number;
   lastReviewedAt: string | null;
   createdAt: string;
 }
+
+/** FSRS grades shown as the four review buttons. */
+export const reviewRatings = [
+  { value: 1, label: "Again", key: "1" },
+  { value: 2, label: "Hard", key: "2" },
+  { value: 3, label: "Good", key: "3" },
+  { value: 4, label: "Easy", key: "4" },
+] as const;
 
 export interface FolderRecord {
   id: string;
@@ -310,8 +332,13 @@ export interface LibraryPageData {
 }
 
 export interface FlashcardsPageData {
-  llm: DashboardData["llm"];
+  /** Today's queue: due reviews first, then new cards up to the daily limit. */
   dueCards: StudyCardRecord[];
+  counts: {
+    dueReviews: number;
+    newAvailable: number;
+    newPerDay: number;
+  };
   allCards: StudyCardRecord[];
   materials: MaterialRecord[];
   calendar: ReviewCalendarData;
@@ -340,4 +367,39 @@ export interface FlashcardDraft {
   answer: string;
   sourceExcerpt: string;
   rank?: CardRank;
+}
+
+/** One row of an official deck upload. */
+export interface OfficialDeckRow {
+  subjectCode: string;
+  subjectName: string;
+  chapterNumber: string;
+  chapterTitle: string;
+  cardKey: string;
+  topic: string;
+  prompt: string;
+  answer: string;
+  explanation: string;
+  sourcePage: number | null;
+}
+
+export interface OfficialDeckImportResult {
+  subjectsCreated: number;
+  chaptersCreated: number;
+  cardsCreated: number;
+  cardsUpdated: number;
+  cardsUnchanged: number;
+}
+
+export interface CourseSummary {
+  id: string;
+  slug: string;
+  name: string;
+  isPublished: boolean;
+  subjects: Array<{
+    id: string;
+    code: string;
+    name: string;
+    chapters: Array<{ id: string; number: string; title: string; cardCount: number }>;
+  }>;
 }
