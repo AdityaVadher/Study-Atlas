@@ -1,3 +1,4 @@
+import { getCurrentAccountUser } from "@/lib/auth";
 import type { Metadata } from "next";
 
 import { AppShell } from "@/components/app-shell";
@@ -13,7 +14,8 @@ export const metadata: Metadata = {
   },
 };
 
-export default function PomodoroPage() {
+export default async function PomodoroPage() {
+  const user = await getCurrentAccountUser();
   return (
     <AppShell
       title="Pomodoro focus room."
@@ -21,7 +23,7 @@ export default function PomodoroPage() {
       badge="Focus mode"
     >
       <StudyTabs />
-      <PomodoroTimer />
+      <PomodoroTimer key={user?.id} owner={user?.id ?? "guest"} />
     </AppShell>
   );
 }

@@ -1,11 +1,23 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { PointerEvent } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import type { Stroke } from "@/lib/reader-types";
-import { requestReader } from "./reader-controls";
+import {
+  combineInk,
+  sameInk,
+  type InkDraft,
+  type InkSnapshot,
+} from "@/lib/ink-draft";
+import {
+  ReaderConflict,
+  ReaderRequestError,
+  requestReader,
+} from "./reader-controls";
 
 type Props = {
+  owner: string;
   id: string;
   pages: number;
   start: number;
@@ -13,7 +25,7 @@ type Props = {
   top?: number;
 };
 type Tool = Stroke["tool"] | "Scroll";
-export function Reader({ id, pages, start, question, top }: Props) {
+export function Reader({ owner, id, pages, start, question, top }: Props) {
   const [pdf, setPdf] = useState<PDFDocumentProxy>();
   const [error, setError] = useState("");
   const [page, setPage] = useState(start);
@@ -28,7 +40,7 @@ export function Reader({ id, pages, start, question, top }: Props) {
         import(
           /* webpackIgnore: true */ /* turbopackIgnore: true */ modulePath
         ) as Promise<typeof import("pdfjs-dist")>,
-        requestReader({ action: "open", id }),
+        requestReader({ action: "open", id }, owner),
       ]);
       api.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
       document = await api.getDocument({
@@ -37,8 +49,29 @@ export function Reader({ id, pages, start, question, top }: Props) {
         disableRange: true,
         disableStream: true,
       }).promise;
-      if (stopped) await document.destroy();
-      else setPdf(document);
+      if (stopped) return document.destroy();
+      // Explicit question and page links take precedence over draft recovery.
+      if (
+        !question &&
+        !new URLSearchParams(window.location.search).has("page")
+      ) {
+        try {
+          const prefix = "study-atlas:ink:" + owner + ":" + id + ":";
+          const draftKey = Object.keys(localStorage).find((key) =>
+            key.startsWith(prefix),
+          );
+          const pendingPage = Number(draftKey?.slice(prefix.length));
+          if (
+            Number.isInteger(pendingPage) &&
+            pendingPage >= 1 &&
+            pendingPage <= pages
+          )
+            setPage(pendingPage);
+        } catch {
+          /* The requested page still opens when storage is disabled. */
+        }
+      }
+      setPdf(document);
     }
     open().catch(() =>
       setError("Could not open this PDF. Reload to try again."),
@@ -47,12 +80,23 @@ export function Reader({ id, pages, start, question, top }: Props) {
       stopped = true;
       void document?.destroy();
     };
-  }, [id]);
+  }, [id, owner, pages, question]);
   if (!pdf) return <p role="status">{error || "Opening PDF…"}</p>;
   return (
     <Page
       key={page}
-      {...{ pdf, id, page, pages, setPage, tool, setTool, zoom, setZoom }}
+      {...{
+        pdf,
+        owner,
+        id,
+        page,
+        pages,
+        setPage,
+        tool,
+        setTool,
+        zoom,
+        setZoom,
+      }}
       question={page === start ? question : undefined}
       top={top}
     />
@@ -61,6 +105,7 @@ export function Reader({ id, pages, start, question, top }: Props) {
 
 function Page({
   pdf,
+  owner,
   id,
   page,
   pages,
@@ -73,6 +118,7 @@ function Page({
   top,
 }: {
   pdf: PDFDocumentProxy;
+  owner: string;
   id: string;
   page: number;
   pages: number;
@@ -94,16 +140,64 @@ function Page({
   const [drawing, setDrawing] = useState(false);
   const [dirty, setDirty] = useState(false);
   const latest = useRef<Stroke[]>([]);
-  const revision = useRef<string | null>(null);
+  const baseInk = useRef<InkSnapshot>({ value: [], revision: null });
   const [saving, setSaving] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<false | "retry" | "blocked">(false);
+  const [conflictBase, setConflictBase] = useState<InkSnapshot>({
+    value: [],
+    revision: null,
+  });
+  const [conflict, setConflict] = useState<InkSnapshot | null>(null);
+  const [backedUp, setBackedUp] = useState(true);
+  const storageKey = "study-atlas:ink:" + owner + ":" + id + ":" + page;
+  const stored = useRef<string | null>(null);
+  const router = useRouter();
+
+  const backUp = useCallback(
+    (value: Stroke[]) => {
+      try {
+        const draft = JSON.stringify({ base: baseInk.current, value });
+        localStorage.setItem(storageKey, draft);
+        stored.current = draft;
+        setBackedUp(true);
+      } catch {
+        setBackedUp(false);
+      }
+    },
+    [storageKey],
+  );
+
+  const accept = useCallback(
+    (snapshot: InkSnapshot) => {
+      baseInk.current = snapshot;
+      latest.current = snapshot.value;
+      setLines(snapshot.value);
+      setDirty(false);
+      setFailed(false);
+      setConflict(null);
+      setMessage("Saved");
+      try {
+        if (
+          stored.current &&
+          localStorage.getItem(storageKey) === stored.current
+        )
+          localStorage.removeItem(storageKey);
+      } catch {
+        /* Server has acknowledged this page. */
+      }
+      stored.current = null;
+      setBackedUp(true);
+    },
+    [storageKey],
+  );
+
   useEffect(() => {
     let stopped = false;
     const output = canvas.current!;
     async function load() {
       const [sheet, data] = await Promise.all([
         pdf.getPage(page),
-        requestReader({ action: "load", id, page }),
+        requestReader({ action: "load", id, page }, owner),
       ]);
       if (stopped) return;
       const base = sheet.getViewport({ scale: 1 });
@@ -118,10 +212,25 @@ function Page({
       output.width = buffer.width;
       output.height = buffer.height;
       output.getContext("2d")!.drawImage(buffer, 0, 0);
-      revision.current = data.revision;
-      setLines(data.value);
+      let draft: InkDraft | undefined;
+      try {
+        stored.current = localStorage.getItem(storageKey);
+        if (stored.current) draft = JSON.parse(stored.current);
+      } catch {
+        /* Loading the server copy still works without browser storage. */
+      }
+      if (draft && !sameInk(draft.value, data.value)) {
+        baseInk.current = draft.base;
+        latest.current = draft.value;
+        setLines(draft.value);
+        setDirty(true);
+        setMessage("Recovered local edits");
+        if (data.revision !== draft.base.revision) {
+          setConflictBase(draft.base);
+          setConflict(data);
+        }
+      } else accept(data);
       setReady(true);
-      setMessage("Saved");
       requestAnimationFrame(() =>
         marker.current?.scrollIntoView({ block: "center" }),
       );
@@ -132,53 +241,126 @@ function Page({
     return () => {
       stopped = true;
     };
-  }, [pdf, id, page]);
+  }, [pdf, id, page, owner, storageKey, accept]);
+
   useEffect(() => {
-    if (!dirty) return;
+    if (!dirty && !drawing) return;
     function warn(event: BeforeUnloadEvent) {
       event.preventDefault();
       event.returnValue = true;
     }
+    function guard(event: Event) {
+      if (
+        event.type === "click" &&
+        !(event.target instanceof Element && event.target.closest("a[href]"))
+      )
+        return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (!failed) setMessage("Finish saving this page before leaving.");
+    }
     window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+    document.addEventListener("click", guard, true);
+    document.addEventListener("submit", guard, true);
+    return () => {
+      window.removeEventListener("beforeunload", warn);
+      document.removeEventListener("click", guard, true);
+      document.removeEventListener("submit", guard, true);
+    };
+  }, [dirty, drawing, failed]);
+
   useEffect(() => {
-    if (!dirty || saving || failed) return;
+    if (failed !== "retry" || conflict) return;
+    const retry = () => setFailed(false);
+    const timer = window.setTimeout(retry, 15000);
+    window.addEventListener("online", retry);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("online", retry);
+    };
+  }, [failed, conflict]);
+
+  useEffect(() => {
+    if (!dirty || saving || failed || conflict) return;
     const timer = setTimeout(async () => {
       setSaving(true);
       setMessage("Saving…");
       try {
-        const saved = await requestReader({
-          action: "save",
-          id,
-          page,
-          revision: revision.current,
-          value: lines,
-        });
-        revision.current = saved.revision;
-        if (latest.current === lines) {
-          setDirty(false);
-          setMessage("Saved");
+        const saved = await requestReader(
+          {
+            action: "save",
+            id,
+            page,
+            revision: baseInk.current.revision,
+            value: lines,
+          },
+          owner,
+        );
+        const snapshot = { revision: saved.revision, value: lines };
+        if (latest.current === lines) accept(snapshot);
+        else {
+          baseInk.current = snapshot;
+          backUp(latest.current);
         }
       } catch (e) {
-        setFailed(true);
-        setMessage(e instanceof Error ? e.message : "Not saved.");
+        if (e instanceof ReaderConflict) {
+          if (sameInk(latest.current, e.cloud.value)) accept(e.cloud);
+          else {
+            setConflictBase(baseInk.current);
+            setConflict(e.cloud);
+          }
+        } else {
+          const blocked =
+            e instanceof ReaderRequestError &&
+            [400, 401, 403, 404, 413].includes(e.status);
+          if (blocked) {
+            setFailed("blocked");
+            setMessage(e.message);
+            return;
+          }
+          setFailed("retry");
+          setMessage("Save pending. Retrying automatically.");
+        }
       } finally {
         setSaving(false);
       }
     }, 500);
     return () => clearTimeout(timer);
-  }, [dirty, lines, id, page, saving, failed]);
-  function edit(next: Stroke[]) {
-    latest.current = next;
-    setDirty(true);
-    setMessage("Unsaved");
-    setLines(next);
+  }, [dirty, lines, id, page, owner, saving, failed, conflict, accept, backUp]);
+
+  const edit = useCallback(
+    (next: Stroke[]) => {
+      latest.current = next;
+      backUp(next);
+      setDirty(true);
+      setFailed(false);
+      setMessage("Unsaved");
+      setLines(next);
+    },
+    [backUp],
+  );
+
+  function resolveConflict(cloud: InkSnapshot) {
+    const merged = combineInk(
+      { base: baseInk.current, value: latest.current },
+      cloud,
+    );
+    if (
+      !merged &&
+      !window.confirm(
+        "Replace the other device’s annotations on this page with this copy?",
+      )
+    )
+      return;
+    baseInk.current = cloud;
+    setConflict(null);
+    edit(merged ?? latest.current);
   }
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (
         !ready ||
+        conflict ||
         e.defaultPrevented ||
         writing.current ||
         e.repeat ||
@@ -195,7 +377,7 @@ function Page({
       )
         return;
       if (e.ctrlKey || e.metaKey) {
-        if (e.key.toLowerCase() === "z" && !saving && !failed && lines.length) {
+        if (e.key.toLowerCase() === "z" && !saving && lines.length) {
           e.preventDefault();
           edit(lines.slice(0, -1));
         }
@@ -211,7 +393,19 @@ function Page({
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [ready, saving, failed, lines, dirty, zoom, page, pages, setPage]);
+  }, [
+    ready,
+    saving,
+    failed,
+    lines,
+    dirty,
+    zoom,
+    page,
+    pages,
+    setPage,
+    conflict,
+    edit,
+  ]);
   function move(e: PointerEvent<SVGSVGElement>) {
     const active = writing.current;
     if (!active || e.pointerId !== active.pointer) return;
@@ -231,7 +425,7 @@ function Page({
     writing.current = null;
     setDrawing(false);
     draft.current!.points.clear();
-    edit([...lines, active.stroke]);
+    edit([...latest.current, active.stroke]);
   }
   const paint = (t: Tool) => ({
     stroke: t === "Pen" ? "#003e91" : "#ffdc00",
@@ -243,14 +437,14 @@ function Page({
       <div className="surface sticky top-0 z-10 flex flex-wrap items-center gap-2 !p-3">
         <button
           className="tool"
-          disabled={page === 1 || dirty}
+          disabled={page === 1 || dirty || drawing}
           onClick={() => setPage(page - 1)}
         >
           Previous
         </button>
         <select
           aria-label="Page"
-          disabled={dirty}
+          disabled={dirty || drawing}
           value={page}
           onChange={(e) => setPage(Number(e.target.value))}
         >
@@ -262,7 +456,7 @@ function Page({
         </select>
         <button
           className="tool"
-          disabled={page === pages || dirty}
+          disabled={page === pages || dirty || drawing}
           onClick={() => setPage(page + 1)}
         >
           Next
@@ -279,7 +473,7 @@ function Page({
         ))}
         <button
           className="tool"
-          disabled={!lines.length || saving || failed}
+          disabled={!lines.length || saving || !!conflict || drawing}
           onClick={() => edit(lines.slice(0, -1))}
         >
           Undo
@@ -295,7 +489,58 @@ function Page({
             </option>
           ))}
         </select>
-        <small role="status">{message}</small>
+        <small role="status">
+          {conflict
+            ? "Another device edited this page. Your edits are shown."
+            : message}
+        </small>
+        {!backedUp && (
+          <small role="alert">
+            Device backup unavailable. Keep this page open until saved.
+          </small>
+        )}
+        {conflict && (
+          <>
+            <button className="tool" onClick={() => resolveConflict(conflict)}>
+              {combineInk({ base: conflictBase, value: lines }, conflict)
+                ? "Combine edits"
+                : "Use my copy"}
+            </button>
+            <button
+              className="tool"
+              onClick={() => {
+                if (
+                  window.confirm(
+                    "Discard local edits and load the other device’s copy?",
+                  )
+                )
+                  accept(conflict);
+              }}
+            >
+              Use other copy
+            </button>
+          </>
+        )}
+        {failed && backedUp && (
+          <button
+            className="tool"
+            onClick={() => {
+              if (
+                window.confirm(
+                  "Keep this draft on this device and leave? Reopen this PDF here to finish syncing.",
+                )
+              ) {
+                router.push(
+                  location.pathname.startsWith("/study/notes/")
+                    ? "/study/notes"
+                    : "/study/files",
+                );
+              }
+            }}
+          >
+            Leave with local draft
+          </button>
+        )}
         {failed && (
           <button className="tool" onClick={() => setFailed(false)}>
             Retry
@@ -327,7 +572,7 @@ function Page({
             onPointerDown={(e) => {
               if (
                 !ready ||
-                failed ||
+                conflict ||
                 writing.current ||
                 tool === "Scroll" ||
                 e.pointerType === "touch"

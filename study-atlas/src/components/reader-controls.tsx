@@ -2,14 +2,38 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-export async function requestReader(input: object) {
+import type { InkSnapshot } from "@/lib/ink-draft";
+
+export class ReaderConflict extends Error {
+  cloud: InkSnapshot;
+  constructor(cloud: InkSnapshot) {
+    super("Page changed on another device.");
+    this.cloud = cloud;
+  }
+}
+
+export class ReaderRequestError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
+export async function requestReader(input: object, owner?: string) {
   const response = await fetch("/api/reader", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...(owner ? { "X-Study-Owner": owner } : {}) },
+    signal: AbortSignal.timeout(65000),
     body: JSON.stringify(input),
   });
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.error ?? "Request failed");
+  const result = await response.json().catch(() => null);
+  if (!result && response.ok) throw new Error("Missing save confirmation.");
+  if (response.status === 409 && result?.cloud) throw new ReaderConflict(result.cloud);
+  if (!response.ok) throw new ReaderRequestError(
+    result?.error ?? (response.status === 413 ? "Page is too large. Undo the most recent marks." : "Request failed"),
+    response.status,
+  );
   return result;
 }
 export function Completion({ id, done }: { id: string; done: boolean }) {

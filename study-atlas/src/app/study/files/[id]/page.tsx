@@ -37,7 +37,8 @@ export default async function DocumentPage({
         {paper && <Completion id={id} done={done.has(id)} />}
       </div>
       <Reader
-        key={id + ":" + start + ":" + q?.label}
+        owner={user.id}
+        key={user.id + ":" + id + ":" + start + ":" + q?.label}
         id={id}
         start={start}
         pages={doc.pages}

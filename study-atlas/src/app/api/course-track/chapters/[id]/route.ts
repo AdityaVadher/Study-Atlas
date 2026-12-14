@@ -23,10 +23,10 @@ export async function PATCH(
     await saveCourseChapterProgress(user.id, {
       id,
       difficulty: body.difficulty,
-      lectureDone: Boolean(body.lectureDone),
-      revision1Done: Boolean(body.revision1Done),
-      revision2Done: Boolean(body.revision2Done),
-      revision3Done: Boolean(body.revision3Done),
+      lectureDone: body.lectureDone,
+      revision1Done: body.revision1Done,
+      revision2Done: body.revision2Done,
+      revision3Done: body.revision3Done,
     });
 
     return NextResponse.json({ ok: true });

@@ -120,8 +120,8 @@ function localDateKey(isoDate: string) {
 }
 
 function nextDateKey(date: string) {
-  const nextDate = new Date(`${date}T12:00:00`);
-  nextDate.setDate(nextDate.getDate() + 1);
+  const nextDate = new Date(`${date}T00:00:00Z`);
+  nextDate.setUTCDate(nextDate.getUTCDate() + 1);
   return nextDate.toISOString().slice(0, 10);
 }
 
@@ -448,6 +448,8 @@ async function syncCarryForwardTasks(input: {
 }
 
 export async function insertSupabasePomodoroSession(input: {
+  sessionId?: string;
+  completedAt?: string;
   userId: string;
   intention: string | null;
   focusMinutes: number;
@@ -455,13 +457,20 @@ export async function insertSupabasePomodoroSession(input: {
 }) {
   const supabase = getProductivityClient();
   const { error } = await supabase.from("pomodoro_sessions").insert({
-    id: crypto.randomUUID(),
+    id: input.sessionId ?? crypto.randomUUID(),
     user_id: input.userId,
     intention: input.intention?.trim() || null,
     focus_minutes: input.focusMinutes,
     break_minutes: input.breakMinutes,
-    completed_at: new Date().toISOString(),
+    completed_at: input.completedAt ?? new Date().toISOString(),
   });
+
+  // A response can be lost after the insert commits. Verify ownership before acknowledging a replay.
+  if (error?.code === "23505" && input.sessionId) {
+    const { data } = await supabase.from("pomodoro_sessions")
+      .select("id").eq("id", input.sessionId).eq("user_id", input.userId).maybeSingle();
+    if (data) return;
+  }
 
   if (error) {
     throw new Error(error.message);
@@ -477,57 +486,52 @@ export async function listSupabasePomodoroSessions(
   return rows.map(toPomodoroSessionRecord);
 }
 
-export async function listSupabasePomodoroDaySummaries(
-  userId: string,
-  startDate: string,
-  endDate: string,
-): Promise<PomodoroDaySummary[]> {
-  const rows = await listSupabasePomodoroSessionRows(userId, startDate, endDate);
+export function summarizePomodoroDays(rows: PomodoroSessionRecord[]): PomodoroDaySummary[] {
   const summaries = new Map<string, PomodoroDaySummary>();
-
-  rows.forEach((row) => {
-    const date = localDateKey(row.completed_at);
+  for (const row of rows) {
+    const date = localDateKey(row.completedAt);
     const current = summaries.get(date) ?? { date, sessions: 0, minutes: 0 };
     current.sessions += 1;
-    current.minutes += row.focus_minutes;
+    current.minutes += row.focusMinutes;
     summaries.set(date, current);
-  });
-
+  }
   return Array.from(summaries.values()).sort((a, b) => a.date.localeCompare(b.date));
 }
 
+const pageSize = 500;
+
 export async function getSupabasePomodoroTotals(userId: string) {
   const supabase = getProductivityClient();
-  const { data, error } = await supabase
-    .from("pomodoro_sessions")
-    .select("focus_minutes")
-    .eq("user_id", userId);
-
-  if (error) {
-    throw new Error(error.message);
+  let sessions = 0;
+  let minutes = 0;
+  while (true) {
+    const { data, error } = await supabase.from("pomodoro_sessions")
+      .select("focus_minutes")
+      .eq("user_id", userId)
+      .order("completed_at")
+      .order("id")
+      .range(sessions, sessions + pageSize - 1);
+    if (error) throw new Error(error.message);
+    sessions += data.length;
+    for (const row of data) minutes += row.focus_minutes;
+    if (data.length < pageSize) return { sessions, minutes };
   }
-
-  const rows = (data ?? []) as Pick<PomodoroSessionRow, "focus_minutes">[];
-
-  return {
-    sessions: rows.length,
-    minutes: rows.reduce((sum, row) => sum + row.focus_minutes, 0),
-  };
 }
 
 async function listSupabasePomodoroSessionRows(userId: string, startDate: string, endDate: string) {
   const supabase = getProductivityClient();
-  const { data, error } = await supabase
-    .from("pomodoro_sessions")
-    .select("id,user_id,intention,focus_minutes,break_minutes,completed_at")
-    .eq("user_id", userId)
-    .gte("completed_at", `${startDate}T00:00:00.000+05:30`)
-    .lte("completed_at", `${endDate}T23:59:59.999+05:30`)
-    .order("completed_at", { ascending: true });
-
-  if (error) {
-    throw new Error(error.message);
+  const rows: PomodoroSessionRow[] = [];
+  while (true) {
+    const { data, error } = await supabase.from("pomodoro_sessions")
+      .select("id,user_id,intention,focus_minutes,break_minutes,completed_at")
+      .eq("user_id", userId)
+      .gte("completed_at", startDate + "T00:00:00+05:30")
+      .lt("completed_at", nextDateKey(endDate) + "T00:00:00+05:30")
+      .order("completed_at")
+      .order("id")
+      .range(rows.length, rows.length + pageSize - 1);
+    if (error) throw new Error(error.message);
+    rows.push(...data);
+    if (data.length < pageSize) return rows;
   }
-
-  return (data ?? []) as PomodoroSessionRow[];
 }

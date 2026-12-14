@@ -1,7 +1,9 @@
 "use client";
 
 import { Maximize2, Pause, Play, RotateCcw, SkipForward, Target, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+
+import { useFocusClock } from "./focus-sync";
 
 type TimerMode = "focus" | "break";
 
@@ -22,90 +24,16 @@ function modeLabel(mode: TimerMode) {
   return mode === "focus" ? "Focus" : "Break";
 }
 
-export function PomodoroTimer() {
-  const [focusMinutes, setFocusMinutes] = useState(25);
-  const [breakMinutes, setBreakMinutes] = useState(5);
-  const [mode, setMode] = useState<TimerMode>("focus");
-  const [secondsLeft, setSecondsLeft] = useState(25 * 60);
-  const [isRunning, setIsRunning] = useState(false);
-  const [sessionsDone, setSessionsDone] = useState(0);
-  const [intention, setIntention] = useState("");
+export function PomodoroTimer({ owner }: { owner: string }) {
+  const { clock, secondsLeft, status, retry, sync, change, toggle } = useFocusClock(owner);
+  const { mode, focusMinutes, breakMinutes, intention, sessionsDone } = clock;
+  const isRunning = clock.deadline !== null;
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [customFocus, setCustomFocus] = useState("25");
-  const [customBreak, setCustomBreak] = useState("5");
-  const timerRef = useRef({
-    breakMinutes: 5,
-    focusMinutes: 25,
-    intention: "",
-    mode: "focus" as TimerMode,
-    secondsLeft: 25 * 60,
-  });
-  const progress = useMemo(() => {
-    const total = (mode === "focus" ? focusMinutes : breakMinutes) * 60;
-    return total ? Math.round(((total - secondsLeft) / total) * 100) : 0;
-  }, [breakMinutes, focusMinutes, mode, secondsLeft]);
+  const [customFocus, setCustomFocus] = useState<string>();
+  const [customBreak, setCustomBreak] = useState<string>();
+  const total = (mode === "focus" ? focusMinutes : breakMinutes) * 60;
+  const progress = Math.max(0, Math.round(((total - secondsLeft) / total) * 100));
   const displayTime = formatTime(secondsLeft);
-
-  function updateSeconds(nextSeconds: number) {
-    timerRef.current.secondsLeft = nextSeconds;
-    setSecondsLeft(nextSeconds);
-  }
-
-  function logCompletedFocusSession() {
-    const snapshot = timerRef.current;
-
-    void fetch("/api/pomodoro-sessions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        intention: snapshot.intention,
-        focusMinutes: snapshot.focusMinutes,
-        breakMinutes: snapshot.breakMinutes,
-      }),
-    }).catch(() => {
-      // The timer should keep working even if local session logging fails.
-    });
-  }
-
-  useEffect(() => {
-    timerRef.current = {
-      breakMinutes,
-      focusMinutes,
-      intention,
-      mode,
-      secondsLeft,
-    };
-  }, [breakMinutes, focusMinutes, intention, mode, secondsLeft]);
-
-  useEffect(() => {
-    if (!isRunning) {
-      return;
-    }
-
-    const interval = window.setInterval(() => {
-      const snapshot = timerRef.current;
-
-      if (snapshot.secondsLeft > 1) {
-        updateSeconds(snapshot.secondsLeft - 1);
-        return;
-      }
-
-      if (snapshot.mode === "focus") {
-        setSessionsDone((done) => done + 1);
-        logCompletedFocusSession();
-        timerRef.current.mode = "break";
-        setMode("break");
-        updateSeconds(snapshot.breakMinutes * 60);
-        return;
-      }
-
-      timerRef.current.mode = "focus";
-      setMode("focus");
-      updateSeconds(snapshot.focusMinutes * 60);
-    }, 1000);
-
-    return () => window.clearInterval(interval);
-  }, [isRunning]);
 
   useEffect(() => {
     document.title = `${displayTime} · ${modeLabel(mode)} · Study Atlas`;
@@ -115,43 +43,38 @@ export function PomodoroTimer() {
     };
   }, [displayTime, mode]);
 
-  function applyPreset(preset: (typeof presets)[number]) {
-    setFocusMinutes(preset.focus);
-    setBreakMinutes(preset.break);
-    setCustomFocus(String(preset.focus));
-    setCustomBreak(String(preset.break));
-    setMode("focus");
-    updateSeconds(preset.focus * 60);
-    setIsRunning(false);
+  function applyPreset(preset: { focus: number; break: number }) {
+    change({ focusMinutes: preset.focus, breakMinutes: preset.break, mode: "focus",
+      secondsLeft: preset.focus * 60, deadline: null, sessionId: "" });
+    setCustomFocus(undefined);
+    setCustomBreak(undefined);
   }
 
   function applyCustomSettings() {
-    const nextFocus = Math.min(240, Math.max(1, Math.round(Number(customFocus) || 25)));
-    const nextBreak = Math.min(120, Math.max(1, Math.round(Number(customBreak) || 5)));
-
-    setFocusMinutes(nextFocus);
-    setBreakMinutes(nextBreak);
-    setCustomFocus(String(nextFocus));
-    setCustomBreak(String(nextBreak));
-    setMode("focus");
-    updateSeconds(nextFocus * 60);
-    setIsRunning(false);
+    applyPreset({
+      focus: Math.min(240, Math.max(1, Math.round(Number(customFocus ?? focusMinutes) || 25))),
+      break: Math.min(120, Math.max(1, Math.round(Number(customBreak ?? breakMinutes) || 5))),
+    });
   }
 
   function resetTimer() {
-    setIsRunning(false);
-    updateSeconds((mode === "focus" ? focusMinutes : breakMinutes) * 60);
+    change({ deadline: null, secondsLeft: total, sessionId: "" });
   }
 
   function skipMode() {
-    const nextMode = mode === "focus" ? "break" : "focus";
-    setMode(nextMode);
-    updateSeconds((nextMode === "focus" ? focusMinutes : breakMinutes) * 60);
-    setIsRunning(false);
+    change({ mode: mode === "focus" ? "break" : "focus", deadline: null, sessionId: "",
+      secondsLeft: (mode === "focus" ? breakMinutes : focusMinutes) * 60 });
   }
 
+  const syncStatus = status && (
+    <div role="status" className="text-center text-sm py-2">
+      {status}
+      {retry && <button className="tool ml-2" onClick={sync}>Retry now</button>}
+    </div>
+  );
+
   const cleanClock = (
-    <div className="text-center font-mono text-[clamp(4.8rem,13vw,11rem)] font-black leading-none tracking-[-0.12em] text-[color:var(--foreground)]">
+    <div className="text-center font-mono text-[clamp(3.5rem,14vw,10rem)] font-black leading-none tracking-[-0.12em] text-[color:var(--foreground)]">
       {displayTime}
     </div>
   );
@@ -181,6 +104,7 @@ export function PomodoroTimer() {
 
           <div className="my-12 rounded-[2rem] border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] px-4 py-10 shadow-[inset_0_1px_0_rgba(255,255,255,0.24)]">
             {cleanClock}
+            {syncStatus}
             <p className="mt-5 text-center text-xs font-bold uppercase tracking-[0.28em] text-[color:var(--muted)]">
               {mode === "focus" ? "No distractions. One block." : "Break timer. Reset your head."}
             </p>
@@ -196,7 +120,7 @@ export function PomodoroTimer() {
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             <button
               type="button"
-              onClick={() => setIsRunning((running) => !running)}
+              onClick={toggle}
               className="inline-flex items-center gap-2 rounded-full bg-[color:var(--accent)] px-6 py-3 text-sm font-semibold text-white"
             >
               {isRunning ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
@@ -228,8 +152,9 @@ export function PomodoroTimer() {
               <h3 className="text-xl font-semibold">Session intention</h3>
             </div>
             <textarea
+              maxLength={500}
               value={intention}
-              onChange={(event) => setIntention(event.target.value)}
+              onChange={(event) => change({ intention: event.target.value })}
               rows={4}
               placeholder="What exactly are you studying in this block?"
               className="mt-4 w-full rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] px-4 py-3 text-sm leading-6 outline-none focus:border-[color:var(--accent)]"
@@ -273,7 +198,7 @@ export function PomodoroTimer() {
                     type="number"
                     min={1}
                     max={240}
-                    value={customFocus}
+                    value={customFocus ?? focusMinutes}
                     onChange={(event) => setCustomFocus(event.target.value)}
                     className="min-h-11 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] px-3 py-2 text-base font-semibold tracking-normal text-[color:var(--foreground)] outline-none focus:border-[color:var(--accent)]"
                   />
@@ -284,7 +209,7 @@ export function PomodoroTimer() {
                     type="number"
                     min={1}
                     max={120}
-                    value={customBreak}
+                    value={customBreak ?? breakMinutes}
                     onChange={(event) => setCustomBreak(event.target.value)}
                     className="min-h-11 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] px-3 py-2 text-base font-semibold tracking-normal text-[color:var(--foreground)] outline-none focus:border-[color:var(--accent)]"
                   />
@@ -332,11 +257,11 @@ export function PomodoroTimer() {
           <div className="relative grid min-h-screen grid-rows-[1fr_auto] px-6 py-8">
             <div className="grid place-items-center text-center">
               <div className="w-full">
-                <p className="mb-8 text-xs font-bold uppercase tracking-[0.6em] text-white/35">
+                <p className="mb-8 line-clamp-2 break-all text-xs font-bold uppercase tracking-[0.6em] text-white/35">
                   {modeLabel(mode)}
                   {intention ? ` · ${intention}` : ""}
                 </p>
-                <div className="font-mono text-[clamp(6.5rem,24vw,22rem)] font-black leading-[0.82] tracking-[-0.14em] text-white">
+                <div className="font-mono text-[clamp(4rem,23vw,22rem)] font-black leading-[0.82] tracking-[-0.14em] text-white">
                   {displayTime}
                 </div>
                 <div className="mx-auto mt-10 h-1.5 max-w-4xl overflow-hidden rounded-full bg-white/10">
@@ -354,7 +279,7 @@ export function PomodoroTimer() {
             <div className="flex flex-wrap items-center justify-center gap-3 pb-4">
               <button
                 type="button"
-                onClick={() => setIsRunning((running) => !running)}
+                onClick={toggle}
                 className="rounded-full bg-white px-9 py-4 text-sm font-bold text-black transition hover:bg-white/90"
               >
                 {isRunning ? "Pause" : "Start"}
@@ -373,6 +298,7 @@ export function PomodoroTimer() {
               >
                 Skip
               </button>
+              {syncStatus}
               <p className="basis-full text-center text-xs font-bold uppercase tracking-[0.24em] text-white/25">
                 Session {sessionsDone} · {progress}% complete
               </p>

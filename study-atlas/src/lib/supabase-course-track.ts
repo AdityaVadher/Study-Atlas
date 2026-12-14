@@ -187,10 +187,10 @@ export async function insertSupabaseCourseChapter(
 export async function updateSupabaseCourseChapterProgress(userId: string, input: {
   id: string;
   difficulty?: ChapterDifficulty;
-  lectureDone: boolean;
-  revision1Done: boolean;
-  revision2Done: boolean;
-  revision3Done: boolean;
+  lectureDone?: boolean;
+  revision1Done?: boolean;
+  revision2Done?: boolean;
+  revision3Done?: boolean;
 }) {
   const supabase = getCourseTrackClient();
   const { data: chapter, error: chapterError } = await supabase

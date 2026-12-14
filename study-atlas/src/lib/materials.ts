@@ -60,7 +60,7 @@ import {
   getSupabaseAppSettings,
   getSupabasePomodoroTotals,
   insertSupabasePomodoroSession,
-  listSupabasePomodoroDaySummaries,
+  summarizePomodoroDays,
   listSupabasePomodoroSessions,
   listSupabaseStudyDays,
   updateSupabaseAppSettings,
@@ -161,6 +161,9 @@ const studyDaySchema = z.object({
 });
 
 const pomodoroSessionSchema = z.object({
+  sessionId: z.uuid().optional(),
+  owner: z.uuid().optional(),
+  completedAt: z.iso.datetime().refine(value => Date.parse(value) <= Date.now() + 300000).optional(),
   intention: z.string().trim().max(500).optional(),
   focusMinutes: z.number().int().min(1).max(240),
   breakMinutes: z.number().int().min(1).max(120),
@@ -242,10 +245,10 @@ const courseChapterSchema = z.object({
 const courseChapterProgressSchema = z.object({
   id: z.string().min(1),
   difficulty: z.enum(chapterDifficulties).optional(),
-  lectureDone: z.boolean(),
-  revision1Done: z.boolean(),
-  revision2Done: z.boolean(),
-  revision3Done: z.boolean(),
+  lectureDone: z.boolean().optional(),
+  revision1Done: z.boolean().optional(),
+  revision2Done: z.boolean().optional(),
+  revision3Done: z.boolean().optional(),
 });
 
 const lectureNoteSchema = z.object({
@@ -608,9 +611,8 @@ async function getReviewCalendarDataForUserWithSettings(
   const startDateKey = format(startDate, "yyyy-MM-dd");
   const endDateKey = format(addDays(today, 14), "yyyy-MM-dd");
 
-  const [studyDays, pomodoroDays, pomodoroSessions, totalPomodoro, reviewDays] = await Promise.all([
+  const [studyDays, pomodoroSessions, totalPomodoro, reviewDays] = await Promise.all([
     timed("calendar.studyDays", () => listSupabaseStudyDays(userId, startDateKey, endDateKey)),
-    timed("calendar.pomodoroDays", () => listSupabasePomodoroDaySummaries(userId, startDateKey, endDateKey)),
     timed("calendar.pomodoroSessions", () => listSupabasePomodoroSessions(userId, startDateKey, endDateKey)),
     timed("calendar.pomodoroTotals", () => getSupabasePomodoroTotals(userId)),
     timed("calendar.reviewHeatmap", () => listReviewDays(userId, 370)),
@@ -620,7 +622,7 @@ async function getReviewCalendarDataForUserWithSettings(
     userId,
     settings,
     studyDays,
-    pomodoroDays,
+    pomodoroDays: summarizePomodoroDays(pomodoroSessions),
     pomodoroSessions,
     totalPomodoro,
     reviewDays,
@@ -666,7 +668,10 @@ export async function saveStudyDay(userId: string, input: unknown) {
 
 export async function savePomodoroSession(userId: string, input: unknown) {
   const parsed = pomodoroSessionSchema.parse(input);
+  if (parsed.owner && parsed.owner !== userId) throw new Error("Sign back into the original account.");
   const payload = {
+    sessionId: parsed.sessionId,
+    completedAt: parsed.completedAt,
     userId,
     intention: parsed.intention ?? null,
     focusMinutes: parsed.focusMinutes,
@@ -1063,10 +1068,10 @@ export async function createCourseChapter(userId: string, input: { subjectId: st
 export async function saveCourseChapterProgress(userId: string, input: {
   id: string;
   difficulty?: (typeof chapterDifficulties)[number];
-  lectureDone: boolean;
-  revision1Done: boolean;
-  revision2Done: boolean;
-  revision3Done: boolean;
+  lectureDone?: boolean;
+  revision1Done?: boolean;
+  revision2Done?: boolean;
+  revision3Done?: boolean;
 }) {
   const parsed = courseChapterProgressSchema.parse(input);
   await updateSupabaseCourseChapterProgress(userId, parsed);

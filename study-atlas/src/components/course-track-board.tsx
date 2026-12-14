@@ -85,23 +85,21 @@ export function CourseTrackBoard({ data }: { data: CourseTrackData }) {
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
-  function refreshAfter(request: Promise<Response>) {
+  function refreshAfter(request: Promise<Response>, onSaved?: () => void) {
     setError(null);
-    startTransition(() => {
-      void request
-        .then(async (response) => {
-          if (!response.ok) {
-            const payload = (await response.json().catch(() => null)) as { error?: string } | null;
-            throw new Error(payload?.error ?? "Course track update failed.");
-          }
-          setSelectedChapterIds([]);
-          router.refresh();
-        })
-        .catch((requestError: unknown) => {
-          setError(
-            requestError instanceof Error ? requestError.message : "Course track update failed.",
-          );
-        });
+    startTransition(async () => {
+      try {
+        const response = await request;
+        if (!response.ok) {
+          const payload = await response.json().catch(() => null);
+          throw new Error(payload?.error ?? "Course track update failed.");
+        }
+        onSaved?.();
+        setSelectedChapterIds([]);
+        router.refresh();
+      } catch (error) {
+        setError(error instanceof Error ? error.message : "Course track update failed.");
+      }
     });
   }
 
@@ -112,8 +110,8 @@ export function CourseTrackBoard({ data }: { data: CourseTrackData }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: subjectName }),
       }),
+      () => setSubjectName(current => current === subjectName ? "" : current),
     );
-    setSubjectName("");
   }
 
   function addChapter(subjectId: string) {
@@ -124,8 +122,8 @@ export function CourseTrackBoard({ data }: { data: CourseTrackData }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ subjectId, title }),
       }),
+      () => setChapterTitles(current => current[subjectId] === title ? { ...current, [subjectId]: "" } : current),
     );
-    setChapterTitles((current) => ({ ...current, [subjectId]: "" }));
   }
 
   function updateChapter(chapter: CourseChapterRecord, key: (typeof stepKeys)[number]) {
@@ -134,11 +132,6 @@ export function CourseTrackBoard({ data }: { data: CourseTrackData }) {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          lectureDone: chapter.lectureDone,
-          revision1Done: chapter.revision1Done,
-          revision2Done: chapter.revision2Done,
-          revision3Done: chapter.revision3Done,
-          difficulty: chapter.difficulty,
           [key]: !chapter[key],
         }),
       }),
@@ -151,10 +144,6 @@ export function CourseTrackBoard({ data }: { data: CourseTrackData }) {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          lectureDone: chapter.lectureDone,
-          revision1Done: chapter.revision1Done,
-          revision2Done: chapter.revision2Done,
-          revision3Done: chapter.revision3Done,
           difficulty,
         }),
       }),
@@ -474,6 +463,7 @@ export function CourseTrackBoard({ data }: { data: CourseTrackData }) {
                         </div>
                         <div className="flex flex-wrap gap-2">
                           <select
+                            disabled={isPending}
                             value={chapter.difficulty}
                             onChange={(event) =>
                               updateDifficulty(chapter, event.target.value as CourseChapterRecord["difficulty"])
@@ -491,6 +481,7 @@ export function CourseTrackBoard({ data }: { data: CourseTrackData }) {
                             <button
                               key={key}
                               type="button"
+                              disabled={isPending}
                               onClick={() => updateChapter(chapter, key)}
                               className={`inline-flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-semibold transition ${stepClass(chapter[key])}`}
                             >

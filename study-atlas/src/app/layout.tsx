@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { JetBrains_Mono, Space_Grotesk } from "next/font/google";
 import "./globals.css";
 
+import { FocusSync } from "@/components/focus-sync";
 import { AppAnalytics } from "@/components/app-analytics";
 import { CookieConsent } from "@/components/cookie-consent";
 import { WebVitalsReporter } from "@/components/web-vitals-reporter";
@@ -99,6 +100,7 @@ export default async function RootLayout({
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
         />
         {children}
+        <FocusSync />
         <AppAnalytics />
         <WebVitalsReporter />
         <CookieConsent />

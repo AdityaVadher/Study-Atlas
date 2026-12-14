@@ -46,6 +46,8 @@ function fail(error: string, status = 400) {
 export async function POST(req: Request) {
   const user = await getCurrentAccountUser({ refreshCookies: true });
   if (!user) return fail("Sign in again.", 401);
+  const owner = req.headers.get("X-Study-Owner");
+  if (owner && owner !== user.id) return fail("Sign back into the original account.", 403);
   if (!req.headers.get("content-type")?.startsWith("application/json"))
     return fail("Expected JSON");
   const parsed = schema.safeParse(await req.json().catch(() => null));
@@ -201,11 +203,11 @@ export async function POST(req: Request) {
       .select("revision")
       .maybeSingle();
     if (saveError && saveError.code !== "23505") throw saveError;
-    if (!data)
-      return fail(
-        "This page changed on another device. Reload before editing.",
-        409,
-      );
+    if (!data) {
+      const { data: cloud, error } = await marks.select("value,revision").match(key).maybeSingle();
+      if (error || !cloud) throw error ?? new Error("Missing page");
+      return Response.json({ error: "Page changed on another device.", cloud }, { status: 409 });
+    }
     return Response.json({ revision });
   } catch {
     return fail(
