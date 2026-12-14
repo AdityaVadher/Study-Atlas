@@ -1,4 +1,4 @@
-import {studyDate} from "@/lib/study-date";
+import { studyDate } from "@/lib/study-date";
 import type { Metadata } from "next";
 import {
   addDays,
@@ -18,7 +18,6 @@ import { getCurrentAccountUser } from "@/lib/auth";
 import { timed } from "@/lib/perf";
 import type {
   AppOverviewData,
-
   CourseSubjectRecord,
   PomodoroSessionRecord,
 } from "@/lib/types";
@@ -27,8 +26,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Calendar",
-  description:
-    "Explore study hours, weekly focus and review history.",
+  description: "Explore study hours, weekly focus and review history.",
   robots: {
     index: false,
     follow: false,
@@ -404,10 +402,8 @@ function Panel({
   );
 }
 
-
 function heatClass(value: number, isFuture = false) {
-  const base =
-    "border border-[var(--border-soft)]";
+  const base = "border border-[var(--border-soft)]";
   if (isFuture) return `${base} bg-[var(--panel)] text-[var(--foreground)]`;
   if (value >= 75)
     return `${base} bg-[color:var(--chart-primary,#18c97b)] text-black`;
@@ -529,7 +525,6 @@ function subjectTimeRows(
     .slice(0, 6);
 }
 
-
 const glass = [
   "inline-flex items-center gap-1 rounded-full p-1",
   "bg-black/[0.06] border border-black/[0.1]",
@@ -541,8 +536,10 @@ const glassActive = [
   "shadow-[0_1px_4px_rgba(0,0,0,0.12),0_0.5px_1px_rgba(0,0,0,0.08),inset_0_0.5px_0_white]",
 ].join(" ");
 
-const glassIdle = "text-[var(--muted)] hover:text-[var(--foreground)] hover:bg-black/[0.06]";
-const glassArrow = "text-[var(--muted)] hover:text-[var(--foreground)] hover:bg-black/[0.06]";
+const glassIdle =
+  "text-[var(--muted)] hover:text-[var(--foreground)] hover:bg-black/[0.06]";
+const glassArrow =
+  "text-[var(--muted)] hover:text-[var(--foreground)] hover:bg-black/[0.06]";
 
 const pill =
   "grid place-items-center h-[30px] rounded-full px-4 text-xs font-semibold tracking-wide transition-all duration-150";
@@ -712,7 +709,8 @@ export default async function CalendarPage({
   const selectedDayTasks = selectedStudyDay?.tasks ?? [];
   const selectedDaySessions = calendar.pomodoro.sessions.filter(
     (session) =>
-      format(studyDate(new Date(session.completedAt)), "yyyy-MM-dd") === selectedDayKey,
+      format(studyDate(new Date(session.completedAt)), "yyyy-MM-dd") ===
+      selectedDayKey,
   );
   const weekDays = Array.from({ length: 7 }, (_, index) => {
     return getActivityDay(addDays(selectedWeekStart, index));
@@ -725,7 +723,9 @@ export default async function CalendarPage({
   });
   const monthDates = new Set(monthDays.map((day) => day.date));
   const selectedMonthSessions = calendar.pomodoro.sessions.filter((session) => {
-    return monthDates.has(format(studyDate(new Date(session.completedAt)), "yyyy-MM-dd"));
+    return monthDates.has(
+      format(studyDate(new Date(session.completedAt)), "yyyy-MM-dd"),
+    );
   });
   const weeklyBuckets = Array.from({ length: 6 }, (_, index) => {
     const start = addDays(selectedWeekStart, -(5 - index) * 7);
@@ -1042,448 +1042,473 @@ export default async function CalendarPage({
 
   return (
     <>
-    <AppShell
-      title="Calendar"
-      description="Visual study analytics for recall, focus, course progress, and exam readiness."
-    >
-      <h1 className="headline">Study calendar</h1>
-      <section className="atlas-grid">
-        {[
-          ["Active days", String(weekDays.filter(d=>d.reviews||d.focusMinutes).length), "In selected week"],
-          [
-            "Weekly focus",
-            formatHoursFromMinutes(selectedWeekFocus),
-            `${selectedWeekSessions.length} focus sessions`,
-          ],
-          [
-            "Reviews",
-            compact(selectedWeekReviews),
-            `${settings.weeklyReviewTarget} weekly target`,
-          ],
-          [
-            "Current streak",
-            String(calendar.currentStreak),
-            "Consecutive days",
-          ],
-        ].map(([label, value, detail]) => (
-          <article key={label} className="surface"><h2>{label}</h2><strong className="metric">{value}</strong><small>{detail}</small></article>
-        ))}
-      </section>
+      <AppShell
+        title="Calendar"
+        description="Visual study analytics for recall, focus, course progress, and exam readiness."
+      >
+        <h1 className="headline">Study calendar</h1>
+        <section className="atlas-grid">
+          {[
+            [
+              "Active days",
+              String(
+                weekDays.filter((d) => d.reviews || d.focusMinutes).length,
+              ),
+              "In selected week",
+            ],
+            [
+              "Weekly focus",
+              formatHoursFromMinutes(selectedWeekFocus),
+              `${selectedWeekSessions.length} focus sessions`,
+            ],
+            [
+              "Reviews",
+              compact(selectedWeekReviews),
+              `${settings.weeklyReviewTarget} weekly target`,
+            ],
+            [
+              "Current streak",
+              String(calendar.currentStreak),
+              "Consecutive days",
+            ],
+          ].map(([label, value, detail]) => (
+            <article key={label} className="surface">
+              <h2>{label}</h2>
+              <strong className="metric">{value}</strong>
+              <small>{detail}</small>
+            </article>
+          ))}
+        </section>
 
-      <section className="grid gap-4 xl:grid-cols-[0.9fr_1.1fr]">
-        <Panel
-          title="Monthly Study Heatmap"
-          eyebrow={format(selectedMonthStart, "MMMM yyyy")}
-          action={monthPager}
-        >
-          <div className="grid grid-cols-7 gap-1 sm:gap-2">
-            {["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(d=><span key={d} className="text-center text-xs text-muted pb-2">{d}</span>)}
-            {Array.from({length:(selectedMonthStart.getDay()+6)%7},(_,i)=><span key={i}/>)}
-            {monthDays.map((day) => {
-              const score =
-                day.reviews * 8 + day.focusMinutes + day.tasksDone * 15;
-              const dayDate = new Date(`${day.date}T00:00:00`);
-              const isFuture = dayDate > today;
-              const isSelected = day.date === selectedDayKey;
-              return (
-                <Link
-                  key={day.date}
-                  title={`${day.date}: ${day.reviews} reviews, ${day.focusMinutes}m focus`}
-                  href={analysisHrefWithState(
-                    selectedMonthStart,
-                    selectedWeekStart,
-                    {
-                      hours: studyHoursMode,
-                      pomodoro: pomodoroMode,
-                      subject: subjectMode,
-                      day: day.date,
-                    },
-                  )}
-                  scroll={false}
-                  prefetch={false}
-                  className={`group grid min-w-0 aspect-square place-items-center rounded-2xl text-xs font-black transition duration-100 hover:-translate-y-0.5 hover:border-black/20 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_16px_36px_rgba(31,50,48,0.13)] ${
-                    isSelected
-                      ? "outline outline-2 -outline-offset-2 outline-black/28 dark:outline-white/30"
-                      : ""
-                  } ${heatClass(score, isFuture)}`}
-                >
-                  <span className="grid h-7 w-7 place-items-center rounded-full">
-                    {format(dayDate, "d")}
-                  </span>
-                </Link>
-              );
-            })}
-          </div>
-          <GraphStats
-            items={[
-              {
-                label: "Focus",
-                value: `${Math.round(monthDays.reduce((sum, day) => sum + day.focusMinutes, 0) / 60)}h`,
-              },
-              {
-                label: "Reviews",
-                value: compact(
-                  monthDays.reduce((sum, day) => sum + day.reviews, 0),
-                ),
-              },
-              {
-                label: "Active days",
-                value: String(
-                  monthDays.filter(
-                    (day) =>
-                      day.focusMinutes > 0 ||
-                      day.reviews > 0 ||
-                      day.tasksDone > 0,
-                  ).length,
-                ),
-              },
-            ]}
-          />
-        </Panel>
-
-        <Panel
-          title="Focus + Review Analysis"
-          eyebrow={`28 days ending ${format(selectedWeekEnd, "d MMM")}`}
-          action={weekPager()}
-        >
-          <svg
-            viewBox={`0 0 ${trendChart.width} ${trendChart.height}`}
-            className="h-56 w-full sm:h-64"
-            role="img"
-            aria-label="28 day focus minutes and review count trend"
+        <section className="grid gap-4 xl:grid-cols-[0.9fr_1.1fr]">
+          <Panel
+            title="Monthly Study Heatmap"
+            eyebrow={format(selectedMonthStart, "MMMM yyyy")}
+            action={monthPager}
           >
-            {[0, 0.25, 0.5, 0.75, 1].map((ratio) => {
-              const y =
-                trendChart.padY +
-                (1 - ratio) * (trendChart.height - trendChart.padY * 2);
-              const focusLabel = Math.round(trendChart.maxFocus * ratio);
-              const reviewLabel = Math.round(trendChart.maxReviews * ratio);
-              return (
-                <g key={ratio}>
-                  <line
-                    x1={trendChart.padX}
-                    x2={trendChart.width - trendChart.padX}
-                    y1={y}
-                    y2={y}
-                    stroke="currentColor"
-                    opacity={ratio === 0 ? "0.45" : "0.12"}
-                    strokeDasharray={ratio === 0 ? undefined : "8 10"}
-                  />
-                  <text
-                    x={trendChart.padX - 12}
-                    y={y + 4}
-                    textAnchor="end"
-                    className="fill-[color:var(--muted)] text-[10px] font-bold"
+            <div className="grid grid-cols-7 gap-1 sm:gap-2">
+              {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => (
+                <span key={d} className="text-center text-xs text-muted pb-2">
+                  {d}
+                </span>
+              ))}
+              {Array.from(
+                { length: (selectedMonthStart.getDay() + 6) % 7 },
+                (_, i) => (
+                  <span key={i} />
+                ),
+              )}
+              {monthDays.map((day) => {
+                const score =
+                  day.reviews * 8 + day.focusMinutes + day.tasksDone * 15;
+                const dayDate = new Date(`${day.date}T00:00:00`);
+                const isFuture = dayDate > today;
+                const isSelected = day.date === selectedDayKey;
+                return (
+                  <Link
+                    key={day.date}
+                    title={`${day.date}: ${day.reviews} reviews, ${day.focusMinutes}m focus`}
+                    href={analysisHrefWithState(
+                      selectedMonthStart,
+                      selectedWeekStart,
+                      {
+                        hours: studyHoursMode,
+                        pomodoro: pomodoroMode,
+                        subject: subjectMode,
+                        day: day.date,
+                      },
+                    )}
+                    scroll={false}
+                    prefetch={false}
+                    className={`group grid min-w-0 aspect-square place-items-center rounded-2xl text-xs font-black transition duration-100 hover:-translate-y-0.5 hover:border-black/20 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_16px_36px_rgba(31,50,48,0.13)] ${
+                      isSelected
+                        ? "outline outline-2 -outline-offset-2 outline-black/28 dark:outline-white/30"
+                        : ""
+                    } ${heatClass(score, isFuture)}`}
                   >
-                    {focusLabel}m
-                  </text>
-                  <text
-                    x={trendChart.width - trendChart.padX + 12}
-                    y={y + 4}
-                    textAnchor="start"
-                    className="fill-[color:var(--muted)] text-[10px] font-bold"
-                  >
-                    {reviewLabel}
-                  </text>
-                </g>
-              );
-            })}
-            <line
-              x1={trendChart.padX}
-              x2={trendChart.padX}
-              y1={trendChart.padY}
-              y2={trendChart.height - trendChart.padY}
-              stroke="currentColor"
-              opacity="0.36"
+                    <span className="grid h-7 w-7 place-items-center rounded-full">
+                      {format(dayDate, "d")}
+                    </span>
+                  </Link>
+                );
+              })}
+            </div>
+            <GraphStats
+              items={[
+                {
+                  label: "Focus",
+                  value: `${Math.round(monthDays.reduce((sum, day) => sum + day.focusMinutes, 0) / 60)}h`,
+                },
+                {
+                  label: "Reviews",
+                  value: compact(
+                    monthDays.reduce((sum, day) => sum + day.reviews, 0),
+                  ),
+                },
+                {
+                  label: "Active days",
+                  value: String(
+                    monthDays.filter(
+                      (day) =>
+                        day.focusMinutes > 0 ||
+                        day.reviews > 0 ||
+                        day.tasksDone > 0,
+                    ).length,
+                  ),
+                },
+              ]}
             />
-            <line
-              x1={trendChart.width - trendChart.padX}
-              x2={trendChart.width - trendChart.padX}
-              y1={trendChart.padY}
-              y2={trendChart.height - trendChart.padY}
-              stroke="currentColor"
-              opacity="0.18"
-            />
-            <path
-              d={trendFocusPath}
-              fill="none"
-              stroke={chartPrimary}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth="5"
-            />
-            <path
-              d={trendReviewPath}
-              fill="none"
-              stroke="currentColor"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth="3"
-              opacity="0.78"
-            />
-            {trendDays.map((day, index) => {
-              const plotWidth = trendChart.width - trendChart.padX * 2;
-              const plotHeight = trendChart.height - trendChart.padY * 2;
-              const x =
-                trendChart.padX +
-                (trendDays.length > 1
-                  ? (plotWidth / (trendDays.length - 1)) * index
-                  : 0);
-              const y =
-                trendChart.padY +
-                plotHeight -
-                (day.focusMinutes / trendChart.maxFocus) * plotHeight;
-              return day.focusMinutes > 0 ? (
-                <circle
-                  key={day.date}
-                  cx={x}
-                  cy={y}
-                  r="3.8"
-                  fill={chartPrimary}
-                  stroke="white"
-                  strokeWidth="2"
-                >
-                  <title>{`${format(new Date(`${day.date}T00:00:00`), "d MMM")}: ${day.focusMinutes}m focus, ${day.reviews} reviews`}</title>
-                </circle>
-              ) : null;
-            })}
-            {trendTickIndexes.map((index) => {
-              const day = trendDays[index];
-              if (!day) return null;
-              const plotWidth = trendChart.width - trendChart.padX * 2;
-              const x =
-                trendChart.padX +
-                (trendDays.length > 1
-                  ? (plotWidth / (trendDays.length - 1)) * index
-                  : 0);
-              return (
-                <g key={day.date}>
-                  <line
-                    x1={x}
-                    x2={x}
-                    y1={trendChart.height - trendChart.padY}
-                    y2={trendChart.height - trendChart.padY + 6}
-                    stroke="currentColor"
-                    opacity="0.42"
-                  />
-                  <text
-                    x={x}
-                    y={trendChart.height - 10}
-                    textAnchor="middle"
-                    className="fill-[color:var(--muted)] text-[10px] font-bold"
-                  >
-                    {format(new Date(`${day.date}T00:00:00`), "d MMM")}
-                  </text>
-                </g>
-              );
-            })}
-            <text
-              x={trendChart.padX}
-              y="16"
-              className="fill-[color:var(--muted)] text-[10px] font-bold uppercase tracking-[0.18em]"
+          </Panel>
+
+          <Panel
+            title="Focus + Review Analysis"
+            eyebrow={`28 days ending ${format(selectedWeekEnd, "d MMM")}`}
+            action={weekPager()}
+          >
+            <svg
+              viewBox={`0 0 ${trendChart.width} ${trendChart.height}`}
+              className="h-56 w-full sm:h-64"
+              role="img"
+              aria-label="28 day focus minutes and review count trend"
             >
-              Focus minutes
-            </text>
-            <text
-              x={trendChart.width - trendChart.padX}
-              y="16"
-              textAnchor="end"
-              className="fill-[color:var(--muted)] text-[10px] font-bold uppercase tracking-[0.18em]"
-            >
-              Reviews
-            </text>
-          </svg>
-          <div className="mt-3 flex gap-4 text-xs font-bold text-[color:var(--muted)]">
-            <span className="flex items-center gap-2">
-              <span className="h-3 w-3 rounded bg-[color:var(--chart-primary,#18c97b)]" />{" "}
-              Focus minutes
-            </span>
-            <span className="flex items-center gap-2">
-              <span className="h-3 w-3 rounded bg-black dark:bg-white" />{" "}
-              Reviews
-            </span>
-          </div>
-          <GraphStats
-            items={[
-              { label: "28d focus", value: `${Math.round(trendFocus / 60)}h` },
-              { label: "28d reviews", value: compact(trendReviews) },
-              { label: "Daily avg", value: `${Math.round(trendFocus / 28)}m` },
-            ]}
-          />
-        </Panel>
-      </section>
+              {[0, 0.25, 0.5, 0.75, 1].map((ratio) => {
+                const y =
+                  trendChart.padY +
+                  (1 - ratio) * (trendChart.height - trendChart.padY * 2);
+                const focusLabel = Math.round(trendChart.maxFocus * ratio);
+                const reviewLabel = Math.round(trendChart.maxReviews * ratio);
+                return (
+                  <g key={ratio}>
+                    <line
+                      x1={trendChart.padX}
+                      x2={trendChart.width - trendChart.padX}
+                      y1={y}
+                      y2={y}
+                      stroke="currentColor"
+                      opacity={ratio === 0 ? "0.45" : "0.12"}
+                      strokeDasharray={ratio === 0 ? undefined : "8 10"}
+                    />
+                    <text
+                      x={trendChart.padX - 12}
+                      y={y + 4}
+                      textAnchor="end"
+                      className="fill-[color:var(--muted)] text-[10px] font-bold"
+                    >
+                      {focusLabel}m
+                    </text>
+                    <text
+                      x={trendChart.width - trendChart.padX + 12}
+                      y={y + 4}
+                      textAnchor="start"
+                      className="fill-[color:var(--muted)] text-[10px] font-bold"
+                    >
+                      {reviewLabel}
+                    </text>
+                  </g>
+                );
+              })}
+              <line
+                x1={trendChart.padX}
+                x2={trendChart.padX}
+                y1={trendChart.padY}
+                y2={trendChart.height - trendChart.padY}
+                stroke="currentColor"
+                opacity="0.36"
+              />
+              <line
+                x1={trendChart.width - trendChart.padX}
+                x2={trendChart.width - trendChart.padX}
+                y1={trendChart.padY}
+                y2={trendChart.height - trendChart.padY}
+                stroke="currentColor"
+                opacity="0.18"
+              />
+              <path
+                d={trendFocusPath}
+                fill="none"
+                stroke={chartPrimary}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth="5"
+              />
+              <path
+                d={trendReviewPath}
+                fill="none"
+                stroke="currentColor"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth="3"
+                opacity="0.78"
+              />
+              {trendDays.map((day, index) => {
+                const plotWidth = trendChart.width - trendChart.padX * 2;
+                const plotHeight = trendChart.height - trendChart.padY * 2;
+                const x =
+                  trendChart.padX +
+                  (trendDays.length > 1
+                    ? (plotWidth / (trendDays.length - 1)) * index
+                    : 0);
+                const y =
+                  trendChart.padY +
+                  plotHeight -
+                  (day.focusMinutes / trendChart.maxFocus) * plotHeight;
+                return day.focusMinutes > 0 ? (
+                  <circle
+                    key={day.date}
+                    cx={x}
+                    cy={y}
+                    r="3.8"
+                    fill={chartPrimary}
+                    stroke="white"
+                    strokeWidth="2"
+                  >
+                    <title>{`${format(new Date(`${day.date}T00:00:00`), "d MMM")}: ${day.focusMinutes}m focus, ${day.reviews} reviews`}</title>
+                  </circle>
+                ) : null;
+              })}
+              {trendTickIndexes.map((index) => {
+                const day = trendDays[index];
+                if (!day) return null;
+                const plotWidth = trendChart.width - trendChart.padX * 2;
+                const x =
+                  trendChart.padX +
+                  (trendDays.length > 1
+                    ? (plotWidth / (trendDays.length - 1)) * index
+                    : 0);
+                return (
+                  <g key={day.date}>
+                    <line
+                      x1={x}
+                      x2={x}
+                      y1={trendChart.height - trendChart.padY}
+                      y2={trendChart.height - trendChart.padY + 6}
+                      stroke="currentColor"
+                      opacity="0.42"
+                    />
+                    <text
+                      x={x}
+                      y={trendChart.height - 10}
+                      textAnchor="middle"
+                      className="fill-[color:var(--muted)] text-[10px] font-bold"
+                    >
+                      {format(new Date(`${day.date}T00:00:00`), "d MMM")}
+                    </text>
+                  </g>
+                );
+              })}
+              <text
+                x={trendChart.padX}
+                y="16"
+                className="fill-[color:var(--muted)] text-[10px] font-bold uppercase tracking-[0.18em]"
+              >
+                Focus minutes
+              </text>
+              <text
+                x={trendChart.width - trendChart.padX}
+                y="16"
+                textAnchor="end"
+                className="fill-[color:var(--muted)] text-[10px] font-bold uppercase tracking-[0.18em]"
+              >
+                Reviews
+              </text>
+            </svg>
+            <div className="mt-3 flex gap-4 text-xs font-bold text-[color:var(--muted)]">
+              <span className="flex items-center gap-2">
+                <span className="h-3 w-3 rounded bg-[color:var(--chart-primary,#18c97b)]" />{" "}
+                Focus minutes
+              </span>
+              <span className="flex items-center gap-2">
+                <span className="h-3 w-3 rounded bg-black dark:bg-white" />{" "}
+                Reviews
+              </span>
+            </div>
+            <GraphStats
+              items={[
+                {
+                  label: "28d focus",
+                  value: `${Math.round(trendFocus / 60)}h`,
+                },
+                { label: "28d reviews", value: compact(trendReviews) },
+                {
+                  label: "Daily avg",
+                  value: `${Math.round(trendFocus / 28)}m`,
+                },
+              ]}
+            />
+          </Panel>
+        </section>
 
-      <section className="grid gap-4 xl:grid-cols-[1.05fr_0.95fr]">
-        <Panel
-          title={
-            pomodoroMode === "month"
-              ? "Monthly Pomodoro Analysis"
-              : "Weekly Pomodoro Analysis"
-          }
-          eyebrow={
-            pomodoroMode === "month"
-              ? format(selectedMonthStart, "MMMM yyyy")
-              : `${format(selectedWeekStart, "d MMM")} - ${format(selectedWeekEnd, "d MMM")}`
-          }
-          action={pomodoroAction}
-        >
-          {pomodoroMode === "month" ? (
-            <div className="grid gap-5">
-              <div className="grid gap-3 sm:grid-cols-3">
-                <div className="rounded-[1rem] bg-black/5 p-4 dark:bg-white/10">
-                  <p className="text-xs font-bold uppercase tracking-[0.18em] text-[color:var(--muted)]">
-                    Focus
-                  </p>
-                  <p className="mt-2 text-3xl font-black tracking-[-0.08em]">
-                    {Math.round(selectedMonthFocus / 60)}h
-                  </p>
+        <section className="grid gap-4 xl:grid-cols-[1.05fr_0.95fr]">
+          <Panel
+            title={
+              pomodoroMode === "month"
+                ? "Monthly Pomodoro Analysis"
+                : "Weekly Pomodoro Analysis"
+            }
+            eyebrow={
+              pomodoroMode === "month"
+                ? format(selectedMonthStart, "MMMM yyyy")
+                : `${format(selectedWeekStart, "d MMM")} - ${format(selectedWeekEnd, "d MMM")}`
+            }
+            action={pomodoroAction}
+          >
+            {pomodoroMode === "month" ? (
+              <div className="grid gap-5">
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <div className="rounded-[1rem] bg-black/5 p-4 dark:bg-white/10">
+                    <p className="text-xs font-bold uppercase tracking-[0.18em] text-[color:var(--muted)]">
+                      Focus
+                    </p>
+                    <p className="mt-2 text-3xl font-black tracking-[-0.08em]">
+                      {Math.round(selectedMonthFocus / 60)}h
+                    </p>
+                  </div>
+                  <div className="rounded-[1rem] bg-black/5 p-4 dark:bg-white/10">
+                    <p className="text-xs font-bold uppercase tracking-[0.18em] text-[color:var(--muted)]">
+                      Sessions
+                    </p>
+                    <p className="mt-2 text-3xl font-black tracking-[-0.08em]">
+                      {monthlyPomodoroSessions}
+                    </p>
+                  </div>
+                  <div className="rounded-[1rem] bg-black/5 p-4 dark:bg-white/10">
+                    <p className="text-xs font-bold uppercase tracking-[0.18em] text-[color:var(--muted)]">
+                      Best week
+                    </p>
+                    <p className="mt-2 text-3xl font-black tracking-[-0.08em]">
+                      {maxMonthlyPomodoroSessions}
+                    </p>
+                  </div>
                 </div>
-                <div className="rounded-[1rem] bg-black/5 p-4 dark:bg-white/10">
-                  <p className="text-xs font-bold uppercase tracking-[0.18em] text-[color:var(--muted)]">
-                    Sessions
-                  </p>
-                  <p className="mt-2 text-3xl font-black tracking-[-0.08em]">
-                    {monthlyPomodoroSessions}
-                  </p>
-                </div>
-                <div className="rounded-[1rem] bg-black/5 p-4 dark:bg-white/10">
-                  <p className="text-xs font-bold uppercase tracking-[0.18em] text-[color:var(--muted)]">
-                    Best week
-                  </p>
-                  <p className="mt-2 text-3xl font-black tracking-[-0.08em]">
-                    {maxMonthlyPomodoroSessions}
-                  </p>
-                </div>
+                <ActivityComboChart
+                  data={pomodoroMonthlyChartData}
+                  secondaryName="Sessions"
+                  ariaLabel="Monthly Pomodoro week on week focus hours and sessions trend"
+                  variant="lines"
+                />
               </div>
-              <ActivityComboChart
-                data={pomodoroMonthlyChartData}
-                secondaryName="Sessions"
-                ariaLabel="Monthly Pomodoro week on week focus hours and sessions trend"
-                variant="lines"
-              />
-            </div>
-          ) : (
-            <div className="grid gap-5">
-              <ActivityComboChart
-                data={pomodoroWeeklyChartData}
-                secondaryName="Sessions"
-                ariaLabel="Weekly Pomodoro focus hours and sessions"
-                showSecondarySeries={false}
-              />
-            </div>
-          )}
-        </Panel>
-
-        <Panel
-          title={
-            studyHoursMode === "month"
-              ? "Study Hours Monthly Trend"
-              : "Study Hours Weekly Comparison"
-          }
-          eyebrow={
-            studyHoursMode === "month"
-              ? format(selectedMonthStart, "MMMM yyyy")
-              : `6 weeks ending ${format(selectedWeekEnd, "d MMM")}`
-          }
-          action={studyHoursAction}
-        >
-          {studyHoursMode === "month" ? (
-            <div className="grid gap-5">
-              <div className="grid gap-3 sm:grid-cols-3">
-                <div className="rounded-[1rem] bg-black/5 p-4 dark:bg-white/10">
-                  <p className="text-xs font-bold uppercase tracking-[0.18em] text-[color:var(--muted)]">
-                    Total focus
-                  </p>
-                  <p className="mt-2 text-3xl font-black tracking-[-0.08em]">
-                    {Math.round(monthlyStudyHours / 60)}h
-                  </p>
-                </div>
-                <div className="rounded-[1rem] bg-black/5 p-4 dark:bg-white/10">
-                  <p className="text-xs font-bold uppercase tracking-[0.18em] text-[color:var(--muted)]">
-                    Week trend
-                  </p>
-                  <p className="mt-2 text-3xl font-black tracking-[-0.08em]">
-                    {monthlyTrend >= 0 ? "+" : ""}
-                    {monthlyTrend}%
-                  </p>
-                </div>
-                <div className="rounded-[1rem] bg-black/5 p-4 dark:bg-white/10">
-                  <p className="text-xs font-bold uppercase tracking-[0.18em] text-[color:var(--muted)]">
-                    Best week
-                  </p>
-                  <p className="mt-2 text-3xl font-black tracking-[-0.08em]">
-                    {Math.round(maxMonthlyComparison / 60)}h
-                  </p>
-                </div>
+            ) : (
+              <div className="grid gap-5">
+                <ActivityComboChart
+                  data={pomodoroWeeklyChartData}
+                  secondaryName="Sessions"
+                  ariaLabel="Weekly Pomodoro focus hours and sessions"
+                  showSecondarySeries={false}
+                />
               </div>
-              <ActivityComboChart
-                data={studyMonthlyChartData}
-                secondaryName="Reviews"
-                ariaLabel="Monthly study hours week on week focus hours and reviews trend"
-                variant="lines"
-              />
-            </div>
-          ) : (
-            <div className="grid gap-5">
-              <ActivityComboChart
-                data={studyWeeklyChartData}
-                secondaryName="Reviews"
-                ariaLabel="Weekly study hours comparison by focus hours and reviews"
-                showSecondarySeries={false}
-              />
-            </div>
-          )}
-        </Panel>
-      </section>
+            )}
+          </Panel>
 
-      <section><Panel
-          title="Time by Subject"
-          eyebrow={
-            subjectMode === "month"
-              ? format(selectedMonthStart, "MMMM yyyy")
-              : `${format(selectedWeekStart, "d MMM")} - ${format(selectedWeekEnd, "d MMM")}`
-          }
-          action={subjectAction}
-        >
-          <div className="grid gap-3">
-            {subjectTime.length === 0 ? (
-              <p className="rounded-xl border border-dashed border-[color:var(--border-strong)] p-4 text-sm font-bold text-[color:var(--muted)]">
-                Add subject names in Pomodoro intentions to compare subject time
-                for this {subjectMode}.
-              </p>
-            ) : null}
-            {subjectTime.map((row) => (
-              <div key={row.name}>
-                <div className="mb-2 flex items-center justify-between gap-3 text-sm font-black">
-                  <span className="truncate">{row.name}</span>
-                  <span>{row.minutes}m</span>
+          <Panel
+            title={
+              studyHoursMode === "month"
+                ? "Study Hours Monthly Trend"
+                : "Study Hours Weekly Comparison"
+            }
+            eyebrow={
+              studyHoursMode === "month"
+                ? format(selectedMonthStart, "MMMM yyyy")
+                : `6 weeks ending ${format(selectedWeekEnd, "d MMM")}`
+            }
+            action={studyHoursAction}
+          >
+            {studyHoursMode === "month" ? (
+              <div className="grid gap-5">
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <div className="rounded-[1rem] bg-black/5 p-4 dark:bg-white/10">
+                    <p className="text-xs font-bold uppercase tracking-[0.18em] text-[color:var(--muted)]">
+                      Total focus
+                    </p>
+                    <p className="mt-2 text-3xl font-black tracking-[-0.08em]">
+                      {Math.round(monthlyStudyHours / 60)}h
+                    </p>
+                  </div>
+                  <div className="rounded-[1rem] bg-black/5 p-4 dark:bg-white/10">
+                    <p className="text-xs font-bold uppercase tracking-[0.18em] text-[color:var(--muted)]">
+                      Week trend
+                    </p>
+                    <p className="mt-2 text-3xl font-black tracking-[-0.08em]">
+                      {monthlyTrend >= 0 ? "+" : ""}
+                      {monthlyTrend}%
+                    </p>
+                  </div>
+                  <div className="rounded-[1rem] bg-black/5 p-4 dark:bg-white/10">
+                    <p className="text-xs font-bold uppercase tracking-[0.18em] text-[color:var(--muted)]">
+                      Best week
+                    </p>
+                    <p className="mt-2 text-3xl font-black tracking-[-0.08em]">
+                      {Math.round(maxMonthlyComparison / 60)}h
+                    </p>
+                  </div>
                 </div>
-                <div className="h-3 overflow-hidden rounded-full bg-black/8 dark:bg-white/10">
-                  <div
-                    className="h-full rounded-full"
-                    style={{
-                      width: `${percent(row.minutes, maxSubjectMinutes)}%`,
-                      backgroundColor: chartPrimary,
-                    }}
-                  />
-                </div>
+                <ActivityComboChart
+                  data={studyMonthlyChartData}
+                  secondaryName="Reviews"
+                  ariaLabel="Monthly study hours week on week focus hours and reviews trend"
+                  variant="lines"
+                />
               </div>
-            ))}
-          </div>
-          <GraphStats
-            items={[
-              {
-                label: "Total",
-                value: `${Math.round((subjectMode === "month" ? selectedMonthFocus : selectedWeekFocus) / 60)}h`,
-              },
-              { label: "Subjects", value: String(subjectTime.length) },
-              { label: "Top subject", value: subjectTime[0]?.name ?? "None" },
-            ]}
-          />
-        </Panel>
-      </section>
+            ) : (
+              <div className="grid gap-5">
+                <ActivityComboChart
+                  data={studyWeeklyChartData}
+                  secondaryName="Reviews"
+                  ariaLabel="Weekly study hours comparison by focus hours and reviews"
+                  showSecondarySeries={false}
+                />
+              </div>
+            )}
+          </Panel>
+        </section>
 
-    </AppShell>
+        <section>
+          <Panel
+            title="Time by Subject"
+            eyebrow={
+              subjectMode === "month"
+                ? format(selectedMonthStart, "MMMM yyyy")
+                : `${format(selectedWeekStart, "d MMM")} - ${format(selectedWeekEnd, "d MMM")}`
+            }
+            action={subjectAction}
+          >
+            <div className="grid gap-3">
+              {subjectTime.length === 0 ? (
+                <p className="rounded-xl border border-dashed border-[color:var(--border-strong)] p-4 text-sm font-bold text-[color:var(--muted)]">
+                  Add subject names in Pomodoro intentions to compare subject
+                  time for this {subjectMode}.
+                </p>
+              ) : null}
+              {subjectTime.map((row) => (
+                <div key={row.name}>
+                  <div className="mb-2 flex items-center justify-between gap-3 text-sm font-black">
+                    <span className="truncate">{row.name}</span>
+                    <span>{row.minutes}m</span>
+                  </div>
+                  <div className="h-3 overflow-hidden rounded-full bg-black/8 dark:bg-white/10">
+                    <div
+                      className="h-full rounded-full"
+                      style={{
+                        width: `${percent(row.minutes, maxSubjectMinutes)}%`,
+                        backgroundColor: chartPrimary,
+                      }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+            <GraphStats
+              items={[
+                {
+                  label: "Total",
+                  value: `${Math.round((subjectMode === "month" ? selectedMonthFocus : selectedWeekFocus) / 60)}h`,
+                },
+                { label: "Subjects", value: String(subjectTime.length) },
+                { label: "Top subject", value: subjectTime[0]?.name ?? "None" },
+              ]}
+            />
+          </Panel>
+        </section>
+      </AppShell>
 
       {selectedDayParam ? (
         <div

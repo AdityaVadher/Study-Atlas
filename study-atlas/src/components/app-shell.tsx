@@ -32,16 +32,25 @@ export function AppShell(props: {
       <NavigationProgress />
       <header className="atlas-header px-4 py-3 sm:px-6 lg:px-8">
         <div className="mx-auto atlas-top max-w-[1800px]">
-          <Link href="/analysis" prefetch className="no-control-motion flex min-h-12 items-center gap-3">
+          <Link
+            href="/analysis"
+            prefetch
+            className="no-control-motion flex min-h-12 items-center gap-3"
+          >
             <LogoMark />
-            <span className="text-2xl font-semibold tracking-[-0.055em] sm:text-[1.7rem]">Study Atlas</span>
+            <span className="text-2xl font-semibold tracking-[-0.055em] sm:text-[1.7rem]">
+              Study Atlas
+            </span>
           </Link>
 
           <div className="min-w-0 xl:justify-self-center">
             <AppNav variant="top" />
           </div>
 
-          <GlobalSearch key={props.searchQuery ?? ""} initialQuery={props.searchQuery} />
+          <GlobalSearch
+            key={props.searchQuery ?? ""}
+            initialQuery={props.searchQuery}
+          />
 
           <div className="flex items-center gap-2">
             <Link
@@ -66,7 +75,10 @@ export function AppShell(props: {
       </header>
 
       <main className="mx-auto grid max-w-[1800px] content-start gap-5 px-4 pb-5 pt-6 sm:px-6 lg:px-8">
-        <section key={pathname} className="app-content route-transition grid min-w-0 content-start gap-6">
+        <section
+          key={pathname}
+          className="app-content route-transition grid min-w-0 content-start gap-6"
+        >
           {props.children}
           <LegalFooter />
         </section>
