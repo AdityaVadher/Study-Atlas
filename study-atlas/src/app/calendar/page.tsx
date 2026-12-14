@@ -1,3 +1,4 @@
+import { revisionSubject, examLabel } from "@/lib/study-plan";
 import { studyDate } from "@/lib/study-date";
 import type { Metadata } from "next";
 import {
@@ -18,7 +19,6 @@ import { getCurrentAccountUser } from "@/lib/auth";
 import { timed } from "@/lib/perf";
 import type {
   AppOverviewData,
-  CourseSubjectRecord,
   PomodoroSessionRecord,
 } from "@/lib/types";
 
@@ -502,19 +502,19 @@ function parsePeriodMode(value?: string): PeriodMode {
 }
 
 function subjectTimeRows(
-  subjects: CourseSubjectRecord[],
+  subjects: string[],
   sessions: PomodoroSessionRecord[],
 ) {
   const rows = new Map<string, number>();
-  subjects.forEach((subject) => rows.set(subject.name, 0));
+  subjects.forEach((subject) => rows.set(subject, 0));
   rows.set("Unassigned", 0);
 
   sessions.forEach((session) => {
     const intention = session.intention?.toLowerCase() ?? "";
     const match = subjects.find((subject) =>
-      intention.includes(subject.name.toLowerCase()),
+      intention.includes(subject.toLowerCase()),
     );
-    const key = match?.name ?? "Unassigned";
+    const key = match ?? "Unassigned";
     rows.set(key, (rows.get(key) ?? 0) + session.focusMinutes);
   });
 
@@ -785,8 +785,9 @@ export default async function CalendarPage({
     (sum, day) => sum + day.focusMinutes,
     0,
   );
+  const plan = settings.studyPlan;
   const subjectTime = subjectTimeRows(
-    courseTrack.subjects,
+    [...new Set([...(plan?.subjects ?? []), ...courseTrack.subjects.map(s => s.name)])],
     subjectMode === "month" ? selectedMonthSessions : selectedWeekSessions,
   );
   const maxSubjectMinutes = Math.max(
@@ -1047,6 +1048,32 @@ export default async function CalendarPage({
         description="Visual study analytics for recall, focus, course progress, and exam readiness."
       >
         <h1 className="headline">Study calendar</h1>
+        {plan && (
+          <section className="surface">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <div>
+                <h2>Revision schedule</h2>
+                <small>{examLabel(plan)} · {settings.dailyFocusMinutes} min daily goal</small>
+              </div>
+              <Link className="tool" href="/onboarding">Edit study plan</Link>
+            </div>
+            <div className="grid gap-2 mt-3 sm:grid-cols-2 lg:grid-cols-4">
+              {weekDays.map(day => {
+                const subject = revisionSubject(plan, day.date);
+                const exam = day.date === plan.examDate;
+                if (!subject && !exam) return null;
+                return <Link key={day.date} className="rounded-xl bg-[var(--accent-soft)] p-3 grid gap-1 content-start"
+                  href={analysisHrefWithState(selectedMonthStart, selectedWeekStart, {day:day.date})}>
+                  <small>{format(new Date(day.date+"T00:00:00"),"EEE, d MMM")}</small>
+                  <strong>{exam ? "Exam day" : subject}</strong>
+                  <small>{day.focusMinutes} min logged</small>
+                </Link>;
+              })}
+              {!weekDays.some(day => revisionSubject(plan,day.date) || day.date===plan.examDate) &&
+                <small className="col-span-full">No revision scheduled for this week.</small>}
+            </div>
+          </section>
+        )}
         <section className="atlas-grid">
           {[
             [
@@ -1059,7 +1086,7 @@ export default async function CalendarPage({
             [
               "Weekly focus",
               formatHoursFromMinutes(selectedWeekFocus),
-              `${selectedWeekSessions.length} focus sessions`,
+              `${selectedWeekSessions.length} / ${settings.weeklyPomodoroTarget} focus sessions`,
             ],
             [
               "Reviews",

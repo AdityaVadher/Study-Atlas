@@ -1,3 +1,6 @@
+import { PlanSummary } from "@/components/plan-summary";
+import { getSupabaseAppSettings, listSupabasePomodoroSessions } from "@/lib/supabase-productivity";
+import { todayInIndia } from "@/lib/study-plan";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowUpRight } from "lucide-react";
@@ -27,13 +30,16 @@ export default async function Analysis({
   if (!user) redirect("/account");
   const span = (await searchParams).days === "7" ? 7 : 28;
   const now = new Date();
-  const [cards, logs, counts] = await Promise.all([
+  const today = todayInIndia(+now);
+  const [cards, logs, counts, settings, sessions] = await Promise.all([
     listStudyCards(user.id),
     reviewWindow(
       user.id,
       new Date(+studyDayStart(now) - (span * 2 - 1) * 86400000),
     ),
     getStudyCardCounts(user.id),
+    getSupabaseAppSettings(user.id),
+    listSupabasePomodoroSessions(user.id, today, today),
   ]);
   const a = recall(cards, logs, +now, span);
   const peak = Math.max(1, ...a.days.map((d) => d.total));
@@ -78,6 +84,7 @@ export default async function Analysis({
           ))}
         </div>
       </header>
+      <PlanSummary settings={settings} minutes={sessions.reduce((sum, session) => sum + session.focusMinutes, 0)} />
       <section className="atlas-grid">
         {stats.map(([name, value, detail]) => (
           <article key={name} className="surface">

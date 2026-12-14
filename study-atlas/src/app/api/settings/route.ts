@@ -13,6 +13,8 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const user = await requireCurrentAccountUser();
+    const owner = request.headers.get("X-Study-Owner");
+    if (owner && owner !== user.id) return NextResponse.json({ error: "Account changed. Reload before saving." }, { status: 409 });
     const body = (await request.json()) as unknown;
     const settings = await saveAppSettings(user.id, body);
 

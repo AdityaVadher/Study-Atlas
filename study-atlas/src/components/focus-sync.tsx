@@ -111,22 +111,22 @@ export function FocusSync() {
         void flush(owner);
       }
     }
-    function refreshCalendar() {
-      if (location.pathname === "/calendar") router.refresh();
+    function refreshProgress() {
+      if (location.pathname === "/calendar" || location.pathname === "/analysis") router.refresh();
     }
     retry();
     const interval = window.setInterval(check, 1000);
     const retries = window.setInterval(retry, 30000);
     window.addEventListener("online", retry);
     window.addEventListener("pageshow", retry);
-    window.addEventListener("study-atlas:focus-saved", refreshCalendar);
+    window.addEventListener("study-atlas:focus-saved", refreshProgress);
     document.addEventListener("visibilitychange", retry);
     return () => {
       clearInterval(interval);
       clearInterval(retries);
       window.removeEventListener("online", retry);
       window.removeEventListener("pageshow", retry);
-      window.removeEventListener("study-atlas:focus-saved", refreshCalendar);
+      window.removeEventListener("study-atlas:focus-saved", refreshProgress);
       document.removeEventListener("visibilitychange", retry);
     };
   }, [router]);

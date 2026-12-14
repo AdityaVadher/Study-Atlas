@@ -1,4 +1,5 @@
 import "server-only";
+import { planSchema } from "./study-plan";
 
 import { createSupabaseAdminClient } from "@/lib/supabase";
 import type {
@@ -11,7 +12,7 @@ import type {
 
 type AppSettingRow = {
   key: keyof AppSettings;
-  value: number | string | null;
+  value: unknown;
 };
 
 type StudyDayRow = {
@@ -212,32 +213,24 @@ export async function getSupabaseAppSettings(userId: string): Promise<AppSetting
   const { data, error } = await supabase
     .from("app_settings")
     .select("key,value")
-    .eq("user_id", userId);
+    .eq("user_id", userId)
+    .in("key", ["dailyFocusMinutes", "weeklyReviewTarget", "weeklyPomodoroTarget", "studyPlan"]);
 
-  if (error) {
-    throw new Error(error.message);
-  }
+  if (error) throw new Error(error.message);
 
-  const values = new Map(
-    ((data ?? []) as AppSettingRow[]).map((row) => [row.key, Number(row.value)]),
-  );
-
+  const values = new Map(((data ?? []) as AppSettingRow[]).map(row => [row.key, row.value]));
+  const plan = planSchema.safeParse(values.get("studyPlan"));
   return {
-    dailyFocusMinutes: values.get("dailyFocusMinutes") || defaultProductivitySettings.dailyFocusMinutes,
-    weeklyReviewTarget: values.get("weeklyReviewTarget") || defaultProductivitySettings.weeklyReviewTarget,
-    weeklyPomodoroTarget: values.get("weeklyPomodoroTarget") || defaultProductivitySettings.weeklyPomodoroTarget,
+    dailyFocusMinutes: Number(values.get("dailyFocusMinutes")) || defaultProductivitySettings.dailyFocusMinutes,
+    weeklyReviewTarget: Number(values.get("weeklyReviewTarget")) || defaultProductivitySettings.weeklyReviewTarget,
+    weeklyPomodoroTarget: Number(values.get("weeklyPomodoroTarget")) || defaultProductivitySettings.weeklyPomodoroTarget,
+    ...(plan.success ? { studyPlan: plan.data } : {}),
   };
 }
 
 export async function updateSupabaseAppSettings(userId: string, input: Partial<AppSettings>): Promise<AppSettings> {
-  const current = await getSupabaseAppSettings(userId);
-  const next: AppSettings = {
-    dailyFocusMinutes: input.dailyFocusMinutes ?? current.dailyFocusMinutes,
-    weeklyReviewTarget: input.weeklyReviewTarget ?? current.weeklyReviewTarget,
-    weeklyPomodoroTarget: input.weeklyPomodoroTarget ?? current.weeklyPomodoroTarget,
-  };
   const updatedAt = new Date().toISOString();
-  const rows = Object.entries(next).map(([key, value]) => ({
+  const rows = Object.entries(input).map(([key, value]) => ({
     user_id: userId,
     key,
     value,
@@ -252,7 +245,7 @@ export async function updateSupabaseAppSettings(userId: string, input: Partial<A
     throw new Error(error.message);
   }
 
-  return next;
+  return getSupabaseAppSettings(userId);
 }
 
 export async function listSupabaseStudyDays(userId: string, startDate: string, endDate: string): Promise<StudyDayRecord[]> {

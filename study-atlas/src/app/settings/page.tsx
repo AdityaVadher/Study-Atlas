@@ -1,3 +1,4 @@
+import { PlanSummary } from "@/components/plan-summary";
 import type { Metadata } from "next";
 import { Palette, SlidersHorizontal, Sparkles } from "lucide-react";
 import { redirect } from "next/navigation";
@@ -55,6 +56,7 @@ export default async function SettingsPage() {
       description="Tune the study workspace around how you actually revise."
       badge="Customise"
     >
+      <PlanSummary settings={settings} />
       <section className="grid gap-5 xl:grid-cols-[1.05fr_0.95fr]">
         <div className="rounded-[1.5rem] border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] p-5 shadow-[0_18px_50px_var(--shadow-color)]">
           <div className="mb-4 flex items-center gap-3">

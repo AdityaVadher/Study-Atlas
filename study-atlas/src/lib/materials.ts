@@ -2,6 +2,7 @@ import {studyDate} from "@/lib/study-date";
 import "server-only";
 
 import { addDays, differenceInCalendarDays, format, startOfWeek, subDays } from "date-fns";
+import { planSchema, planStart, todayInIndia } from "./study-plan";
 import { revalidateTag, unstable_cache } from "next/cache";
 import { z } from "zod";
 
@@ -639,7 +640,16 @@ export async function getSettingsDataForUser(userId: string): Promise<AppSetting
 }
 
 export async function saveAppSettings(userId: string, input: unknown) {
-  const parsed = appSettingsSchema.parse(input);
+  const parsed = z.union([
+    z.object({ studyPlan: planSchema, dailyFocusMinutes: appSettingsSchema.shape.dailyFocusMinutes }).strict(),
+    appSettingsSchema.strict(),
+  ]).parse(input);
+  if ("studyPlan" in parsed) {
+    const today = todayInIndia();
+    if (parsed.studyPlan.examDate < today) throw new Error("Choose today or a future exam date.");
+    const previous = (await getSupabaseAppSettings(userId)).studyPlan;
+    parsed.studyPlan.start = planStart(parsed.studyPlan, previous, today);
+  }
 
   const settings = await updateSupabaseAppSettings(userId, parsed);
   invalidateUserDataCache(userId);

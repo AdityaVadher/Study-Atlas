@@ -42,13 +42,13 @@ export function SettingsTargetForm({ settings }: { settings: AppSettings }) {
     <form action={saveTargets} className="mt-4 grid gap-3">
       <label className="grid gap-1.5 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] p-4">
         <span className="text-sm font-semibold">Daily focus target</span>
-        <span className="text-xs text-[color:var(--muted)]">Used in Overview readiness and focus progress.</span>
+        <span className="text-xs text-[color:var(--muted)]">Minutes of focused study per day.</span>
         <input
           name="dailyFocusMinutes"
           type="number"
           min={15}
           max={720}
-          step={5}
+          step={1}
           defaultValue={settings.dailyFocusMinutes}
           className="mt-2 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] px-4 py-3 text-sm font-semibold outline-none focus:border-[color:var(--accent)]"
         />
@@ -56,7 +56,7 @@ export function SettingsTargetForm({ settings }: { settings: AppSettings }) {
 
       <label className="grid gap-1.5 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] p-4">
         <span className="text-sm font-semibold">Weekly card review target</span>
-        <span className="text-xs text-[color:var(--muted)]">Controls the Weekly Quest target and card progress.</span>
+        <span className="text-xs text-[color:var(--muted)]">Card reviews per week in Calendar.</span>
         <input
           name="weeklyReviewTarget"
           type="number"
@@ -70,7 +70,7 @@ export function SettingsTargetForm({ settings }: { settings: AppSettings }) {
 
       <label className="grid gap-1.5 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] p-4">
         <span className="text-sm font-semibold">Weekly Pomodoro target</span>
-        <span className="text-xs text-[color:var(--muted)]">Used in the Activity Board focus analytics.</span>
+        <span className="text-xs text-[color:var(--muted)]">Focus sessions to complete each week.</span>
         <input
           name="weeklyPomodoroTarget"
           type="number"

@@ -1,3 +1,5 @@
+import { getSupabaseAppSettings } from "@/lib/supabase-productivity";
+import { revisionSubject, todayInIndia } from "@/lib/study-plan";
 import { getCurrentAccountUser } from "@/lib/auth";
 import type { Metadata } from "next";
 
@@ -16,6 +18,8 @@ export const metadata: Metadata = {
 
 export default async function PomodoroPage() {
   const user = await getCurrentAccountUser();
+  const plan = user && (await getSupabaseAppSettings(user.id)).studyPlan;
+  const subject = plan && revisionSubject(plan, todayInIndia());
   return (
     <AppShell
       title="Pomodoro focus room."
@@ -23,7 +27,7 @@ export default async function PomodoroPage() {
       badge="Focus mode"
     >
       <StudyTabs />
-      <PomodoroTimer key={user?.id} owner={user?.id ?? "guest"} />
+      <PomodoroTimer subject={subject} key={user?.id} owner={user?.id ?? "guest"} />
     </AppShell>
   );
 }

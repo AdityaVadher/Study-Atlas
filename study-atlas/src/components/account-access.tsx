@@ -166,7 +166,7 @@ export function AccountAccess({
       otp: fieldValue(formData, "otp"),
     }, () => {
       rememberRecentAccount(pendingRegistration.email);
-      router.replace("/");
+      router.replace("/onboarding");
       router.refresh();
     });
   }
