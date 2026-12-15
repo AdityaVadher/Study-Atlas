@@ -20,6 +20,15 @@ const nextConfig: NextConfig = {
     root: process.cwd(),
   },
   serverExternalPackages: ["pdf-parse", "tesseract.js"],
+  outputFileTracingIncludes: {
+    // PDF.js discovers these dependencies at runtime during PDF registration.
+    "/api/reader": [
+      "./node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs",
+      "./node_modules/@napi-rs/canvas/**/*",
+      "./node_modules/@napi-rs/canvas-linux-*/**/*",
+      "./node_modules/@napi-rs/canvas-darwin-*/**/*",
+    ],
+  },
   async headers() {
     return [
       {
