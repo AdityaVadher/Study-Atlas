@@ -4,7 +4,7 @@ import { Pause, Play, Timer, ChevronDown } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useFocusClock } from "./focus-sync";
 
-export function MiniFocus() {
+export function MiniFocus({ inline = false }: { inline?: boolean } = {}) {
   const [owner, setOwner] = useState("");
   useEffect(() => {
     const controller = new AbortController();
@@ -14,9 +14,9 @@ export function MiniFocus() {
       .catch(() => {});
     return () => controller.abort();
   }, []);
-  return owner ? <Controls key={owner} owner={owner} /> : null;
+  return owner ? <Controls key={owner} owner={owner} inline={inline} /> : null;
 }
-function Controls({ owner }: { owner: string }) {
+function Controls({ owner, inline }: { owner: string; inline: boolean }) {
   const { clock, secondsLeft, toggle, retry, sync } = useFocusClock(owner);
   const [compact, setCompact] = useState(
     () => window.matchMedia("(max-width: 1023px)").matches,
@@ -29,7 +29,7 @@ function Controls({ owner }: { owner: string }) {
   return (
     <aside
       aria-label="Quick focus"
-      className="fixed z-30 bottom-[calc(.75rem+env(safe-area-inset-bottom))] right-3 flex items-center rounded-full border border-current/10 bg-[var(--panel-strong)] shadow-lg backdrop-blur-xl"
+      className={inline ? "note-timer" : "fixed z-30 bottom-[calc(.75rem+env(safe-area-inset-bottom))] right-3 flex items-center rounded-full border border-current/10 bg-[var(--panel-strong)] shadow-lg backdrop-blur-xl"}
     >
       {compact ? (
         <button

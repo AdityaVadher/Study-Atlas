@@ -1,6 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import type { InkSnapshot } from "@/lib/ink-draft";
 
@@ -68,20 +68,49 @@ export function Completion({ id, done }: { id: string; done: boolean }) {
 export function ReaderUpload({
   admin,
   notes,
+  folderId,
+  folderName,
+  owner,
 }: {
   admin: boolean;
   notes: boolean;
+  folderId?: string | null;
+  folderName?: string;
+  owner?: string;
 }) {
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
   const router = useRouter();
-  return (
-    <details className="surface">
-      <summary className="font-bold flex items-center">
-        ＋ Add {notes ? "module or Samsung Notes" : "paper"} PDF
-      </summary>
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [showPdf, setShowPdf] = useState(false);
+  const [noteStatus, setNoteStatus] = useState("");
+  const [creating, setCreating] = useState(false);
+
+  const menu = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    function dismissOutside(event: PointerEvent) {
+      if (event.target instanceof Node && !menu.current?.contains(event.target)) setMenuOpen(false);
+    }
+    function dismissOnEscape(event: KeyboardEvent) {
+      if (event.key !== "Escape" || event.defaultPrevented || document.querySelector("dialog[open]")) return;
+      event.preventDefault();
+      setMenuOpen(false);
+      trigger.current?.focus();
+    }
+    document.addEventListener("pointerdown", dismissOutside);
+    document.addEventListener("keydown", dismissOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", dismissOutside);
+      document.removeEventListener("keydown", dismissOnEscape);
+    };
+  }, [menuOpen]);
+
+  const upload = (
       <form
-        className="grid gap-4 mt-4"
+        className="grid gap-3 pb-3 pt-2"
         onSubmit={async (event) => {
           event.preventDefault();
           const form = event.currentTarget,
@@ -90,9 +119,10 @@ export function ReaderUpload({
           if (file.size > 52428800 || !file.size)
             return setStatus("Choose a PDF up to 50 MB.");
           setBusy(true);
+          setStatus("");
           try {
             setStatus("Uploading…");
-            const { url, id } = await requestReader({ action: "upload" });
+            const { url, id } = await requestReader({ action: "upload" }, owner);
             const body = new FormData();
             body.append("cacheControl", "0");
             body.append("", file);
@@ -106,7 +136,8 @@ export function ReaderUpload({
               kind: fields.get("kind"),
               published: fields.has("published"),
               mapping: String(fields.get("mapping") ?? "").trim(),
-            });
+              folderId,
+            }, owner);
             form.reset();
             setStatus("PDF added.");
             router.refresh();
@@ -168,11 +199,55 @@ export function ReaderUpload({
             </label>
           </>
         )}
-        <button className="action justify-self-start" disabled={busy}>
+        <button className="action justify-self-start" disabled={busy || creating}>
           Add PDF
         </button>
         <p role="status">{status}</p>
       </form>
+  );
+
+  if (!notes) return (
+    <details className="surface">
+      <summary className="flex min-h-11 cursor-pointer items-center font-bold">＋ Add paper PDF</summary>
+      {upload}
     </details>
+  );
+
+  return (
+    <div ref={menu} className="relative z-30 shrink-0">
+      <button ref={trigger} type="button" className="note-add" aria-label="Add Note" title="Add Note" aria-expanded={menuOpen}
+        onClick={() => { setMenuOpen(!menuOpen); setShowPdf(false); }}>
+        <span aria-hidden>+</span><span className="max-sm:hidden">Add Note</span>
+      </button>
+      {menuOpen && (
+        <div className="note-menu surface absolute right-0 top-full mt-1 max-h-[65dvh] w-[min(21rem,calc(100vw-1rem))] overflow-auto !rounded-xl !p-3">
+          <p className="mb-2 truncate text-xs text-[var(--muted)]">Save in {folderName ?? "Notes root"}</p>
+          <form className="mb-2 flex flex-wrap gap-2" onSubmit={async (event) => {
+            event.preventDefault();
+            const title = new FormData(event.currentTarget).get("note-title");
+            setCreating(true);
+            setNoteStatus("");
+            try {
+              const { id } = await requestReader({ action: "new-note", title, folderId: folderId ?? null }, owner);
+              setMenuOpen(false);
+              router.push("/study/notes/" + id);
+              router.refresh();
+            } catch (error) {
+              setNoteStatus(error instanceof Error ? error.message : "Try again.");
+            } finally {
+              setCreating(false);
+            }
+          }}>
+            <input name="note-title" aria-label="New note title" placeholder="Note title (optional)" maxLength={180}
+              className="w-full" />
+            <button className="action" disabled={creating || busy}>New Note</button>
+            {noteStatus && <p role="alert">{noteStatus}</p>}
+          </form>
+          <button type="button" className="tool" aria-expanded={showPdf}
+            onClick={() => setShowPdf(!showPdf)}>Upload PDF</button>
+          {showPdf && upload}
+        </div>
+      )}
+    </div>
   );
 }

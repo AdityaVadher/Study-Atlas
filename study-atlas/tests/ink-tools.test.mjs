@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { hitStroke, paint } from "../src/lib/ink-tools.ts";
+import { eraseSweep, hitStroke, paint } from "../src/lib/ink-tools.ts";
 import { sameInk, combineInk } from "../src/lib/ink-draft.ts";
 const original = {
   tool: "Pen",
@@ -44,4 +44,25 @@ test("custom widths and colours are stored on the stroke independently of preset
     strokeWidth: 3.7,
     opacity: 1,
   });
+});
+
+test("a fast eraser sweep crosses sparse lines and dots without touching distant ink", () => {
+  const dot = { ...original, points: [[0.5, 0.3]] };
+  const far = { ...original, points: [[0.8, 0.3]] };
+  const lines = [original, dot, far];
+  assert.deepEqual(eraseSweep(lines, [500, 0], [500, 600], 1000, 600, "Stroke"), [far]);
+  assert.equal(eraseSweep(lines, [0, 590], [10, 590], 1000, 600, "Precision"), lines);
+  assert.deepEqual(eraseSweep([dot], [500, 180], [500, 180], 1000, 600, "Precision"), []);
+});
+
+test("precision cuts interpolate endpoints in screen space and preserve style and order", () => {
+  const line = { tool: "Highlight", width: 10, colour: "#fabc00", points: [[0, 0.5], [1, 0.5]] };
+  const pieces = eraseSweep([line], [500, 50], [500, 450], 1000, 500, "Precision");
+  assert.deepEqual(pieces, [
+    { ...line, points: [[0, 0.5], [0.49, 0.5]] },
+    { ...line, points: [[0.51, 0.5], [1, 0.5]] },
+  ]);
+  assert.equal(line.points.length, 2);
+  const dense = { ...line, points: [[0, 0.5], [0.498, 0.5], [0.5, 0.5], [1, 0.5]] };
+  assert.deepEqual(eraseSweep([dense], [500, 250], [500, 250], 1000, 500, "Precision"), pieces);
 });

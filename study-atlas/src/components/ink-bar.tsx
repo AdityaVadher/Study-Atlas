@@ -6,6 +6,7 @@ import {
   defaults,
   selectedInk,
   type Toolbox,
+  type EraserMode,
   type Presets,
 } from "@/lib/ink-tools";
 import type { Stroke } from "@/lib/reader-types";
@@ -60,6 +61,8 @@ export function InkBar({
   styles,
   setStyles,
   drawing,
+  eraserMode,
+  setEraserMode,
   undo,
   redo,
 }: {
@@ -68,6 +71,8 @@ export function InkBar({
   styles: Toolbox;
   setStyles: (v: Toolbox) => void;
   drawing: boolean;
+  eraserMode: EraserMode;
+  setEraserMode: (mode: EraserMode) => void;
   undo?: () => void;
   redo?: () => void;
 }) {
@@ -146,7 +151,7 @@ export function InkBar({
               aria-pressed={t === tool}
               aria-label={t}
               disabled={drawing}
-              title={t === "Eraser" ? "Tap a stroke to erase it" : t}
+              title={t}
               onClick={() => {
                 setTool(t);
                 setPanel(null);
@@ -162,11 +167,21 @@ export function InkBar({
             </button>
           ))}
         </div>
-        {!brush ? (
-          <small className="flex h-11 w-[264px] items-center justify-center text-center sm:w-[293px] md:w-[306px]">
-            {tool === "Eraser"
-              ? "Tap a stroke to erase it"
-              : "Drag to move around the page"}
+        {tool === "Eraser" ? (
+          <div role="group" aria-label="Eraser mode" className="flex items-center gap-1 text-sm">
+            {(["Stroke", "Precision"] as const).map((mode) => (
+              <button key={mode} type="button" disabled={drawing}
+                className="h-11 min-w-max rounded-lg px-3 aria-pressed:bg-[var(--accent-soft)] aria-pressed:font-bold"
+                aria-pressed={eraserMode === mode}
+                title={mode === "Stroke" ? "Remove whole strokes" : "Erase only where you drag"}
+                onClick={() => setEraserMode(mode)}>
+                {mode}
+              </button>
+            ))}
+          </div>
+        ) : !brush ? (
+          <small className="flex h-11 w-[264px] items-center justify-center">
+            Drag to move around the page
           </small>
         ) : (
           <div className="flex items-center sm:gap-1">

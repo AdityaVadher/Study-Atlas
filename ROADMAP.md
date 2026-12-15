@@ -11,21 +11,21 @@ The first beta is for friends. Keep personal notes, planning and revision useful
 | 3 | Calendar, Focus and collapsed overdue tasks | 5920e38, 17c1797 |
 | 4 | PDF ink toolbar, presets, undo, redo and production PDF registration | 88d151c, 9df681c |
 
-## A · Phase 5 · Notes workspace — next
+## A · Phase 5 · Notes workspace — release 15 December 2026
 
-- [ ] 5.1 Consolidate the duplicate upload panels into one compact Add Note menu. Keep PDF import working. Remove Live Activity, Generated and Lecture Files UI. Preserve access to existing files and marks.
-- [ ] 5.2 Use one full-height reader/editor with a compact toolbar. Remove wasted headers and footers.
-- [ ] 5.3 Add a searchable, collapsible folder and subfolder pane. Use a drawer on phones. Preserve file identity across moves.
-- [ ] 5.4 Add New Note for immediate handwriting alongside Upload PDF. Save in the selected folder. Verify reload and undo.
-- [ ] 5.5 Support blank, ruled, dotted and grid backgrounds without changing ink coordinates.
-- [ ] 5.6 Open multiple documents in tabs. Keep drafts separate during switches.
-- [ ] 5.7 Resume the last document and page per account.
-- [ ] 5.8 Verify existing and new notes, import, save, undo and reload across phone, tablet and laptop, both themes. Check folder collapse and keyboard navigation.
+- [x] 5.1 Consolidate the duplicate upload panels into one compact Add Note menu. Keep PDF import working. Remove Live Activity, Generated and Lecture Files UI. Preserve access to existing files and marks.
+- [x] 5.2 Use one full-height reader/editor with a compact toolbar. Remove wasted headers and footers.
+- [x] 5.3 Add a searchable, collapsible folder and subfolder pane. Use a drawer on phones. Preserve file identity across moves.
+- [x] 5.4 Add New Note for immediate handwriting alongside Upload PDF. Save in the selected folder. Verify reload and undo.
+- [x] 5.5 Support blank, ruled, dotted and grid backgrounds without changing ink coordinates.
+- [x] 5.6 Open multiple documents in tabs. Keep drafts separate during switches.
+- [x] 5.7 Resume the last document and page per account.
+- [x] 5.8 Verify existing and new notes, import, save, undo and reload across phone, tablet and laptop, both themes. Check folder collapse and keyboard navigation.
 
 ## A · Phase 6 · Handwriting
 
-- [ ] 6.1 Erase continuously across strokes. Undo a whole gesture. Add precision erasing.
-- [ ] 6.2 Toggle pen and eraser on S Pen click when supported. Keep a toolbar fallback. Test on real Samsung hardware.
+- [x] 6.1 Erase continuously across strokes. Undo a whole gesture. Add precision erasing.
+- [ ] 6.2 Cycle through three saved pen colours and the eraser on successive S Pen clicks when supported. Keep a toolbar fallback. Verify on the Galaxy Tab S9 FE+ before marking complete.
 - [ ] 6.3 Lasso to move, resize, copy and delete. Test persistence and undo.
 - [ ] 6.4 Refine pressure, smoothing, favourites, shapes, palm rejection and two-finger navigation. Retest legacy marks.
 

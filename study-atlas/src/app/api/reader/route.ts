@@ -3,7 +3,7 @@ import { getCurrentAccountUser } from "@/lib/auth";
 import { isAdminUser } from "@/lib/admin";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { readerDb, visibleDocuments } from "@/lib/reader";
-import type { Question } from "@/lib/reader-types";
+import { isNoteDocument, noteBackgrounds, type Question } from "@/lib/reader-types";
 
 export const maxDuration = 60;
 const id = z.uuid();
@@ -18,7 +18,13 @@ const schema = z.discriminatedUnion("action", [
     kind: z.enum(["Module", "Samsung Notes", "Past paper", "MTP", "RTP"]),
     published: z.boolean(),
     mapping: z.string().max(150000),
+    folderId: id.nullish(),
   }),
+  z.object({ action: z.literal("new-note"), title: z.string().trim().max(180), folderId: id.nullable() }),
+  z.object({ action: z.literal("create-folder"), name: z.string().trim().min(1).max(100), folderId: id.nullable() }),
+  z.object({ action: z.literal("move"), id, type: z.enum(["reader", "guide", "file"]), folderId: id.nullable() }),
+  z.object({ action: z.literal("background"), id, background: z.enum(noteBackgrounds) }),
+  z.object({ action: z.literal("position"), id, type: z.enum(["reader", "guide", "file"]), page }),
   z.object({ action: z.literal("done"), id, done: z.boolean() }),
   z.object({ action: z.literal("open"), id }),
   z.object({ action: z.literal("load"), id, page }),
@@ -58,6 +64,48 @@ export async function POST(req: Request) {
   const db = readerDb(),
     storage = db.storage.from("atlas-reader");
   try {
+    if ("folderId" in b && b.folderId) {
+      const { data, error } = await db.from("folders").select("id")
+        .eq("user_id", user.id).eq("id", b.folderId).maybeSingle();
+      if (error) throw error;
+      if (!data) return fail("Folder unavailable.", 404);
+    }
+    if (b.action === "new-note") {
+      const { data, error } = await db.from("reader_documents").insert({
+        owner_id: user.id,
+        id: crypto.randomUUID(),
+        kind: "Handwritten",
+        title: b.title || "Untitled note",
+        folder_id: b.folderId,
+        pages: 1,
+        page_text: [""],
+      }).select("id").single();
+      if (error) throw error;
+      return Response.json({ id: data.id });
+    }
+    if (b.action === "create-folder") {
+      const { data, error } = await db.from("folders")
+        .insert({ name: b.name, user_id: user.id, parent_id: b.folderId })
+        .select("id").single();
+      if (error?.code === "23505") return fail("A folder with that name already exists.");
+      if (error) throw error;
+      const { invalidateUserDataCache } = await import("@/lib/materials");
+      invalidateUserDataCache(user.id);
+      return Response.json({ id: data.id });
+    }
+    if (b.action === "move") {
+      const table = { reader: "reader_documents", guide: "materials", file: "lecture_notes" }[b.type];
+      const { data, error } = await db.from(table).update({ folder_id: b.folderId })
+        .eq(b.type === "reader" ? "owner_id" : "user_id", user.id)
+        .eq("id", b.id).select("id").maybeSingle();
+      if (error) throw error;
+      if (!data) return fail("Note unavailable.", 404);
+      if (b.type !== "reader") {
+        const { invalidateUserDataCache } = await import("@/lib/materials");
+        invalidateUserDataCache(user.id);
+      }
+      return Response.json({ ok: true });
+    }
     if (b.action === "upload" || b.action === "register") {
       const allowed = await checkRateLimit({
         key: "reader:" + b.action + ":" + user.id,
@@ -150,6 +198,7 @@ export async function POST(req: Request) {
           title: b.title,
           kind: b.kind,
           owner_id: user.id,
+          folder_id: b.folderId ?? null,
           published: b.published,
           pages: texts.length,
           page_text: texts,
@@ -158,12 +207,40 @@ export async function POST(req: Request) {
       if (insert) throw insert;
       return Response.json({ ok: true });
     }
+    if (b.action === "position") {
+      if (b.type === "reader") {
+        const { data, error } = await visibleDocuments(user.id).eq("id", b.id).maybeSingle();
+        if (error) throw error;
+        if (!data || !isNoteDocument(data.kind) || b.page > data.pages)
+          return fail("Note page unavailable.", 404);
+      } else {
+        const table = b.type === "guide" ? "materials" : "lecture_notes";
+        const { data, error } = await db.from(table).select("id")
+          .eq("user_id", user.id).eq("id", b.id).maybeSingle();
+        if (error) throw error;
+        if (!data || b.page !== 1) return fail("Note unavailable.", 404);
+      }
+      const { error } = await db.from("notes_position").upsert({
+        user_id: user.id, document_id: b.id, document_type: b.type, page: b.page,
+      });
+      if (error) throw error;
+      return Response.json({ ok: true });
+    }
     const { data: doc, error } = await visibleDocuments(user.id)
       .eq("id", b.id)
       .maybeSingle();
     if (error) throw error;
     if (!doc) return fail("Document unavailable.", 404);
+    if (b.action === "background") {
+      if (doc.owner_id !== user.id || doc.kind !== "Handwritten")
+        return fail("This note cannot be changed.", 403);
+      const { error } = await db.from("reader_documents")
+        .update({ background: b.background }).eq("id", b.id).eq("owner_id", user.id);
+      if (error) throw error;
+      return Response.json({ ok: true });
+    }
     if (b.action === "open") {
+      if (doc.kind === "Handwritten") return fail("This note has no PDF.", 404);
       const { data, error } = await storage.createSignedUrl(
         doc.owner_id + "/" + doc.id + ".pdf",
         180,

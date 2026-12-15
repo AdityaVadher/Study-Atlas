@@ -481,3 +481,197 @@ html[data-theme="dark"] .atlas-detail :is(.bg-white,[class*="bg-white/"],[class*
 [data-theme="dark"] .study-atlas-logo {
   filter: invert(1);
 }
+
+.note-paper {
+  background-color: white;
+  background-size: 4% 2.83%;
+  --paper-line: #c9d5e1;
+}
+.note-paper[data-background="ruled"] {
+  background-image: linear-gradient(to bottom, var(--paper-line) 1px, transparent 1px);
+}
+.note-paper[data-background="dotted"] {
+  background-image: radial-gradient(circle at center, var(--paper-line) 1px, transparent 1.5px);
+}
+.note-paper[data-background="grid"] {
+  background-image: linear-gradient(to bottom, var(--paper-line) 1px, transparent 1px),
+    linear-gradient(to right, var(--paper-line) 1px, transparent 1px);
+}
+
+/* Notes uses one edge-to-edge workspace, with the site navigation on demand. */
+#atlas-navigation {
+  margin: 0;
+  width: 100%;
+  max-width: none;
+  background: var(--panel-strong);
+  color: var(--foreground);
+  border-bottom: 1px solid var(--border-soft);
+  box-shadow: 0 12px 30px var(--shadow-color);
+}
+#atlas-navigation nav[aria-label="Section navigation"] { margin: 8px auto; }
+#atlas-navigation::backdrop { background: rgb(0 0 0 / 18%); }
+.note-studio {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  background: var(--background);
+  --note-accent: #19675d;
+  --note-tint: #def0ec;
+}
+[data-theme=dark] .note-studio {
+  --note-accent: #87dbca;
+  --note-tint: #203f3b;
+}
+.note-strip, .note-tabs, .note-tab, .note-timer, .note-file, .note-add, .note-tools {
+  display: flex;
+  align-items: center;
+}
+.note-strip {
+  position: relative;
+  z-index: 32;
+  padding: 5px 12px;
+  gap: 6px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border-soft);
+}
+.note-icon, .note-strip > button[aria-label*="mode"] {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  min-height: 40px;
+  border-radius: 9px;
+  color: var(--foreground-soft);
+  background: transparent;
+  box-shadow: none;
+}
+.note-icon:hover, .note-strip > button:hover, .note-tab:hover, .note-file:hover {
+  background: var(--accent-soft);
+}
+.note-icon[aria-expanded=true], .note-file:is([aria-current],[aria-pressed=true]) {
+  color: var(--note-accent);
+  background: var(--note-tint);
+}
+.note-file {
+  min-height: 40px;
+  gap: 9px;
+  border-radius: 8px;
+  padding: 6px 10px;
+  overflow-wrap: anywhere;
+}
+.note-studio svg { flex-shrink: 0; }
+.note-tree .tool { border-radius: 9px; font-size: 13px; }
+.note-tabs {
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  gap: 3px;
+  padding-inline: 4px;
+  border-left: 1px solid var(--border-soft);
+}
+.note-tab {
+  flex: none;
+  max-width: min(232px, 100%);
+  color: var(--muted);
+  border-radius: 9px;
+}
+.note-tab[data-active=true] {
+  color: var(--foreground);
+  font-weight: 600;
+  background: var(--panel-strong);
+  box-shadow: inset 0 0 0 1px var(--border-soft);
+}
+.note-tab[data-active=true] > a:first-child svg { color: var(--note-accent); }
+.note-tab > :last-child { color: var(--muted); width: 36px; flex: none; }
+.note-add {
+  border-radius: 9px;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 13px;
+  background: var(--note-accent);
+  color: var(--background);
+  font-size: 13px;
+  font-weight: 600;
+}
+.note-add > :first-child { font-size: 20px; font-weight: 400; }
+.note-add:hover { filter: brightness(1.1); }
+.note-timer { color: var(--foreground-soft); border-inline: 1px solid var(--border-soft); }
+.note-timer a { font-size: 13px; font-weight: 500; }
+.note-document { container-type: inline-size; }
+.note-tools {
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  gap: 2px;
+  padding: 6px 12px;
+  background: var(--panel-strong);
+  border-bottom: 1px solid var(--border-soft);
+  z-index: 20;
+}
+.note-tools > [hidden] { display: none; }
+.note-tools > :is(.tool,select) {
+  min-width: 0;
+  min-height: 38px;
+  max-width: 128px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  padding: 4px 7px;
+  font-size: 13px;
+  color: var(--foreground-soft);
+  font-weight: 500;
+}
+.note-tools > button.tool[aria-label] { width: 36px; }
+.note-tools > button.tool:not([aria-label]) { max-width: none; }
+.note-tools > :is(.tool,select):hover { background: var(--accent-soft); }
+.note-tools > button[aria-pressed=true] { color: var(--note-accent); background: var(--note-tint); }
+.note-tools > select[aria-label="Zoom"], .note-tools > select[aria-label="Page background"],
+.note-tools > small, .note-tools > button:not([aria-label]) { order: 2; }
+.note-tools > [role=status] { margin-left: 6px; min-width: 0; font-size: 12px; color: var(--muted); }
+.note-tools > [data-saved=true]::before { content: "✓ "; color: var(--note-accent); }
+.note-tools > div {
+  margin-inline: auto;
+  width: auto;
+  border: 0;
+  padding: 0;
+}
+.note-tools > div > div:first-child { column-gap: 6px; }
+.note-tools > div > div:first-child > div:first-child { border-radius: 10px; background: var(--panel); }
+.note-tools > div > div:first-child button { border-radius: 9px; }
+.note-tools button[aria-pressed=true]:is([aria-label="Pen"],[aria-label="Highlight"],[aria-label="Scroll"],[aria-label="Eraser"]) {
+  background: var(--note-tint);
+  box-shadow: none;
+}
+.note-tools button[aria-label^="Colour"] > span { width: 23px; height: 23px; }
+.note-desk {
+  padding: 20px 18px 36px;
+  background: color-mix(in srgb, var(--background), var(--muted) 8%);
+  border-radius: 0;
+}
+.note-desk > div { box-shadow: 0 2px 12px var(--shadow-color); }
+@container (max-width: 1060px) {
+  .note-tools > div { order: 3; width: 100%; }
+  .note-tools > [role=status] { margin-left: auto; }
+  .note-tools { padding: 3px 8px; }
+}
+@container (max-width: 630px) {
+  .note-desk { padding: 8px 5px 20px; }
+  .note-tools > div > div:first-child { gap: 0; }
+  .note-tools > div > div:first-child button { width: 40px; height: 40px; }
+  .note-tools > :is(.tool,select) { padding-inline: 3px; }
+}
+@media (max-width: 767px) {
+  .note-strip { padding: 3px 4px; gap: 0; }
+  .note-strip .note-add { padding: 0 10px; margin-inline: 3px; }
+  .note-menu.surface { position: fixed; top: 50px; right: 8px; }
+  .note-strip:has([aria-label="Collapse focus timer"]) { flex-wrap: wrap; }
+  .note-timer:has([aria-label="Collapse focus timer"]) {
+    order: 3;
+    width: 100%;
+    justify-content: center;
+    border: 0;
+  }
+  .note-tab > a:first-child { padding-left: 8px; }
+  .note-tab > a:first-child svg { display: none; }
+}

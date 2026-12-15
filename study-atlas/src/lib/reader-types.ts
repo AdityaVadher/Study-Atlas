@@ -1,3 +1,10 @@
+export const noteBackgrounds = ["blank", "ruled", "dotted", "grid"] as const;
+export type NoteBackground = (typeof noteBackgrounds)[number];
+
+export function isNoteDocument(kind: string) {
+  return kind === "Module" || kind === "Samsung Notes" || kind === "Handwritten";
+}
+
 export type Question = {
   label: string;
   page: number;
@@ -11,6 +18,8 @@ export type DocumentInfo = {
   questions: Question[];
   pages: number;
   published: boolean;
+  folderId?: string | null;
+  owned?: boolean;
 };
 export type Stroke = {
   tool: "Pen" | "Highlight";

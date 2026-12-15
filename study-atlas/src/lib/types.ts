@@ -127,6 +127,7 @@ export const reviewRatings = [
 ] as const;
 
 export interface FolderRecord {
+  parentId?: string | null;
   id: string;
   name: string;
   description: string | null;

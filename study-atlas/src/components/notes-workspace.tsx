@@ -5,24 +5,15 @@ import {
   ChevronDown,
   Copy,
   Download,
-  FileText,
-  FolderOpen,
-  PanelLeft,
   PencilLine,
   RefreshCw,
-  Search,
   Trash2,
-  X,
 } from "lucide-react";
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
 import { NotebookEditor } from "@/components/notebook-editor";
 import type { LectureNoteRecord, StudyGuide } from "@/lib/types";
-
-type ActiveDoc =
-  | { type: "guide"; id: string }
-  | { type: "lecture"; id: string };
 
 function sourceIndex(text: string, index: number) {
   return text.toLowerCase().startsWith("source snippet:") ? index + 1 : null;
@@ -114,103 +105,21 @@ function guideToHtml(guide: StudyGuide) {
 }
 
 export function NotesWorkspace({
-  guides,
-  lectureNotes,
+  activeGuide,
+  activeLecture,
 }: {
-  guides: StudyGuide[];
-  lectureNotes: LectureNoteRecord[];
+  activeGuide?: StudyGuide;
+  activeLecture?: LectureNoteRecord;
 }) {
   const router = useRouter();
-  const firstGuide = guides[0] ? { type: "guide" as const, id: guides[0].materialId } : null;
-  const firstLecture = lectureNotes[0] ? { type: "lecture" as const, id: lectureNotes[0].id } : null;
-  const [activeDoc, setActiveDoc] = useState<ActiveDoc | null>(firstGuide ?? firstLecture);
-  const [fileTab, setFileTab] = useState<"live" | "all">("all");
-  const [search, setSearch] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [activeGenerationId, setActiveGenerationId] = useState<string | null>(null);
-  const [isFilePanePinned, setIsFilePanePinned] = useState(false);
-  const [isFilePaneHovered, setIsFilePaneHovered] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [outlineDefaultOpen, setOutlineDefaultOpen] = useState(true);
   const [outlineOpenState, setOutlineOpenState] = useState<Record<string, boolean>>({});
   const [isPending, startTransition] = useTransition();
-  const isFilePaneExpanded = isFilePanePinned || isFilePaneHovered;
-  const activeGuide = useMemo(
-    () =>
-      activeDoc?.type === "guide"
-        ? guides.find((guide) => guide.materialId === activeDoc.id) ?? null
-        : null,
-    [activeDoc, guides],
-  );
-  const activeLecture = useMemo(
-    () =>
-      activeDoc?.type === "lecture"
-        ? lectureNotes.find((note) => note.id === activeDoc.id) ?? null
-        : null,
-    [activeDoc, lectureNotes],
-  );
   const activeLectureFileUrl = activeLecture?.localPath ? "/api/lecture-notes/" + activeLecture.id : null;
   const activeLectureIsPdf = activeLecture ? isPdfNote(activeLecture) : false;
-  const normalizedSearch = search.trim().toLowerCase();
-  const filteredGuides = useMemo(
-    () =>
-      normalizedSearch
-        ? guides.filter((guide) =>
-            guide.materialTitle.toLowerCase().includes(normalizedSearch),
-          )
-        : guides,
-    [guides, normalizedSearch],
-  );
-  const filteredLectureNotes = useMemo(
-    () =>
-      normalizedSearch
-        ? lectureNotes.filter((note) => note.title.toLowerCase().includes(normalizedSearch))
-        : lectureNotes,
-    [lectureNotes, normalizedSearch],
-  );
-  const liveActivity = useMemo(
-    () =>
-      [
-        ...guides.map((guide) => ({
-          id: `guide-${guide.materialId}`,
-          type: "guide" as const,
-          doc: { type: "guide" as const, id: guide.materialId },
-          title: guide.materialTitle,
-          detail: "Generated study notes",
-          createdAt: "",
-        })),
-        ...lectureNotes.map((note) => ({
-          id: `lecture-${note.id}`,
-          type: "lecture" as const,
-          doc: { type: "lecture" as const, id: note.id },
-          title: note.title,
-          detail: note.folderName ?? "Lecture upload",
-          createdAt: note.createdAt,
-        })),
-      ]
-        .filter((item) => item.title.toLowerCase().includes(normalizedSearch))
-        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-        .slice(0, 12),
-    [guides, lectureNotes, normalizedSearch],
-  );
-
-  function closeWorkspace() {
-    setActiveDoc(null);
-    setIsEditing(false);
-    setIsFilePanePinned(false);
-    setIsFilePaneHovered(false);
-  }
-
-  useEffect(() => {
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape" && !event.defaultPrevented && !document.querySelector("dialog[open]") && !(event.target instanceof HTMLElement && (event.target.isContentEditable || event.target.closest("input,textarea,select")))) {
-        closeWorkspace();
-      }
-    }
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  });
 
   function regenerateNotes(materialId: string) {
     setError(null);
@@ -306,8 +215,7 @@ export function NotesWorkspace({
             const payload = (await response.json().catch(() => null)) as { error?: string } | null;
             throw new Error(payload?.error ?? "Note delete failed.");
           }
-          setActiveDoc(null);
-          setIsEditing(false);
+          router.replace("/study/notes");
           router.refresh();
         })
         .catch((deleteError: unknown) => {
@@ -330,294 +238,15 @@ export function NotesWorkspace({
   }
 
   return (
-    <section className="notes-workspace min-w-0 flex h-[min(880px,calc(100vh-5.5rem))] min-h-[560px] flex-col overflow-hidden rounded-[1.25rem] border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] text-[color:var(--foreground)] shadow-[0_24px_70px_var(--shadow-color)]">
-      <div className="shrink-0 flex items-start justify-between gap-2 sm:gap-4 border-b border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] px-3 py-2">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 sm:gap-4">
-          <div className="inline-flex shrink-0 rounded-xl bg-[color:var(--panel)] p-1">
-            {[
-              ["live", "Live Activity"],
-              ["all", "All Files"],
-            ].map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                onClick={() => {
-                  setFileTab(value as "live" | "all");
-                  if (window.matchMedia("(max-width: 1023px)").matches) setIsFilePanePinned(true);
-                }}
-                className={`rounded-lg px-2 sm:px-5 py-2 text-sm font-semibold transition ${
-                  fileTab === value
-                    ? "bg-[color:var(--panel-strong)] shadow-sm"
-                    : "text-[color:var(--muted)] hover:text-[color:var(--foreground)]"
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          {activeGuide || activeLecture ? (
-            <div className="flex flex-wrap min-w-0 items-center gap-3 sm:border-l border-[color:var(--border-soft)] pl-4">
-              <div className="min-w-0">
-                <p className="text-[0.65rem] font-bold uppercase tracking-[0.18em] text-[color:var(--muted)]">
-                  {activeGuide ? `${activeGuide.category} notes` : activeLecture?.folderName ?? "Lecture note"}
-                </p>
-                <h2 className="truncate text-sm font-semibold text-[color:var(--foreground)]">
-                  {activeGuide?.materialTitle ?? activeLecture?.title}
-                </h2>
-              </div>
-              {activeLectureFileUrl ? (
-                <a
-                  href={activeLectureFileUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="shrink-0 rounded-full border border-[color:var(--border-soft)] bg-[color:var(--panel)] px-3 py-1.5 text-xs font-semibold"
-                >
-                  Open file
-                </a>
-              ) : null}
-              {activeLecture?.driveUrl ? (
-                <a
-                  href={activeLecture.driveUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="shrink-0 rounded-full border border-[color:var(--border-soft)] bg-[color:var(--panel)] px-3 py-1.5 text-xs font-semibold"
-                >
-                  Open Drive
-                </a>
-              ) : null}
-            </div>
-          ) : null}
-        </div>
-        <div className="flex shrink-0 items-center gap-3 text-[color:var(--muted)]">
-          <button
-            type="button"
-            onClick={closeWorkspace}
-            className="hidden sm:block rounded-md bg-[color:var(--panel)] px-2 py-1 text-xs font-semibold transition hover:text-[color:var(--foreground)]"
-          >
-            Esc
-          </button>
-          <button
-            type="button"
-            onClick={closeWorkspace}
-            className="grid place-items-center rounded-lg p-1 transition hover:bg-[color:var(--panel)] hover:text-[color:var(--foreground)]"
-            aria-label="Close notes workspace"
-            title="Close notes workspace"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-      </div>
-
-      <div
-        className={`grid grid-cols-[minmax(0,1fr)] min-h-0 flex-1 transition-[grid-template-columns,grid-template-rows] duration-300 ${
-          isFilePaneExpanded
-            ? "grid-rows-[minmax(260px,38%)_minmax(0,1fr)] lg:grid-cols-[280px_minmax(0,1fr)] lg:grid-rows-1"
-            : "grid-rows-[56px_minmax(0,1fr)] lg:grid-cols-[58px_minmax(0,1fr)] lg:grid-rows-1"
-        }`}
-      >
-        <aside
-          data-expanded={isFilePaneExpanded}
-          onMouseEnter={() => setIsFilePaneHovered(window.matchMedia("(min-width: 1024px) and (hover: hover)").matches)}
-          onMouseLeave={() => setIsFilePaneHovered(false)}
-          className={`flex min-h-0 flex-col overflow-hidden border-b border-[color:var(--border-soft)] bg-[color:var(--panel)] transition-[padding] duration-300 lg:border-b-0 lg:border-r ${
-            isFilePaneExpanded ? "p-4" : "p-2"
-          }`}
-        >
-          {isFilePaneExpanded ? (
-            <label className="relative block">
-              <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[color:var(--muted)]" />
-              <input
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search Files"
-                className="w-full rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] py-3 pl-11 pr-4 text-sm outline-none transition placeholder:text-[color:var(--muted)] focus:border-[color:var(--border-strong)]"
-              />
-            </label>
-          ) : (
-            <div className="grid place-items-center rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] p-3 text-[color:var(--muted)]">
-              <Search className="h-4 w-4" />
-            </div>
-          )}
-
-          <div className={isFilePaneExpanded ? "mt-3 min-h-0 flex-1 overflow-y-auto pr-1" : "mt-3 grid justify-items-center gap-3"}>
-            {fileTab === "live" ? (
-              <>
-                <div className="flex items-center gap-2 px-2">
-                  <RefreshCw className="h-5 w-5 text-[color:var(--accent)]" />
-                  {isFilePaneExpanded ? (
-                    <p className="text-xs font-bold uppercase tracking-[0.18em] text-[color:var(--muted)]">Recent activity</p>
-                  ) : null}
-                </div>
-                <div className={isFilePaneExpanded ? "mt-3 grid gap-2" : "grid gap-3"}>
-                  {liveActivity.map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => {
-                        setActiveDoc(item.doc);
-                        setIsEditing(false);
-                      }}
-                      title={item.title}
-                      className={`flex w-full items-center rounded-xl text-left transition ${
-                        isFilePaneExpanded ? "gap-3 px-3 py-2.5" : "justify-center p-3"
-                      } ${
-                        activeDoc?.type === item.doc.type && activeDoc.id === item.doc.id
-                          ? "bg-[color:var(--accent-soft)] text-[color:var(--accent)]"
-                          : "hover:bg-[color:var(--panel-strong)]"
-                      }`}
-                    >
-                      {item.type === "guide" ? (
-                        <FileText className="h-5 w-5 shrink-0 text-[color:var(--accent)]" />
-                      ) : (
-                        <BookOpen className="h-5 w-5 shrink-0 text-[color:var(--accent)]" />
-                      )}
-                      {isFilePaneExpanded ? (
-                        <span>
-                          <span className="line-clamp-1 text-sm font-semibold leading-5 text-[color:var(--foreground)]">
-                            {item.title}
-                          </span>
-                          <span className="mt-0.5 block text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-[color:var(--muted)]">
-                            {item.detail}
-                          </span>
-                        </span>
-                      ) : (
-                        <span className="sr-only">{item.title}</span>
-                      )}
-                    </button>
-                  ))}
-                </div>
-              </>
-            ) : (
-              <>
-            <div className="flex items-center gap-2 px-2">
-              <FolderOpen className="h-5 w-5 text-[color:var(--accent)]" />
-              {isFilePaneExpanded ? (
-                <>
-                  <p className="text-xs font-bold uppercase tracking-[0.18em] text-[color:var(--muted)]">Generated</p>
-                  <ChevronDown className="h-4 w-4 text-[color:var(--muted)]" />
-                </>
-              ) : null}
-            </div>
-
-            <div className={isFilePaneExpanded ? "mt-3 grid gap-2" : "grid gap-3"}>
-              {filteredGuides.map((guide) => (
-                <button
-                  key={guide.materialId}
-                  type="button"
-                  onClick={() => {
-                    setActiveDoc({ type: "guide", id: guide.materialId });
-                    setIsEditing(false);
-                  }}
-                  title={guide.materialTitle}
-                  className={`flex w-full items-center rounded-xl text-left transition ${
-                    isFilePaneExpanded ? "gap-3 px-3 py-2.5" : "justify-center p-3"
-                  } ${
-                    activeDoc?.type === "guide" && activeDoc.id === guide.materialId
-                      ? "bg-[color:var(--accent-soft)] text-[color:var(--accent)]"
-                      : "hover:bg-[color:var(--panel-strong)]"
-                  }`}
-                >
-                  <FileText className="h-5 w-5 shrink-0 text-[color:var(--accent)]" />
-                  {isFilePaneExpanded ? (
-                    <span>
-                      <span className="line-clamp-1 text-sm font-semibold leading-5 text-[color:var(--foreground)]">
-                        {guide.materialTitle}
-                      </span>
-                      <span className="mt-0.5 block text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-[color:var(--muted)]">
-                        Notes
-                      </span>
-                    </span>
-                  ) : (
-                    <span className="sr-only">{cleanFileName(guide.materialTitle)}_notes.md</span>
-                  )}
-                </button>
-              ))}
-            </div>
-
-            <div className={isFilePaneExpanded ? "mt-6 flex items-center gap-2 px-2" : "mt-2 flex items-center gap-3 px-2"}>
-              <FolderOpen className="h-5 w-5 text-[color:var(--accent)]" />
-              {isFilePaneExpanded ? (
-                <>
-                  <p className="text-xs font-bold uppercase tracking-[0.18em] text-[color:var(--muted)]">Lecture files</p>
-                  <ChevronDown className="h-4 w-4 -rotate-90 text-[color:var(--muted)]" />
-                </>
-              ) : null}
-            </div>
-
-            <div className={isFilePaneExpanded ? "mt-3 grid gap-2" : "grid gap-3"}>
-              {filteredLectureNotes.map((note) => (
-                <button
-                  key={note.id}
-                  type="button"
-                  onClick={() => {
-                    setActiveDoc({ type: "lecture", id: note.id });
-                    setIsEditing(false);
-                  }}
-                  title={note.title}
-                  className={`flex w-full items-center rounded-xl text-left transition ${
-                    isFilePaneExpanded ? "gap-3 px-3 py-2.5" : "justify-center p-3"
-                  } ${
-                    activeDoc?.type === "lecture" && activeDoc.id === note.id
-                      ? "bg-[color:var(--accent-soft)] text-[color:var(--accent)]"
-                      : "hover:bg-[color:var(--panel-strong)]"
-                  }`}
-                >
-                  <BookOpen className="h-5 w-5 shrink-0 text-[color:var(--accent)]" />
-                  {isFilePaneExpanded ? (
-                    <span>
-                      <span className="line-clamp-1 text-sm font-semibold leading-5 text-[color:var(--foreground)]">
-                        {note.title}
-                      </span>
-                      <span className="mt-0.5 block text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-[color:var(--muted)]">
-                        {note.folderName ?? "Lecture note"}
-                      </span>
-                    </span>
-                  ) : (
-                    <span className="sr-only">{note.title}</span>
-                  )}
-                </button>
-              ))}
-              {isFilePaneExpanded && filteredGuides.length === 0 && filteredLectureNotes.length === 0 ? (
-                <p className="rounded-xl border border-dashed border-[color:var(--border-strong)] px-4 py-5 text-sm text-[color:var(--muted)]">
-                  No files match your search.
-                </p>
-              ) : null}
-            </div>
-              </>
-            )}
-          </div>
-
-          <button
-            type="button"
-            onClick={downloadActiveGuide}
-            disabled={!activeGuide}
-            className={`mt-6 inline-flex items-center justify-center gap-2 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] text-sm font-semibold disabled:opacity-50 ${
-              isFilePaneExpanded ? "px-4 py-3" : "p-3"
-            }`}
-            title="Download all files"
-          >
-            <Download className="h-4 w-4" />
-            {isFilePaneExpanded ? "Download All Files" : <span className="sr-only">Download All Files</span>}
-          </button>
-        </aside>
-
-        <main className="flex min-h-0 min-w-0 flex-col bg-[color:var(--panel-strong)]">
-          <div className="z-10 shrink-0 flex flex-wrap items-center justify-between gap-1 border-b border-[color:var(--border-soft)] bg-[color:var(--panel-strong)]/95 px-4 py-2 backdrop-blur">
-            <div className="flex items-center gap-1 sm:gap-4">
-              <button
-                type="button"
-                onClick={() => setIsFilePanePinned((isPinned) => !isPinned)}
-                className="inline-flex items-center gap-2 rounded-lg p-2 text-[color:var(--foreground-soft)] transition hover:bg-[color:var(--accent-soft)] hover:text-[color:var(--accent)]"
-                aria-expanded={isFilePaneExpanded}
-                aria-label={isFilePanePinned ? "Unpin file pane" : "Pin file pane"}
-                title={isFilePanePinned ? "Unpin file pane" : "Pin file pane"}
-              >
-                <PanelLeft className="h-5 w-5" />
-              </button>
+    <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl bg-[color:var(--panel-strong)]">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-1 border-b border-[color:var(--border-soft)] px-4 py-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {activeLectureFileUrl && <a className="tool" href={activeLectureFileUrl}>Open file</a>}
+              {activeLecture?.driveUrl && <a className="tool" href={activeLecture.driveUrl}>Open Drive</a>}
               <button
                 type="button"
                 onClick={downloadActiveGuide}
-                disabled={!activeGuide}
+                hidden={!activeGuide}
                 className="rounded-lg p-2 text-[color:var(--foreground-soft)] transition hover:bg-[color:var(--accent-soft)] hover:text-[color:var(--accent)] disabled:opacity-40"
                 aria-label="Download note"
               >
@@ -626,7 +255,7 @@ export function NotesWorkspace({
               <button
                 type="button"
                 onClick={copyActiveGuide}
-                disabled={!activeGuide}
+                hidden={!activeGuide}
                 className="rounded-lg p-2 text-[color:var(--foreground-soft)] transition hover:bg-[color:var(--accent-soft)] hover:text-[color:var(--accent)] disabled:opacity-40"
                 aria-label="Copy note"
               >
@@ -646,7 +275,7 @@ export function NotesWorkspace({
             <button
               type="button"
               onClick={() => setIsEditing((editing) => !editing)}
-              disabled={!activeGuide}
+              hidden={!activeGuide}
               className="inline-flex items-center gap-3 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] px-4 py-2 text-sm font-semibold shadow-sm disabled:opacity-40"
             >
               {isEditing ? <BookOpen className="h-4 w-4" /> : <PencilLine className="h-4 w-4" />}
@@ -662,7 +291,7 @@ export function NotesWorkspace({
                   <p className="text-xs font-semibold uppercase tracking-[0.24em] text-[color:var(--muted)]">
                     {activeGuide.category} notes
                   </p>
-                  <h1 className="mt-2 text-3xl font-bold leading-tight tracking-tight text-[color:var(--foreground)] sm:text-4xl">
+                  <h1 className="mt-1 break-words text-base font-semibold">
                     {activeGuide.materialTitle}
                   </h1>
                 </div>
@@ -837,13 +466,14 @@ export function NotesWorkspace({
           ) : null}
 
           {activeLecture ? (
-            <div className="flex min-h-full flex-col">
+            <div className="flex h-full min-h-0 flex-col gap-2">
+              <h1 className="break-words text-base font-semibold">{activeLecture.title}</h1>
               {activeLectureFileUrl && activeLectureIsPdf ? (
-                <div className="min-h-[720px] flex-1 overflow-hidden rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel)]">
+                <div className="min-h-0 flex-1 overflow-hidden rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel)]">
                   <iframe
                     src={activeLectureFileUrl}
                     title={activeLecture.fileName ?? activeLecture.title}
-                    className="h-[min(80vh,860px)] min-h-[720px] w-full bg-white"
+                    className="h-full w-full bg-white"
                   />
                 </div>
               ) : (
@@ -855,19 +485,7 @@ export function NotesWorkspace({
               )}
             </div>
           ) : null}
-          {!activeGuide && !activeLecture ? (
-            <div className="grid min-h-[360px] place-items-center text-center">
-              <div>
-                <h3 className="text-xl font-semibold">No notes yet</h3>
-                <p className="mt-2 text-sm text-[color:var(--muted)]">
-                  Upload a textbook in the database to generate notes.
-                </p>
-              </div>
-            </div>
-          ) : null}
           </article>
-        </main>
-      </div>
     </section>
   );
 }

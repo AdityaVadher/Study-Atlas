@@ -1,27 +1,21 @@
 import { ResumeNote } from "./reading-position";
 import Link from "next/link";
 import { documents, paperProgress, questionHref } from "@/lib/reader";
-import { solvedQuestion } from "@/lib/reader-types";
+import { isNoteDocument, solvedQuestion } from "@/lib/reader-types";
 import { Completion, ReaderUpload } from "./reader-controls";
 
 export async function Bookshelf({
   userId,
   admin,
-  notes = false,
   query = "",
-  kind = "",
 }: {
   userId: string;
   admin: boolean;
-  notes?: boolean;
   query?: string;
-  kind?: string;
 }) {
   const docs = (await documents(userId)).filter(
     (doc) =>
-      (["Module", "Samsung Notes"].includes(doc.kind) === notes ||
-        (!notes && !!query)) &&
-      (!kind || doc.kind === kind) &&
+      (!isNoteDocument(doc.kind) || !!query) &&
       [doc.title, doc.kind, ...doc.questions.map((q) => q.label)]
         .join(" ")
         .toLowerCase()
@@ -31,59 +25,19 @@ export async function Bookshelf({
   return (
     <>
       <div>
-        <h1 className="headline">
-          {notes ? "Notes & modules" : "Exam library"}
-        </h1>
+        <h1 className="headline">Exam library</h1>
         <p className="subtle mt-2">
-          {notes
-            ? "Read, highlight and write on your PDFs. Your marks are private."
-            : "Past papers, MTPs and RTPs. A question counts when every linked card has earned Good or Easy. Manual completion is separate."}
+          Past papers, MTPs and RTPs. A question counts when every linked card has
+          earned Good or Easy. Manual completion is separate.
         </p>
       </div>
-      {notes && (
-        <form
-          action="/study/notes"
-          className="flex flex-wrap gap-2"
-          key={JSON.stringify([query, kind])}
-        >
-          <input
-            aria-label="Find notes"
-            className="rounded-xl min-w-0 basis-48 grow border border-current/20 px-3 min-h-11"
-            name="find"
-            defaultValue={query}
-            placeholder="Find a PDF by title"
-          />
-          <select
-            aria-label="PDF type"
-            name="kind"
-            defaultValue={kind}
-            className="tool"
-          >
-            <option value="">All PDFs</option>
-            <option value="Module">Modules</option>
-            <option value="Samsung Notes">Samsung Notes</option>
-          </select>
-          <button className="action">Find</button>
-          {(query || kind) && (
-            <Link className="tool" href="/study/notes">
-              Clear
-            </Link>
-          )}
-        </form>
-      )}
-      {(notes || !query) && <ReaderUpload admin={admin} notes={notes} />}
+      {!query && <ReaderUpload admin={admin} notes={false} />}
       {!docs.length ? (
-        <p className="subtle">
-          {query || kind
-            ? "No matching reader PDFs."
-            : notes
-              ? "Add your first PDF to begin annotating."
-              : "No exam papers yet."}
-        </p>
+        <p className="subtle">{query ? "No matching reader PDFs." : "No exam papers yet."}</p>
       ) : (
         <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {docs.map((d) => {
-            const paper = !["Module", "Samsung Notes"].includes(d.kind);
+            const paper = !isNoteDocument(d.kind);
             const n = d.questions.filter((q) =>
               solvedQuestion(q, solved),
             ).length;

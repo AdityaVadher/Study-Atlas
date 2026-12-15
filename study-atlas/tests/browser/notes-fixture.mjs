@@ -1,0 +1,139 @@
+import { createServer } from "node:http";
+
+export const pdfId = "e54402ba-6e15-4828-acc0-bed7a9013c52";
+const guideId = "7154a10e-a37e-44db-9ec8-ce6bfe82da02";
+export const legacyId = "50d6084d-7db3-4cae-8401-a27eaf48f11e";
+export const otherFolder = "22a30a62-8ed8-493f-96dc-cf00cf45ae14";
+export const fixtureURL = "http://127.0.0.1:3277";
+
+export function samplePdf() {
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << >> /Contents 5 0 R >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << >> /Contents 5 0 R >>",
+    "<< /Length 3 >>\nstream\nq Q\nendstream",
+  ];
+  let source = "%PDF-1.4\n";
+  const offsets = objects.map((object, index) => {
+    const offset = source.length;
+    source += `${index + 1} 0 obj\n${object}\nendobj\n`;
+    return offset;
+  });
+  const xref = source.length;
+  source += `xref\n0 6\n0000000000 65535 f \n`;
+  source += offsets.map((offset) => String(offset).padStart(10, "0") + " 00000 n \n").join("");
+  source += `trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(source);
+}
+
+if (process.argv[1]?.endsWith("/notes-fixture.mjs")) {
+  let tables, owner, otherOwner;
+  const storage = new Map();
+  function reset() {
+    owner = crypto.randomUUID();
+    otherOwner = crypto.randomUUID();
+    tables = {
+      folders: [{ id: otherFolder, user_id: otherOwner, name: "Private folder" }],
+      reader_documents: [{
+        id: pdfId, owner_id: owner, kind: "Module", title: "Existing PDF",
+        pages: 2, questions: [], published: false,
+      }],
+      reader_marks: [{
+        document_id: pdfId, user_id: owner, page: 1, revision: pdfId,
+        value: [{ tool: "Pen", points: [[0.1, 0.1], [0.2, 0.2]] }],
+      }],
+      lecture_notes: [{ id: legacyId, user_id: owner, title: "Existing file", preview: "Existing file contents" }],
+      materials: [{ id: guideId, user_id: owner, title: "Existing notebook", category: "textbook" }],
+      analyses: [{
+        material_id: guideId, kind: "notes", materials: { user_id: owner },
+        payload: { sections: [{ title: "Audit section", bullets: ["Preserved notebook content."] }] },
+      }],
+      notes_position: [],
+    };
+    storage.clear();
+    storage.set(owner + "/" + pdfId + ".pdf", samplePdf());
+  }
+  reset();
+
+  createServer(async (request, response) => {
+    const url = new URL(request.url, fixtureURL);
+    const method = request.method;
+    const json = (data, status = 200) => {
+      response.writeHead(status, { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" });
+      response.end(JSON.stringify(data));
+    };
+    try {
+      if (url.pathname === "/reset") {
+        if (method === "POST") reset();
+        return json({ ok: true, owner });
+      }
+      if (method === "OPTIONS") {
+        response.writeHead(204, {
+          "Access-Control-Allow-Origin": "*",
+          "Access-Control-Allow-Methods": "GET, PUT, OPTIONS",
+          "Access-Control-Allow-Headers": "*",
+        });
+        return response.end();
+      }
+      if (url.pathname === "/auth/v1/user") {
+        const id = request.headers.authorization === "Bearer second-fixture" ? otherOwner : owner;
+        return json({ id, email: "student@example.test", user_metadata: {} });
+      }
+      const chunks = [];
+      for await (const chunk of request) chunks.push(chunk);
+      const body = Buffer.concat(chunks);
+      const object = url.pathname.match(/^\/storage\/v1\/object\/(?:upload\/sign\/|authenticated\/|sign\/)?atlas-reader\/(.+)$/);
+      if (object) {
+        const path = object[1];
+        if (method === "POST") {
+          return url.pathname.includes("/upload/sign/")
+            ? json({ url: `/object/upload/sign/atlas-reader/${path}?token=fixture` })
+            : json({ signedURL: `/object/sign/atlas-reader/${path}?token=fixture` });
+        }
+        if (method === "PUT") {
+          const form = await new Request(url, { method: "PUT", headers: request.headers, body }).formData();
+          storage.set(path, Buffer.from(await form.get("").arrayBuffer()));
+          return json({});
+        }
+        const file = storage.get(path);
+        if (!file) return json({ message: "Missing fixture PDF" }, 404);
+        response.writeHead(200, { "Content-Type": "application/pdf", "Access-Control-Allow-Origin": "*" });
+        return response.end(file);
+      }
+
+      const table = url.pathname.replace("/rest/v1/", "");
+      if (table === "rpc/check_rate_limit") {
+        return json([{ ok: true, remaining: 19, reset_at: new Date().toISOString(), retry_after_seconds: 1 }]);
+      }
+      const rows = tables[table] ?? [];
+      const matching = rows.filter((row) => [...url.searchParams].every(([field, filter]) => {
+        if (filter.startsWith("eq.")) return String(field === "materials.user_id" ? row.materials?.user_id : row[field]) === filter.slice(3);
+        if (filter.startsWith("in.(")) return filter.slice(4, -1).split(",").includes(String(row[field]));
+        if (field === "or") return row.published || filter.includes("owner_id.eq." + row.owner_id);
+        return true;
+      }));
+      const single = request.headers.accept?.includes("vnd.pgrst.object");
+      if (method === "GET") return json(single ? matching[0] ?? null : matching);
+      if (!tables[table]) return json({ message: "Unexpected fixture write to " + table }, 400);
+      const data = JSON.parse(body.toString());
+      if (method === "PATCH") {
+        matching.forEach((row) => Object.assign(row, data));
+        return json(matching);
+      }
+      if (method === "POST") {
+        if (table === "notes_position") {
+          const index = rows.findIndex((row) => row.user_id === data.user_id);
+          if (index >= 0) rows.splice(index, 1);
+        }
+        const row = { id: crypto.randomUUID(), questions: [], published: false, background: "blank", ...data };
+        rows.unshift(row);
+        return json(single ? row : [row], 201);
+      }
+      return json({ message: "Unexpected fixture method" }, 400);
+    } catch (error) {
+      console.error(error);
+      return json({ message: "Fixture request failed" }, 500);
+    }
+  }).listen(3277, "127.0.0.1");
+}

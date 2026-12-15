@@ -10,7 +10,7 @@ export function readerDb() {
 export function visibleDocuments(userId: string) {
   return readerDb()
     .from("reader_documents")
-    .select("id,title,kind,questions,pages,published,owner_id")
+    .select("id,title,kind,questions,pages,published,owner_id,folder_id,background")
     .or("published.eq.true,owner_id.eq." + userId);
 }
 export async function documents(userId: string) {
@@ -22,13 +22,15 @@ export async function documents(userId: string) {
       .range(offset, offset + 499);
     if (error) throw error;
     result.push(
-      ...data.map(({ id, title, published, pages, questions, kind }) => ({
+      ...data.map(({ id, title, published, pages, questions, kind, owner_id, folder_id }) => ({
         id,
         title,
         published,
         pages,
         questions,
         kind,
+        owned: owner_id === userId,
+        folderId: owner_id === userId ? folder_id : null,
       })),
     );
     if (data.length < 500) return result;

@@ -92,3 +92,100 @@ export function hitStroke(
   }
   return -1;
 }
+
+type Point = Stroke["points"][number];
+export type EraserMode = "Stroke" | "Precision";
+
+// Clip an ink segment against the eraser's swept disk, in screen pixels.
+// The disk sweeps a rectangle with a semicircle at each end.
+function erasedInterval(a: Point, b: Point, from: Point, to: Point, radius: number) {
+  const dx = b[0] - a[0], dy = b[1] - a[1];
+  const length = Math.hypot(dx, dy);
+  let first = Infinity, last = -Infinity;
+  function include(start: number, end: number) {
+    if (start > end || end < 0 || start > 1) return;
+    first = Math.min(first, Math.max(0, start));
+    last = Math.max(last, Math.min(1, end));
+  }
+  function disk(center: Point) {
+    const x = center[0] - a[0], y = center[1] - a[1];
+    if (!length) {
+      if (Math.hypot(x, y) <= radius) include(0, 1);
+      return;
+    }
+    const along = (x * dx + y * dy) / length;
+    const distance = (x * dy - y * dx) / length;
+    if (Math.abs(distance) > radius) return;
+    const half = Math.sqrt(radius ** 2 - distance ** 2);
+    include((along - half) / length, (along + half) / length);
+  }
+  disk(from);
+  const sx = to[0] - from[0], sy = to[1] - from[1];
+  const sweep = Math.hypot(sx, sy);
+  if (sweep) {
+    disk(to);
+    let enter = 0, exit = 1;
+    function clip(origin: number, delta: number, low: number, high: number) {
+      if (!delta) {
+        if (origin < low || origin > high) exit = -1;
+        return;
+      }
+      const t1 = (low - origin) / delta, t2 = (high - origin) / delta;
+      enter = Math.max(enter, Math.min(t1, t2));
+      exit = Math.min(exit, Math.max(t1, t2));
+    }
+    const x = a[0] - from[0], y = a[1] - from[1];
+    clip(x * sx + y * sy, dx * sx + dy * sy, 0, sweep ** 2);
+    clip(x * sy - y * sx, dx * sy - dy * sx, -radius * sweep, radius * sweep);
+    include(enter, exit);
+  }
+  return first <= last ? { first, last } : null;
+}
+
+export function eraseSweep(
+  lines: Stroke[], from: Point, to: Point, width: number, height: number, mode: EraserMode,
+) {
+  const result: Stroke[] = [];
+  let changed = false;
+  for (const line of lines) {
+    const radius = (mode === "Precision" ? 5 : 7) +
+      paint(line).strokeWidth * Math.max(width, height) / 2000;
+    const left = Math.min(from[0], to[0]) - radius;
+    const right = Math.max(from[0], to[0]) + radius;
+    const top = Math.min(from[1], to[1]) - radius;
+    const bottom = Math.max(from[1], to[1]) + radius;
+    const points = line.points;
+    let start = 0;
+    let edge: Point | undefined;
+    for (let i = 1; i < Math.max(2, points.length); i++) {
+      const a = points[i - 1], b = points[i] ?? a;
+      const ax = a[0] * width, ay = a[1] * height;
+      const bx = b[0] * width, by = b[1] * height;
+      if (Math.max(ax, bx) < left || Math.min(ax, bx) > right ||
+          Math.max(ay, by) < top || Math.min(ay, by) > bottom) continue;
+      const cut = erasedInterval([ax, ay], [bx, by], from, to, radius);
+      if (!cut || (mode === "Precision" && cut.first === cut.last)) continue;
+      changed = true;
+      if (mode === "Stroke") {
+        start = points.length;
+        break;
+      }
+      const interpolate = (t: number): Point => [
+        a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t,
+      ];
+      const part = points.slice(start, i);
+      if (edge) part.unshift(edge);
+      if (cut.first > 0) part.push(interpolate(cut.first));
+      if (part.length >= 2) result.push({ ...line, points: part });
+      edge = cut.last < 1 ? interpolate(cut.last) : undefined;
+      start = i;
+    }
+    if (!start) result.push(line);
+    else if (start < points.length) {
+      const tail = points.slice(start);
+      if (edge) tail.unshift(edge);
+      if (tail.length >= 2) result.push({ ...line, points: tail });
+    }
+  }
+  return changed ? result : lines;
+}

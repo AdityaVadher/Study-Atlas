@@ -8,6 +8,7 @@ type SupabaseFolderRow = {
   user_id: string;
   name: string;
   description: string | null;
+  parent_id?: string | null;
   created_at: string;
 };
 
@@ -43,6 +44,7 @@ function toFolderRecord(row: SupabaseFolderRow): FolderRecord {
     id: row.id,
     name: row.name,
     description: row.description,
+    parentId: row.parent_id ?? null,
     createdAt: row.created_at,
   };
 }
@@ -112,7 +114,7 @@ export async function listSupabaseFolders(userId: string): Promise<FolderRecord[
   const supabase = getMaterialsClient();
   const { data, error } = await supabase
     .from("folders")
-    .select("id,user_id,name,description,created_at")
+    .select("id,user_id,name,description,created_at,parent_id")
     .eq("user_id", userId)
     .order("name", { ascending: true });
 

@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Third-party builds copied by scripts/reader-assets.mjs.
+    "public/pdf.min.mjs",
+    "public/pdf.worker.min.mjs",
   ]),
 ]);
 

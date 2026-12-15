@@ -11,6 +11,7 @@ import { AppNav } from "@/components/app-nav";
 import { GlobalSearch } from "@/components/global-search";
 import { LegalFooter } from "@/components/legal-footer";
 import { NavigationProgress } from "@/components/navigation-progress";
+import { StudyTabs } from "./study-tabs";
 import { MiniFocus } from "./mini-focus";
 import { ThemeToggle } from "@/components/theme-toggle";
 
@@ -18,6 +19,7 @@ export function AppShell(props: {
   title: string;
   description: string;
   badge?: string;
+  fullHeight?: boolean;
   searchQuery?: string;
   children: React.ReactNode;
 }) {
@@ -26,6 +28,7 @@ export function AppShell(props: {
   const header = useRef<HTMLElement>(null);
   const searchToggle = useRef<HTMLButtonElement>(null);
   const openSearch = useCallback(() => {
+    if (header.current?.popover) header.current.showPopover();
     setSearchOpen(true);
     requestAnimationFrame(() => {
       const field =
@@ -35,10 +38,12 @@ export function AppShell(props: {
     });
   }, []);
   return (
-    <div className="relative z-10 min-h-screen atlas-workspace text-[color:var(--foreground)]">
+    <div className={`relative z-10 atlas-workspace text-[color:var(--foreground)] ${props.fullHeight ? "flex h-dvh flex-col" : "min-h-screen"}`}>
       <NavigationProgress />
       <header
         ref={header}
+        id={props.fullHeight ? "atlas-navigation" : undefined}
+        popover={props.fullHeight ? "auto" : undefined}
         data-search-open={searchOpen}
         onKeyDown={(e) => {
           if (e.key === "Escape" && e.target instanceof HTMLInputElement) {
@@ -48,7 +53,7 @@ export function AppShell(props: {
             searchToggle.current?.focus();
           }
         }}
-        className="atlas-header px-4 py-3 sm:px-6 lg:px-8"
+        className={`atlas-header shrink-0 px-4 py-3 sm:px-6 lg:px-8 ${props.fullHeight ? "!py-1.5" : ""}`}
       >
         <div className="mx-auto atlas-top max-w-[1800px]">
           <Link
@@ -106,18 +111,25 @@ export function AppShell(props: {
             </Link>
           </div>
         </div>
+        {props.fullHeight && <StudyTabs />}
       </header>
 
-      <main className="mx-auto grid max-w-[1800px] content-start gap-5 px-4 pb-5 pt-6 sm:px-6 lg:px-8">
-        <section
-          key={pathname}
-          className="app-content route-transition grid min-w-0 content-start gap-6"
-        >
+      {props.fullHeight ? (
+        <main className="flex w-full min-h-0 flex-1 flex-col !pt-0">
           {props.children}
-          <LegalFooter />
-        </section>
-      </main>
-      {pathname !== "/study/focus" && <MiniFocus />}
+        </main>
+      ) : (
+        <main className="mx-auto grid max-w-[1800px] content-start gap-5 px-4 pb-5 pt-6 sm:px-6 lg:px-8">
+          <section
+            key={pathname}
+            className="app-content route-transition grid min-w-0 content-start gap-6"
+          >
+            {props.children}
+            <LegalFooter />
+          </section>
+        </main>
+      )}
+      {!props.fullHeight && pathname !== "/study/focus" && <MiniFocus />}
     </div>
   );
 }

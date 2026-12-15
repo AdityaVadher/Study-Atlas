@@ -1,11 +1,23 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { requestReader } from "./reader-controls";
 import { Bookmark } from "lucide-react";
 
 export function readingKey(owner: string, id: string) {
   return "study-atlas:reading:" + owner + ":" + id;
 }
+const pendingPositions = new Map<string, Promise<unknown>>();
+export function rememberNote(owner: string, id: string, type: "reader" | "guide" | "file", page: number) {
+  const previous = pendingPositions.get(owner) ?? Promise.resolve();
+  const next = previous.then(() => requestReader({ action: "position", id, type, page }, owner))
+    .catch(() => undefined);
+  pendingPositions.set(owner, next);
+  void next.then(() => {
+    if (pendingPositions.get(owner) === next) pendingPositions.delete(owner);
+  });
+}
+
 function marks(key: string, pages: number): number[] {
   const list: unknown = JSON.parse(
     localStorage.getItem(key + ":marks") ?? "[]",
@@ -47,7 +59,8 @@ export function PageMarks({
   page,
   setPage,
   locked,
-}: Props & { page: number; setPage: (n: number) => void; locked: boolean }) {
+  trackNote,
+}: Props & { page: number; setPage: (n: number) => void; locked: boolean; trackNote: boolean }) {
   const key = readingKey(owner, id);
   const [list, setList] = useState<number[]>([]);
   const [failed, setFailed] = useState(false);
@@ -65,6 +78,9 @@ export function PageMarks({
     window.addEventListener("storage", sync);
     return () => window.removeEventListener("storage", sync);
   }, [key, page, pages]);
+  useEffect(() => {
+    if (trackNote) rememberNote(owner, id, "reader", page);
+  }, [owner, id, page, trackNote]);
   const marked = list.includes(page);
   function toggle() {
     try {

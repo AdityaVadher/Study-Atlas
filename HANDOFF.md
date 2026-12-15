@@ -1,11 +1,7 @@
 # Study Atlas · 15 December 2026
 
-**Next on request** — Phase 5.1 in [ROADMAP.md](ROADMAP.md). Start at `study-atlas/src/app/study/notes/page.tsx`. Trace the three components in [ARCHITECTURE.md](ARCHITECTURE.md) before changing them. Keep existing files accessible and PDF upload functional. Defer the rest of Phase 5 unless requested.
+**Release** — Phase 5 and 6.1 plus the Phase 6.2 pen button cycle. The production Notes migration ran transactionally in the Supabase dashboard. Schema, RLS and role grants verified. The SQL editor does not register CLI migration history.
 
-**Baseline** — Phases 1–4 shipped. GitHub main matched 9df681c at setup. Project docs and test harness are local. No Phase 5 UI change or new deployment. Check Git before resuming.
+**Local checks** — Node 24 production build, lint, 19 unit tests and 14 browser checks passed, including isolated PDF import, handwriting, eraser undo, draft recovery and simulated pen clicks.
 
-**Verification** — 17 unit tests, 5 local signed-out browser checks and two read-only production page checks passed. Real-device S Pen and authenticated Notes still need testing after changes. The local ignored folder `local-samples/` contains a sample PDF and CSV. No production credentials were copied.
-
-**Fresh thread prompt**
-
-> Continue Study Atlas from HANDOFF.md. Complete Phase 5.1, run focused checks and update the handoff. Keep changes local.
+**Next action** — Verify four side-button clicks on a Galaxy Tab S9 FE+ over the deployed page with Samsung Air Command disabled. Starting on Colour 1, expect Colour 2, Colour 3, Eraser, then Colour 1. Hardware support remains open.
