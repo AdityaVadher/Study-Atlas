@@ -12,3 +12,6 @@ tsconfig.tsbuildinfo
 /public/pdf.worker.min.mjs
 /supabase/.temp/
 /public/pdf.min.mjs
+
+/test-results/
+/playwright-report/

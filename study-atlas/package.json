@@ -9,7 +9,15 @@
     "build": "next build",
     "lint": "eslint",
     "test:supabase-load": "node scripts/supabase-load-test.mjs",
-    "test:seed-year": "node scripts/seed-year-test-data.mjs"
+    "test:seed-year": "node scripts/seed-year-test-data.mjs",
+    "test": "node --test tests/*.test.mjs tests/planner.mjs",
+    "test:annotations": "node --test tests/ink-tools.test.mjs",
+    "test:notes": "node --test tests/ink-tools.test.mjs tests/reliability.test.mjs tests/reader.test.mjs",
+    "test:flashcards": "node --test tests/recall.test.mjs tests/reader.test.mjs",
+    "test:responsive": "playwright test responsive",
+    "test:security": "playwright test security",
+    "test:production": "node scripts/production-smoke.mjs",
+    "test:local": "playwright test"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1037.0",
@@ -38,6 +46,7 @@
     "zod": "^4.3.6"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",
