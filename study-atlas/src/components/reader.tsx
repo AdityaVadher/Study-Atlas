@@ -527,6 +527,7 @@ function Page({
     restore,
   ]);
   // A barrel click may arrive during hover, without a tip touching the page.
+  const hoverPointer = useRef<number | null>(null);
   const barrelPointer = useRef<number | null>(null);
   function cyclePen() {
     if (!ready || conflict || writing.current || erasing.current || pan.current) return;
@@ -539,7 +540,7 @@ function Page({
     }
   }
   function barrelClick(e: PointerEvent<SVGSVGElement>) {
-    const pressed = penButton(e);
+    const pressed = penButton(e, hoverPointer);
     const held = barrelPointer.current === e.pointerId;
     if (pressed && !held) cyclePen();
     if (pressed && e.type !== "pointerup") barrelPointer.current = e.pointerId;
@@ -831,9 +832,7 @@ function Page({
               barrelClick(e);
               move(e);
             }}
-            onPointerLeave={(e) => {
-              if (barrelPointer.current === e.pointerId) barrelPointer.current = null;
-            }}
+            onPointerLeave={barrelClick}
             onPointerUp={finish}
             onPointerCancel={finish}
             onLostPointerCapture={finish}

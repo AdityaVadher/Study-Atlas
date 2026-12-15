@@ -328,6 +328,15 @@ test("pen barrel cycles three pen colours and eraser once per click from the sel
   }
 
   await colour(1).click();
+  const hover = buttons => sheet.dispatchEvent("pointermove", { ...event, button: -1, buttons });
+  await hover(0);
+  for (const next of [colour(2), colour(3), eraser, colour(1)]) {
+    await hover(1);
+    await hover(1);
+    await hover(0);
+    await expect(next).toHaveAttribute("aria-pressed", "true");
+  }
+  await expect(strokes(page)).toHaveCount(1);
   await clickBarrel();
   await expect(colour(2)).toHaveAttribute("aria-pressed", "true");
   await sheet.dispatchEvent("pointermove", event);
@@ -362,7 +371,16 @@ test("pen barrel cycles three pen colours and eraser once per click from the sel
   await expect(eraser).toHaveAttribute("aria-pressed", "true");
   await cycle.click();
   await expect(colour(1)).toHaveAttribute("aria-pressed", "true");
-  await draw(page, false);
+  const session = await context.newCDPSession(page);
+  const penInput = (type, dx, button, buttons) => session.send("Input.dispatchMouseEvent", {
+    type, pointerType: "pen", x: event.clientX + dx, y: event.clientY, button, buttons,
+  });
+  await penInput("mouseMoved", 0, "none", 0);
+  await penInput("mousePressed", 0, "left", 1);
+  await penInput("mouseMoved", 25, "left", 1);
+  await penInput("mouseReleased", 25, "left", 0);
+  await expect(colour(1)).toHaveAttribute("aria-pressed", "true");
+  await expect(strokes(page)).toHaveCount(2);
   await saved(page);
   await expect(strokes(page).last()).toHaveAttribute("stroke", "#19212e");
 });
@@ -378,4 +396,21 @@ test("pen test distinguishes ordinary contact from the side button", async ({ pa
   await expect(page.getByText("Side button detected")).toBeVisible();
   await page.getByText("Reset test").click();
   await expect(box).toBeVisible();
+});
+
+test("Samsung hover click is distinct from pen writing", async ({ page }) => {
+  await page.goto("/pen-test");
+  const box = page.locator("div:has(> strong[role=status])");
+  const send = (type, buttons, button = -1) => box.dispatchEvent(type, {
+    pointerType: "pen", pointerId: 5, button, buttons,
+  });
+  await send("pointermove", 0);
+  await send("pointerdown", 1, 0);
+  await send("pointermove", 1);
+  await send("pointerup", 0, 0);
+  await send("pointermove", 0);
+  await expect(box).toContainText("no side button yet");
+  await send("pointermove", 1);
+  await send("pointermove", 0);
+  await expect(box).toContainText("Side button detected");
 });
