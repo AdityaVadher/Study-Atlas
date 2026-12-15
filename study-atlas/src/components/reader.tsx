@@ -1,5 +1,6 @@
 "use client";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { penButton } from "@/lib/pen-button";
 import { InkBar, type Tool } from "./ink-bar";
 import { PageMarks, readingKey } from "./reading-position";
 import {
@@ -527,27 +528,24 @@ function Page({
   ]);
   // A barrel click may arrive during hover, without a tip touching the page.
   const barrelPointer = useRef<number | null>(null);
+  function cyclePen() {
+    if (!ready || conflict || writing.current || erasing.current || pan.current) return;
+    const colour = tool === "Pen" ? styles.Pen.colour + 1 : 0;
+    if (colour === styles.Pen.colours.length) {
+      setTool("Eraser");
+    } else {
+      setStyles({ ...styles, Pen: { ...styles.Pen, colour } });
+      setTool("Pen");
+    }
+  }
   function barrelClick(e: PointerEvent<SVGSVGElement>) {
-    if (e.pointerType !== "pen") return false;
-    const pressed = (e.buttons & 2) !== 0 || (e.type === "pointerdown" && e.button === 2);
-    if (!pressed) {
-      if (barrelPointer.current === e.pointerId) barrelPointer.current = null;
-      return false;
-    }
-    if (barrelPointer.current !== e.pointerId) {
-      barrelPointer.current = e.pointerId;
-      if (ready && !conflict && !writing.current && !erasing.current && !pan.current) {
-        const colour = tool === "Pen" ? styles.Pen.colour + 1 : 0;
-        if (colour === styles.Pen.colours.length) {
-          setTool("Eraser");
-        } else {
-          setStyles({ ...styles, Pen: { ...styles.Pen, colour } });
-          setTool("Pen");
-        }
-      }
-    }
-    e.preventDefault();
-    return true;
+    const pressed = penButton(e);
+    const held = barrelPointer.current === e.pointerId;
+    if (pressed && !held) cyclePen();
+    if (pressed && e.type !== "pointerup") barrelPointer.current = e.pointerId;
+    else if (held) barrelPointer.current = null;
+    if (pressed) e.preventDefault();
+    return pressed;
   }
   function move(e: PointerEvent<SVGSVGElement>) {
     const erase = erasing.current;
@@ -587,7 +585,7 @@ function Page({
     draft.current!.points.appendItem(point);
   }
   function finish(e: PointerEvent<SVGSVGElement>) {
-    if (barrelPointer.current === e.pointerId) barrelPointer.current = null;
+    barrelClick(e);
     if (pan.current?.pointer === e.pointerId) pan.current = null;
     const erase = erasing.current;
     if (erase && erase.pointer === e.pointerId) {
@@ -685,6 +683,7 @@ function Page({
             : message}
         </small>
         <InkBar
+          cyclePen={ready && !conflict ? cyclePen : undefined}
           {...{ tool, setTool, styles, setStyles, drawing, eraserMode, setEraserMode }}
           undo={
             (!lines.length && !hasPast) || saving || conflict || drawing

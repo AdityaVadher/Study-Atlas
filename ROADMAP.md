@@ -25,7 +25,7 @@ The first beta is for friends. Keep personal notes, planning and revision useful
 ## A · Phase 6 · Handwriting
 
 - [x] 6.1 Erase continuously across strokes. Undo a whole gesture. Add precision erasing.
-- [ ] 6.2 Cycle through three saved pen colours and the eraser on successive S Pen clicks when supported. Keep a toolbar fallback. Verify on the Galaxy Tab S9 FE+ before marking complete.
+- [ ] 6.2 Cycle through three saved pen colours and the eraser on successive S Pen clicks when supported. Toolbar cycle added. Hover failed in Chrome on the Galaxy Tab S9 FE+. Check hover and button-held contact at `/pen-test` before marking complete.
 - [ ] 6.3 Lasso to move, resize, copy and delete. Test persistence and undo.
 - [ ] 6.4 Refine pressure, smoothing, favourites, shapes, palm rejection and two-finger navigation. Retest legacy marks.
 

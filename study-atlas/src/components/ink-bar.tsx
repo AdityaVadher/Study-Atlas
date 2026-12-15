@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Undo2, Redo2, Hand, Eraser, Check, X } from "lucide-react";
+import { Undo2, Redo2, Repeat2, Hand, Eraser, Check, X } from "lucide-react";
 import {
   defaults,
   selectedInk,
@@ -63,6 +63,7 @@ export function InkBar({
   drawing,
   eraserMode,
   setEraserMode,
+  cyclePen,
   undo,
   redo,
 }: {
@@ -73,6 +74,7 @@ export function InkBar({
   drawing: boolean;
   eraserMode: EraserMode;
   setEraserMode: (mode: EraserMode) => void;
+  cyclePen?: () => void;
   undo?: () => void;
   redo?: () => void;
 }) {
@@ -166,6 +168,11 @@ export function InkBar({
               )}
             </button>
           ))}
+          <button type="button" className={keyClass} disabled={drawing || !cyclePen}
+            aria-label="Cycle pen colour and eraser" title="Cycle pen colour and eraser"
+            onClick={() => { setPanel(null); cyclePen?.(); }}>
+            <Repeat2 size={22} />
+          </button>
         </div>
         {tool === "Eraser" ? (
           <div role="group" aria-label="Eraser mode" className="flex items-center gap-1 text-sm">

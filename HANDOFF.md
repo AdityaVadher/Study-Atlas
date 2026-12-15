@@ -1,7 +1,9 @@
 # Study Atlas · 15 December 2026
 
-**Release** — Phase 5 and 6.1 plus the Phase 6.2 pen button cycle. The production Notes migration ran transactionally in the Supabase dashboard. Schema, RLS and role grants verified. The SQL editor does not register CLI migration history.
+Phase 5 and 6.1 went live at studyatlas.online in 7ade556. Production Notes migration applied transactionally in Supabase. Schema, RLS and grants verified. SQL editor did not register CLI history.
 
-**Local checks** — Node 24 production build, lint, 19 unit tests and 14 browser checks passed, including isolated PDF import, handwriting, eraser undo, draft recovery and simulated pen clicks.
+Phase 6.2 remains open. Galaxy Tab S9 FE+ Chrome reported no response on hover. The reader now also handles release-only secondary pen events and offers a cycle button beside Eraser. The public /pen-test page displays recent pointer events in memory without recording coordinates.
 
-**Next action** — Verify four side-button clicks on a Galaxy Tab S9 FE+ over the deployed page with Samsung Air Command disabled. Starting on Colour 1, expect Colour 2, Colour 3, Eraser, then Colour 1. Hardware support remains open.
+Node 24 lint, build, 19 unit tests and eight focused Chrome checks passed. Tests covered six Notes layouts, simulated pen signals, button-held contact without ink, the toolbar cycle and diagnostic reset. No physical tablet available here.
+
+Next action — Test hover followed by button-held contact at /pen-test on the tablet. Compare the event list and reader behaviour.

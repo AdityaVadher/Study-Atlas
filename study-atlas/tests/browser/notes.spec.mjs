@@ -351,7 +351,31 @@ test("pen barrel cycles three pen colours and eraser once per click from the sel
   await clickBarrel();
   await expect(pen).toHaveAttribute("aria-pressed", "true");
   await expect(colour(1)).toHaveAttribute("aria-pressed", "true");
+  await sheet.dispatchEvent("pointerup", { ...event, buttons: 0 });
+  await expect(colour(2)).toHaveAttribute("aria-pressed", "true");
+  await sheet.dispatchEvent("pointerdown", { ...event, button: 0, buttons: 3 });
+  await sheet.dispatchEvent("pointerup", { ...event, button: 0, buttons: 0 });
+  await expect(colour(3)).toHaveAttribute("aria-pressed", "true");
+  await expect(strokes(page)).toHaveCount(1);
+  const cycle = page.getByRole("button", { name: "Cycle pen colour and eraser" });
+  await cycle.click();
+  await expect(eraser).toHaveAttribute("aria-pressed", "true");
+  await cycle.click();
+  await expect(colour(1)).toHaveAttribute("aria-pressed", "true");
   await draw(page, false);
   await saved(page);
   await expect(strokes(page).last()).toHaveAttribute("stroke", "#19212e");
+});
+
+test("pen test distinguishes ordinary contact from the side button", async ({ page }) => {
+  await page.goto("/pen-test");
+  const box = page.getByText("Waiting for pen");
+  await box.click();
+  await expect(page.getByText(/no side button yet/)).toBeVisible();
+  await page.getByText(/no side button yet/).dispatchEvent("pointerdown", {
+    pointerType: "pen", button: 0, buttons: 3,
+  });
+  await expect(page.getByText("Side button detected")).toBeVisible();
+  await page.getByText("Reset test").click();
+  await expect(box).toBeVisible();
 });
