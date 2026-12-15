@@ -3,6 +3,10 @@ import type { Stroke } from "./reader-types";
 export type Presets = {
   colours: string[];
   widths: number[];
+  favourites?: number[];
+  pressure?: boolean;
+  smoothing?: boolean;
+  penOnly?: boolean;
   colour: number;
   width: number;
 };
@@ -28,6 +32,8 @@ export function loadTools(key: string): Toolbox {
     for (const tool of ["Pen", "Highlight"] as const) {
       const p: Presets = saved[tool];
       if (
+        (p.favourites !== undefined && (!Array.isArray(p.favourites) || p.favourites.length > 9 ||
+          !p.favourites.every(n => Number.isInteger(n) && n >= 0 && n < 9))) ||
         ![0, 1, 2].includes(p.colour) ||
         ![0, 1, 2].includes(p.width) ||
         !Array.isArray(p.colours) ||
@@ -188,4 +194,32 @@ export function eraseSweep(
     }
   }
   return changed ? result : lines;
+}
+
+export type Shape = "Freehand" | "Line" | "Rectangle" | "Ellipse";
+
+export function shapePoints(kind: Exclude<Shape, "Freehand">, a: Point, b: Point): Point[] {
+  if (kind === "Line") return [a,b];
+  if (kind === "Rectangle") return [a,[b[0],a[1]],b,[a[0],b[1]],a];
+  const points = Array.from({ length: 64 }, (_, i): Point => {
+    const angle = i * Math.PI / 32;
+    return [
+      a[0] + (b[0]-a[0]) * (.5 + .5*Math.cos(angle)),
+      a[1] + (b[1]-a[1]) * (.5 + .5*Math.sin(angle)),
+    ];
+  });
+  return [...points, points[0]];
+}
+
+// Filter small fluctuations. Leave sharp turns and the endpoints intact.
+export function smoothInk(points: Point[]): Point[] {
+  return points.map((p,i) => {
+    const a = points[i-1], b = points[i+1];
+    if (!a || !b || (p[0]-a[0])*(b[0]-p[0]) + (p[1]-a[1])*(b[1]-p[1]) <= 0) return p;
+    return [(a[0]+2*p[0]+b[0])/4, (a[1]+2*p[1]+b[1])/4];
+  });
+}
+
+export function pressureWidth(width: number, pressure: number) {
+  return Math.max(.5, Math.round(width * (.55 + .9 * pressure) * 100) / 100);
 }

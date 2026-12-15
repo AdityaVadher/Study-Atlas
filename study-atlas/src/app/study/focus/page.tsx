@@ -5,7 +5,6 @@ import type { Metadata } from "next";
 
 import { AppShell } from "@/components/app-shell";
 import { PomodoroTimer } from "@/components/pomodoro-timer";
-import { StudyTabs } from "@/components/study-tabs";
 import { absoluteUrl } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -26,7 +25,6 @@ export default async function PomodoroPage() {
       description="A distraction-light timer for deep study blocks, revision sprints, and clean break cycles."
       badge="Focus mode"
     >
-      <StudyTabs />
       <PomodoroTimer subjects={plan?.subjects} subject={subject} key={user?.id} owner={user?.id ?? "guest"} />
     </AppShell>
   );

@@ -3,7 +3,6 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { AppShell } from "@/components/app-shell";
-import { CourseTabs } from "@/components/study-tabs";
 import { getCurrentAccountUser } from "@/lib/auth";
 import { timed } from "@/lib/perf";
 
@@ -31,7 +30,6 @@ export default async function PastYearMappingPage() {
 
   return (
     <AppShell title="Past Year Mapping" description="Connect repeated exam themes back to your source books and notes.">
-      <CourseTabs />
 
       <section className="grid gap-4 lg:grid-cols-[360px_minmax(0,1fr)]">
         <article className="rounded-[1.5rem] border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] p-5">

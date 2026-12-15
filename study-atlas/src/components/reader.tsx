@@ -1,6 +1,8 @@
 "use client";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { penButton } from "@/lib/pen-button";
+import { useInkNavigation } from "./use-ink-navigation";
+import { useLasso, pagePoint } from "./use-lasso";
 import { InkBar, type Tool } from "./ink-bar";
 import { PageMarks, readingKey } from "./reading-position";
 import {
@@ -8,6 +10,7 @@ import {
   loadTools,
   selectedInk,
   type Toolbox,
+  type Shape, shapePoints, smoothInk, pressureWidth,
   paint,
   hitStroke,
   eraseSweep,
@@ -200,6 +203,9 @@ function Page({
   }
   const pan = useRef<{ pointer: number; x: number; y: number } | null>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
+  const navigation = useInkNavigation(viewportRef, zoom, setZoom);
+  const [shape, setShape] = useState<Shape>("Freehand");
+  const touchEdit = useRef<number | null>(null);
   const history = useRef<{ past: Stroke[][]; future: Stroke[][] }>({
     past: [],
     future: [],
@@ -208,7 +214,7 @@ function Page({
   const canvas = useRef<HTMLCanvasElement>(null);
   const marker = useRef<HTMLDivElement>(null);
   const draft = useRef<SVGPolylineElement>(null);
-  const writing = useRef<{ pointer: number; stroke: Stroke } | null>(null);
+  const writing = useRef<{ pointer: number; stroke: Stroke; origin: [number,number]; pressure: number; samples: number } | null>(null);
   const erasing = useRef<{
     pointer: number;
     last: [number, number];
@@ -429,9 +435,11 @@ function Page({
     [backUp, setDirty, setFailed, setMessage, setLines],
   );
 
+  const [canRedo, setCanRedo] = useState(false);
   const [hasPast, setHasPast] = useState(false);
   const record = useCallback(
     (next: Stroke[]) => {
+      setCanRedo(false);
       history.current.past.push(latest.current);
       if (history.current.past.length > 100) history.current.past.shift();
       history.current.future = [];
@@ -440,7 +448,8 @@ function Page({
     },
     [edit],
   );
-  const [canRedo, setCanRedo] = useState(false);
+  const lasso = useLasso(lines, record, drawing || !!conflict);
+  const { select } = lasso;
   const restore = useCallback(
     (redo: boolean) => {
       const { past, future } = history.current;
@@ -449,14 +458,16 @@ function Page({
         ? future.pop()
         : (past.pop() ?? (current.length ? current.slice(0, -1) : undefined));
       if (!next) return;
+      select([]);
       (redo ? past : future).push(current);
       setHasPast(past.length > 0);
       setCanRedo(future.length > 0);
       edit(next);
     },
-    [edit],
+    [edit, select],
   );
   function resolveConflict(cloud: InkSnapshot) {
+    select([]);
     const merged = combineInk(
       { base: baseInk.current, value: latest.current },
       cloud,
@@ -481,6 +492,7 @@ function Page({
         !ready ||
         conflict ||
         e.defaultPrevented ||
+        drawing ||
         writing.current ||
         erasing.current ||
         e.repeat ||
@@ -519,6 +531,7 @@ function Page({
     failed,
     lines,
     dirty,
+    drawing,
     zoom,
     page,
     pages,
@@ -530,7 +543,9 @@ function Page({
   const hoverPointer = useRef<number | null>(null);
   const barrelPointer = useRef<number | null>(null);
   function cyclePen() {
-    if (!ready || conflict || writing.current || erasing.current || pan.current) return;
+    if (!ready || conflict || drawing || writing.current || erasing.current || pan.current) return;
+    select([]);
+    setShape("Freehand");
     const colour = tool === "Pen" ? styles.Pen.colour + 1 : 0;
     if (colour === styles.Pen.colours.length) {
       setTool("Eraser");
@@ -549,6 +564,7 @@ function Page({
     return pressed;
   }
   function move(e: PointerEvent<SVGSVGElement>) {
+    if (lasso.update(e)) return;
     const erase = erasing.current;
     if (erase) {
       if (erase.pointer !== e.pointerId) return;
@@ -573,20 +589,49 @@ function Page({
     }
     const active = writing.current;
     if (!active || e.pointerId !== active.pointer) return;
-    const r = e.currentTarget.getBoundingClientRect();
-    const unit = (v: number) => Math.max(0, Math.min(1, v));
-    const x = unit((e.clientX - r.left) / r.width),
-      y = unit((e.clientY - r.top) / r.height);
-    const last = active.stroke.points.at(-1);
+    const [x,y] = pagePoint(e);
+    const stroke = active.stroke;
+    if (stroke.tool === "Pen" && shape !== "Freehand") {
+      stroke.points = shapePoints(shape, active.origin, [x,y]);
+      draft.current!.setAttribute("points", stroke.points.map(([u,v]) => u*1000+","+v*1000).join(" "));
+      return;
+    }
+    if (stroke.tool === "Pen" && e.pointerType === "pen" && styles.Pen.pressure !== false && e.pressure > 0) {
+      active.pressure += e.pressure;
+      active.samples++;
+      stroke.width = pressureWidth(selectedInk(styles.Pen).width, active.pressure / active.samples);
+      draft.current!.style.strokeWidth = String(stroke.width);
+    }
+    const last = stroke.points.at(-1);
     if (last && last[0] === x && last[1] === y) return;
-    active.stroke.points.push([x, y]);
+    stroke.points.push([x, y]);
+    if (stroke.tool === "Pen" && styles.Pen.smoothing !== false && stroke.points.length >= 3) {
+      const [sx,sy] = smoothInk(stroke.points.slice(-3))[1];
+      const previous = draft.current!.points.getItem(stroke.points.length-2);
+      previous.x = sx*1000;
+      previous.y = sy*1000;
+    }
     const point = e.currentTarget.createSVGPoint();
     point.x = x * 1000;
     point.y = y * 1000;
     draft.current!.points.appendItem(point);
   }
+  function cancelTouch() {
+    pan.current = null;
+    if (touchEdit.current === null) return;
+    touchEdit.current = null;
+    writing.current = null;
+    erasing.current = null;
+    draft.current!.points.clear();
+    setPreview(null);
+    lasso.cancel();
+    setDrawing(false);
+  }
   function finish(e: PointerEvent<SVGSVGElement>) {
+    navigation.end(e);
+    if (touchEdit.current === e.pointerId) touchEdit.current = null;
     barrelClick(e);
+    if (lasso.update(e, true)) { setDrawing(false); return; }
     if (pan.current?.pointer === e.pointerId) pan.current = null;
     const erase = erasing.current;
     if (erase && erase.pointer === e.pointerId) {
@@ -595,7 +640,6 @@ function Page({
       setDrawing(false);
       setPreview(null);
       if (e.type === "pointerup" && erase.value !== latest.current) {
-        setCanRedo(false);
         record(erase.value);
       }
       return;
@@ -608,7 +652,10 @@ function Page({
     writing.current = null;
     setDrawing(false);
     draft.current!.points.clear();
-    setCanRedo(false);
+    draft.current!.style.removeProperty("stroke-width");
+    if (e.type !== "pointerup" && e.pointerType === "touch") return;
+    if (active.stroke.tool === "Pen" && shape === "Freehand" && styles.Pen.smoothing !== false)
+      active.stroke.points = smoothInk(active.stroke.points);
     record([...latest.current, active.stroke]);
   }
   return (
@@ -656,10 +703,11 @@ function Page({
         )}
         <select
           aria-label="Zoom"
+          disabled={drawing}
           value={zoom}
           onChange={(e) => setZoom(Number(e.target.value))}
         >
-          {[100, 125, 150, 200].map((z) => (
+          {[...new Set([100, 125, 150, 200,zoom])].sort((a,b) => a-b).map((z) => (
             <option key={z} value={z}>
               {z}%
             </option>
@@ -685,7 +733,10 @@ function Page({
         </small>
         <InkBar
           cyclePen={ready && !conflict ? cyclePen : undefined}
-          {...{ tool, setTool, styles, setStyles, drawing, eraserMode, setEraserMode }}
+          shape={shape} setShape={setShape}
+          selectionControls={lasso.controls}
+          setTool={next => { select([]); setShape("Freehand"); setTool(next); }}
+          {...{ tool, styles, setStyles, drawing, eraserMode, setEraserMode }}
           undo={
             (!lines.length && !hasPast) || saving || conflict || drawing
               ? undefined
@@ -720,6 +771,7 @@ function Page({
                   history.current = { past: [], future: [] };
                   setCanRedo(false);
                   setHasPast(false);
+                  select([]);
                   accept(conflict);
                 }
               }}
@@ -788,11 +840,18 @@ function Page({
               }
             }}
             onPointerDown={(e) => {
+              const replacingTouch = e.pointerType === "pen" && touchEdit.current !== null;
+              navigation.pen(e);
+              if (e.pointerType === "pen") cancelTouch();
               if (barrelClick(e)) return;
               if (e.button !== 0 && e.button !== 5) return;
-              if (!ready || conflict || writing.current || erasing.current || tool === "Scroll")
-                return;
-              if (e.pointerType === "touch" && pdf) {
+              if (!ready || conflict || tool === "Scroll") return;
+              if (drawing && touchEdit.current === null && !replacingTouch) return;
+              const gesture = navigation.start(e);
+              if (gesture === "ignore") return;
+              if (gesture === "pinch") { cancelTouch(); return; }
+              if (writing.current || erasing.current || (drawing && !replacingTouch)) return;
+              if (e.pointerType === "touch" && (pdf || styles.Pen.penOnly)) {
                 if (!pan.current) {
                   e.currentTarget.setPointerCapture(e.pointerId);
                   pan.current = {
@@ -804,6 +863,14 @@ function Page({
                 return;
               }
               pan.current = null;
+              if (e.pointerType === "touch") touchEdit.current = e.pointerId;
+              if (tool === "Lasso" && e.button !== 5) {
+                e.currentTarget.setPointerCapture(e.pointerId);
+                setDrawing(true);
+                lasso.begin(e);
+                return;
+              }
+              select([]);
               if (tool === "Eraser" || e.button === 5) {
                 const rect = e.currentTarget.getBoundingClientRect();
                 const point: [number, number] = [e.clientX - rect.left, e.clientY - rect.top];
@@ -820,15 +887,20 @@ function Page({
                 setPreview(value);
                 return;
               }
+              if (!brush) return;
               e.currentTarget.setPointerCapture(e.pointerId);
               setDrawing(true);
               writing.current = {
+                origin: pagePoint(e), pressure: 0, samples: 0,
                 pointer: e.pointerId,
-                stroke: { tool, ...selectedInk(styles[tool]), points: [] },
+                stroke: { tool: brush, ...selectedInk(styles[brush]), points: [] },
               };
               move(e);
             }}
             onPointerMove={(e) => {
+              navigation.pen(e);
+              if (e.pointerType === "pen" && (touchEdit.current !== null || pan.current)) cancelTouch();
+              if (navigation.move(e)) return;
               barrelClick(e);
               move(e);
             }}
@@ -837,7 +909,7 @@ function Page({
             onPointerCancel={finish}
             onLostPointerCapture={finish}
           >
-            {(preview ?? lines).map((line, i) => (
+            {(lasso.preview ?? preview ?? lines).map((line, i) => (
               <polyline
                 key={i}
                 {...paint(line)}
@@ -846,6 +918,7 @@ function Page({
                   .join(" ")}
               />
             ))}
+            {tool === "Lasso" && lasso.overlay}
             <polyline
               ref={draft}
               {...paint({

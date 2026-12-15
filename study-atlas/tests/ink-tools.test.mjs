@@ -66,3 +66,36 @@ test("precision cuts interpolate endpoints in screen space and preserve style an
   const dense = { ...line, points: [[0, 0.5], [0.498, 0.5], [0.5, 0.5], [1, 0.5]] };
   assert.deepEqual(eraseSweep([dense], [500, 250], [500, 250], 1000, 500, "Precision"), pieces);
 });
+
+import { enclosed, transform } from "../src/lib/ink-selection.ts";
+test("lasso moves only enclosed marks and constrains groups without changing legacy styles", () => {
+  const dot = { ...original, points: [[.2,.3],[.2,.3]] };
+  const line = { ...original, points: [[.3,.4],[.5,.5]], width: 2 };
+  const lines = [original,dot,line];
+  const ids = enclosed(lines, [[.1,.1],[.6,.1],[.6,.6],[.1,.6]]);
+  assert.deepEqual(ids,[1,2]);
+  const moved = transform(lines,ids,1,-1);
+  assert.equal(moved[0],original);
+  assert.equal(moved[1].points[0][1],0);
+  assert.equal(moved[2].points[1][0],1);
+  assert.equal(moved[2].width,2);
+  assert.deepEqual(dot.points[0],[.2,.3]);
+});
+
+import { pressureWidth, shapePoints, smoothInk } from "../src/lib/ink-tools.ts";
+test("pressure adjusts pen width and smoothing preserves endpoints and corners", () => {
+  assert.equal(pressureWidth(.5,.01),.5);
+  assert.equal(pressureWidth(2,.5),2);
+  assert.ok(pressureWidth(2,.9)>pressureWidth(2,.1));
+  const points = [[0,0],[.2,.1],[.4,0],[.4,.5]];
+  assert.deepEqual(smoothInk(points), [[0,0],[.2,.05],[.4,0],[.4,.5]]);
+});
+test("shape outlines stay inside the drag area and closed shapes join", () => {
+  const a = [.8,.9], b = [.1,.2];
+  assert.deepEqual(shapePoints("Line",a,b), [a,b]);
+  for (const name of ["Rectangle","Ellipse"]) {
+    const shape = shapePoints(name,a,b);
+    assert.deepEqual(shape[0],shape.at(-1));
+    assert.ok(shape.every(([x,y]) => x>=.09999 && y>=.19999 && x<=.8 && y<=.9));
+  }
+});

@@ -103,6 +103,7 @@ if (process.argv[1]?.endsWith("/notes-fixture.mjs")) {
       }
 
       const table = url.pathname.replace("/rest/v1/", "");
+      if (["rpc/study_card_rows", "rpc/study_card_counts", "rpc/study_due_queue", "rpc/study_visible_cards"].includes(table)) return json([]);
       if (table === "rpc/check_rate_limit") {
         return json([{ ok: true, remaining: 19, reset_at: new Date().toISOString(), retry_after_seconds: 1 }]);
       }

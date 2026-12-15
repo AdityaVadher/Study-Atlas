@@ -188,6 +188,8 @@ for (const [device, width, height, dark] of [
         : route.continue());
       await draw(page, mobile);
       await expect(page.locator("[data-ink-busy]").getByRole("status")).toHaveText(/Save pending/);
+      await page.getByRole("link", {name: "Exit Notes"}).click();
+      await expect(page.getByRole("heading", {name: "Ink sample", exact:true})).toBeVisible();
       const pdfTab = tabBar.getByRole("link", { name: "Existing PDF", exact: true });
       await expect(pdfTab).toBeVisible();
       await pdfTab.click();
@@ -413,4 +415,177 @@ test("Samsung hover click is distinct from pen writing", async ({ page }) => {
   await send("pointermove", 1);
   await send("pointermove", 0);
   await expect(box).toContainText("Side button detected");
+});
+
+test("lasso edits are undoable and persist across reload", async ({page,request,context,baseURL}) => {
+  await request.post(fixtureURL + "/reset");
+  await signIn(context, baseURL);
+  await page.goto("/study/notes/" + pdfId);
+  await page.getByRole("button", { name: "Necessary only" }).click();
+  await saved(page);
+  const sheet = page.locator("[data-ink-busy] canvas + svg");
+  const r = await sheet.boundingBox();
+  const move = (x,y) => page.mouse.move(r.x+x, r.y+y);
+  const click = name => page.getByRole("button",{name,exact:true}).click();
+  async function drag(start,...rest) {
+    await move(...start);
+    await page.mouse.down();
+    for (const point of rest) await move(...point);
+    await page.mouse.up();
+  }
+  await drag([300,80],[440,100]);
+  const points = () => strokes(page).last().getAttribute("points");
+  const before = await points();
+  await click("Lasso");
+  await drag([270,55],[470,55],[470,120],[270,120],[270,55]);
+  await expect(page.getByText("1 selected",{exact:true})).toBeVisible();
+  await drag([370,90],[380,160]);
+  const moved = await points();
+  expect(moved).not.toBe(before);
+  await click("Enlarge selection");
+  const resized = await points();
+  expect(resized).not.toBe(moved);
+  await click("Copy selection");
+  await expect(strokes(page)).toHaveCount(3);
+  await click("Delete selection");
+  await expect(strokes(page)).toHaveCount(2);
+  await saved(page);
+  for (const count of [3,2,2,2]) {
+    await click("Undo");
+    await expect(strokes(page)).toHaveCount(count);
+  }
+  expect(await points()).toBe(before);
+  for (let i=0;i<4;i++) await click("Redo");
+  await saved(page);
+  await page.reload();
+  await saved(page);
+  await expect(strokes(page)).toHaveCount(2);
+  expect(await points()).toBe(resized);
+});
+
+test("ink options persist favourites and shapes alongside legacy PDF ink", async ({page,context,request,baseURL}) => {
+  await request.post(fixtureURL+"/reset");
+  await signIn(context,baseURL);
+  await page.setViewportSize({width:820,height:1180});
+  await page.goto("/study/notes/"+pdfId);
+  await page.getByRole("button",{name:"Necessary only"}).click();
+  await saved(page);
+  const button = name => page.getByRole("button",{name,exact:true});
+  const options = () => button("Ink options").click();
+  const original = await strokes(page).first().getAttribute("points");
+  await button("Colour 3").click();
+  await button("Bold stroke").click();
+  await options();
+  await button("Save favourite").click();
+  await button("Rectangle").click();
+  await draw(page,false);
+  await saved(page);
+  expect((await strokes(page).last().getAttribute("points")).split(" ")).toHaveLength(5);
+  await button("Colour 1").click();
+  await button("Fine stroke").click();
+  await page.reload();
+  await saved(page);
+  await options();
+  await button("Favourite 1").click();
+  await expect(button("Bold stroke")).toHaveAttribute("aria-pressed","true");
+  await expect(button("Colour 3")).toHaveAttribute("aria-pressed","true");
+  for (const [name,count] of [["Ellipse",65],["Line",2]]) {
+    await options();
+    await button(name).click();
+    await draw(page,false);
+    expect((await strokes(page).last().getAttribute("points")).split(" ")).toHaveLength(count);
+  }
+  await saved(page);
+  await page.reload();
+  await saved(page);
+  await expect(strokes(page)).toHaveCount(4);
+  await expect(strokes(page).first()).toHaveAttribute("points",original);
+  await expect(strokes(page).first()).toHaveAttribute("stroke","#003e91");
+  await expect(strokes(page).first()).toHaveAttribute("stroke-width","2.4");
+});
+
+test("two fingers navigate without ink and a pen takes priority over palm contact", async ({page,context,request,baseURL}) => {
+  await request.post(fixtureURL+"/reset");
+  await signIn(context,baseURL);
+  await page.setViewportSize({width:820,height:900});
+  await page.goto("/study/notes");
+  await page.getByRole("button",{name:"Necessary only"}).click();
+  await page.getByRole("button",{name:/Add Note/}).click();
+  await page.getByLabel("New note title").fill("Gestures");
+  await page.getByRole("button",{name:"New Note",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"Gestures"})).toBeVisible();
+  await saved(page);
+  const sheet = page.locator(".note-paper + svg");
+  const r = await sheet.boundingBox();
+  const cdp = await context.newCDPSession(page);
+  const touch = (type,...points) => cdp.send("Input.dispatchTouchEvent", {type,touchPoints:points.map(([x,y,radiusX=1],id) => ({x:r.x+x,y:r.y+y,id,radiusX}))});
+  await touch("touchStart",[120,230],[220,230]);
+  await touch("touchMove",[90,190],[250,190]);
+  await touch("touchEnd");
+  await expect.poll(async () => Number(await page.getByLabel("Zoom",{exact:true}).inputValue())).toBeGreaterThan(120);
+  await expect.poll(() => page.locator(".note-desk").evaluate(e=>e.scrollTop)).toBeGreaterThan(0);
+  await expect(strokes(page)).toHaveCount(0);
+  await touch("touchStart",[100,100,40]);
+  await touch("touchEnd");
+  await expect(strokes(page)).toHaveCount(0);
+  const pen = (type,x,force) => cdp.send("Input.dispatchMouseEvent", {
+    type, x:r.x+x,y:r.y+100,pointerType:"pen",button:"left",buttons:force?1:0,force,
+  });
+  await touch("touchStart",[100,110]);
+  for (const force of [.2,.9]) {
+    await pen("mousePressed",160,force);
+    await pen("mouseMoved",200,force);
+    await pen("mouseReleased",200,0);
+  }
+  await touch("touchEnd");
+  await saved(page);
+  await expect(strokes(page)).toHaveCount(2);
+  const widths = await strokes(page).evaluateAll(nodes=>nodes.map(n=>Number(n.getAttribute("stroke-width"))));
+  expect(widths[1]).toBeGreaterThan(widths[0]);
+  await page.getByRole("button",{name:"Ink options"}).click();
+  await page.getByLabel("Ignore finger drawing").check();
+  await page.keyboard.press("Escape");
+  await page.reload();
+  await saved(page);
+  await draw(page,true);
+  await expect(strokes(page)).toHaveCount(2);
+});
+
+test("central navigation exposes every destination and Exit Notes opens Analysis", async ({page,context,request,baseURL}) => {
+  await request.post(fixtureURL + "/reset");
+  await signIn(context, baseURL);
+  await page.addInitScript(() => {
+    localStorage.setItem("study-atlas-nav-order", JSON.stringify(["calendar","study","analysis","course-track","ai-studio","settings","account"]));
+  });
+  await page.goto("/study/notes/" + pdfId);
+  await page.getByRole("button", { name: "Necessary only" }).click();
+  await saved(page);
+  const exit = page.getByRole("link", {name:"Exit Notes"});
+  const nav = page.getByRole("navigation", {name:"Primary navigation"});
+  for (const width of [360,390,800,1366,1728]) {
+    await page.setViewportSize({width,height:840});
+    await expect(exit).toBeInViewport({ratio:1});
+    await page.getByRole("button",{name:"Study Atlas navigation"}).click();
+    await expect(nav.getByRole("link")).toHaveCount(9);
+    await expect(nav.getByRole("link").first()).toHaveText("Calendar");
+    await expect(nav.locator("[aria-current]")).toHaveText("Notes");
+    await expect(nav.locator("[aria-current]")).toBeInViewport();
+    await expect(page.getByRole("navigation",{name:"Section navigation"})).toHaveCount(0);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
+    if (width >= 800) await expect(nav.getByRole("button",{name:"Later destinations"})).toBeHidden();
+    if (width === 390) {
+      await nav.getByRole("button",{name:"Later destinations"}).click();
+      await expect.poll(()=>nav.locator(".atlas-links").evaluate(n=>n.scrollLeft)).toBeGreaterThan(100);
+    }
+    await page.keyboard.press("Escape");
+    await expect(nav).toBeHidden();
+  }
+  await exit.click();
+  await expect(page).toHaveURL(/\/analysis$/, {timeout:15000});
+  await expect(nav.locator("[aria-current]")).toHaveText("Analysis");
+  await nav.getByRole("link",{name:"Flashcards"}).click();
+  await expect(nav.locator("[aria-current]")).toHaveText("Flashcards",{timeout:15000});
+  await expect(page.getByRole("navigation",{name:"Section navigation"})).toHaveCount(0);
+  await nav.getByRole("link",{name:"Past Year Mapping"}).click();
+  await expect(nav.locator("[aria-current]")).toHaveText("Past Year Mapping",{timeout:15000});
 });

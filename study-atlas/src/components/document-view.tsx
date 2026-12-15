@@ -2,7 +2,6 @@ import { redirect, notFound } from "next/navigation";
 import { getCurrentAccountUser } from "@/lib/auth";
 import { visibleDocuments, paperProgress } from "@/lib/reader";
 import { AppShell } from "@/components/app-shell";
-import { StudyTabs } from "@/components/study-tabs";
 import { Completion } from "@/components/reader-controls";
 import { Reader } from "@/components/reader";
 import { isNoteDocument, type Question } from "@/lib/reader-types";
@@ -56,7 +55,6 @@ export async function DocumentView({
 
   return (
     <AppShell title={doc.title} description="PDF reader">
-      <StudyTabs />
       {content}
     </AppShell>
   );

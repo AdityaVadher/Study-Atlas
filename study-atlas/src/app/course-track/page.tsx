@@ -3,7 +3,6 @@ import { redirect } from "next/navigation";
 
 import { AppShell } from "@/components/app-shell";
 import { CourseTrackBoard } from "@/components/course-track-board";
-import { CourseTabs } from "@/components/study-tabs";
 import { getCurrentAccountUser } from "@/lib/auth";
 import { timed } from "@/lib/perf";
 
@@ -38,7 +37,6 @@ export default async function CourseTrackPage() {
       description="Add subjects and chapters, then track lectures and revision rounds without mixing them into notes or flashcards."
       badge={`${data.courseTrack.stats.completionPercent}% complete`}
     >
-      <CourseTabs />
       <div className="atlas-grid">
         {(["difficult", "medium", "easy"] as const).map((level) => {
           const group = data.courseTrack.subjects

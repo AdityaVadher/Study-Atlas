@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { MiniFocus } from "./mini-focus";
 import { ThemeToggle } from "./theme-toggle";
-import { PanelLeft, Menu, FileText, Folder, FolderPlus, ChevronRight, X } from "lucide-react";
+import { PanelLeft, ArrowLeft, Menu, FileText, Folder, FolderPlus, ChevronRight, X } from "lucide-react";
 import type { FolderRecord } from "@/lib/types";
 import { rememberNote } from "./reading-position";
 import { ReaderUpload, requestReader } from "./reader-controls";
@@ -224,6 +224,10 @@ export function NotesLibrary({ owner, admin, files, folders, children }: {
   return (
     <div className="note-studio">
       <div className="note-strip">
+        <Link className="note-exit" href="/analysis" aria-label="Exit Notes" title="Exit Notes and open Analysis">
+          <ArrowLeft size={17} aria-hidden />
+          <span>Exit<span className="max-sm:hidden"> Notes</span></span>
+        </Link>
         <button type="button" className="note-icon md:!hidden" aria-label="Folders"
           aria-haspopup="dialog" onClick={() => drawer.current?.showModal()}>
           <PanelLeft size={20} />

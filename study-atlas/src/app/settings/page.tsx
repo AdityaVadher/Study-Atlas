@@ -65,11 +65,11 @@ export default async function SettingsPage() {
               <p className="text-[0.68rem] font-bold uppercase tracking-[0.2em] text-[color:var(--muted)]">
                 Navigation priority
               </p>
-              <h3 className="text-2xl font-semibold">Arrange your side panel</h3>
+              <h3 className="text-2xl font-semibold">Arrange your navigation bar</h3>
             </div>
           </div>
           <p className="mb-4 text-sm leading-6 text-[color:var(--muted)]">
-            Move the tabs you use most often to the top. The order is saved in this browser and updates the main side panel instantly.
+            Move your most-used destinations to the top of this list to show them first in the bar. This browser saves your order.
           </p>
           <NavOrderManager />
         </div>
@@ -96,7 +96,7 @@ export default async function SettingsPage() {
               ))}
             </div>
             <p className="mt-4 text-sm leading-6 text-[color:var(--muted)]">
-              Theme switching already lives in the side panel. These presets give us a clean place to add deeper color and density controls next.
+              Switch themes in the header. These presets give us a clean place to add deeper color and density controls next.
             </p>
           </section>
 

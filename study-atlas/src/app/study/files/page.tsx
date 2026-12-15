@@ -6,7 +6,6 @@ import { redirect } from "next/navigation";
 
 import { AppShell } from "@/components/app-shell";
 import { LibraryActions } from "@/components/library-actions";
-import { StudyTabs } from "@/components/study-tabs";
 import { UploadForm } from "@/components/upload-form";
 import { getCurrentAccountUser } from "@/lib/auth";
 import { timed } from "@/lib/perf";
@@ -74,7 +73,6 @@ export default async function LibraryPage({
       searchQuery={query}
       badge={data.llm.connected ? `${activeProvider} ready · ${data.llm.model}` : "Local mode"}
     >
-      <StudyTabs />
       <Bookshelf userId={user.id} admin={isAdminUser(user)} query={query} />
       <section className="min-w-0 rounded-[2rem] border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] p-4 sm:p-6">
         <div className="flex flex-wrap items-end justify-between gap-3">

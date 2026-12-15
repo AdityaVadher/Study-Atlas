@@ -11,7 +11,6 @@ import { AppNav } from "@/components/app-nav";
 import { GlobalSearch } from "@/components/global-search";
 import { LegalFooter } from "@/components/legal-footer";
 import { NavigationProgress } from "@/components/navigation-progress";
-import { StudyTabs } from "./study-tabs";
 import { MiniFocus } from "./mini-focus";
 import { ThemeToggle } from "@/components/theme-toggle";
 
@@ -70,8 +69,8 @@ export function AppShell(props: {
             </span>
           </Link>
 
-          <div className="min-w-0 xl:justify-self-center">
-            <AppNav variant="top" />
+          <div className="min-w-0 max-w-full justify-self-center">
+            <AppNav />
           </div>
 
           <GlobalSearch
@@ -111,7 +110,6 @@ export function AppShell(props: {
             </Link>
           </div>
         </div>
-        {props.fullHeight && <StudyTabs />}
       </header>
 
       {props.fullHeight ? (

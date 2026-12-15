@@ -7,13 +7,11 @@ import {
   ArrowUp,
   CalendarRange, GraduationCap,
   LayoutDashboard,
-  PanelsTopLeft,
-  Settings,
-  UserCircle,
+  Brain, NotebookTabs, TimerReset, FolderOpen, Files, ChevronLeft, ChevronRight,
   WandSparkles,
   type LucideIcon,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { trackStudyAtlasEvent } from "@/lib/client-analytics";
 
@@ -29,21 +27,15 @@ export type NavItem = {
 
 export const navItems: NavItem[] = [
   { id: "analysis", href: "/analysis", label: "Analysis", icon: LayoutDashboard },
-  { id: "study", href: "/study", label: "Study", icon: PanelsTopLeft },
+  { id: "flashcards", href: "/study/flashcards", label: "Flashcards", icon: Brain },
+  { id: "notes", href: "/study/notes", label: "Notes", icon: NotebookTabs },
+  { id: "focus", href: "/study/focus", label: "Focus", icon: TimerReset },
+  { id: "library", href: "/study/files", label: "Library", icon: FolderOpen },
   { id: "calendar", href: "/calendar", label: "Calendar", icon: CalendarRange },
   { id: "course-track", href: "/course-track", label: "Course Track", icon: GraduationCap },
+  { id: "mapping", href: "/course-track/mapping", label: "Past Year Mapping", icon: Files },
   { id: "ai-studio", href: "/ai-studio", label: "AI Studio", icon: WandSparkles },
-  { id: "settings", href: "/settings", label: "Settings", icon: Settings },
-  { id: "account", href: "/account", label: "Account", icon: UserCircle },
 ];
-
-const topNavItemIds = new Set([
-  "analysis",
-  "study",
-  "calendar",
-  "course-track",
-  "ai-studio",
-]);
 
 function readNavOrder() {
   if (typeof window === "undefined") return navItems.map((item) => item.id);
@@ -51,7 +43,13 @@ function readNavOrder() {
   try {
     const parsed = JSON.parse(window.localStorage.getItem(NAV_ORDER_KEY) ?? "[]") as string[];
     const known = new Set(navItems.map((item) => item.id));
-    const saved = parsed.filter((id) => known.has(id));
+    // Keep expanded destinations in the former Study and Course Track positions.
+    const expanded = parsed.flatMap(id => {
+      if (id === "study") return ["flashcards", "notes", "focus", "library"];
+      if (id === "course-track" && !parsed.includes("mapping")) return [id, "mapping"];
+      return [id];
+    });
+    const saved = [...new Set(expanded.filter(id => known.has(id)))];
     const missing = navItems.map((item) => item.id).filter((id) => !saved.includes(id));
     return [...saved, ...missing];
   } catch {
@@ -94,65 +92,57 @@ function isActivePath(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export function AppNav({
-  variant = "desktop",
-  collapsed = false,
-}: {
-  variant?: "desktop" | "mobile" | "top";
-  collapsed?: boolean;
-}) {
+export function AppNav() {
   const pathname = usePathname();
-  const orderedItems = useOrderedNavItems();
-  const visibleItems = variant === "top" ? orderedItems.filter((item) => topNavItemIds.has(item.id)) : orderedItems;
+  const items = useOrderedNavItems();
+  const strip = useRef<HTMLDivElement>(null);
+  const [edges, setEdges] = useState({ left: false, right: false });
+  const active = items.filter(item => isActivePath(pathname, item.href))
+    .sort((a,b) => b.href.length - a.href.length)[0];
 
-  return (
-    <nav
-      className={
-        variant === "top"
-          ? "atlas-nav"
-          : variant === "mobile"
-            ? "flex flex-wrap gap-2 pb-1"
-          : "grid gap-2"
+  useEffect(() => {
+    const row = strip.current!;
+    function measure() {
+      setEdges({ left: row.scrollLeft > 1, right: row.scrollWidth - row.clientWidth - row.scrollLeft > 1 });
+    }
+    function reveal() {
+      const link = row.querySelector<HTMLElement>("[aria-current]");
+      if (link && row.clientWidth && (link.offsetLeft < row.scrollLeft ||
+          link.offsetLeft + link.offsetWidth > row.scrollLeft + row.clientWidth)) {
+        row.scrollLeft = link.offsetLeft + (link.offsetWidth - row.clientWidth) / 2;
       }
-      aria-label="Primary navigation"
-    >
-      {visibleItems.map((item) => {
-        const Icon = item.icon;
-        const active = isActivePath(pathname, item.href);
+      measure();
+    }
+    const resize = new ResizeObserver(reveal);
+    resize.observe(row);
+    row.addEventListener("scroll", measure);
+    reveal();
+    return () => {
+      resize.disconnect();
+      row.removeEventListener("scroll", measure);
+    };
+  }, [active, items]);
 
-        return (
-          <Link
-            key={item.href}
-            href={item.href}
-            prefetch
-            title={collapsed && variant === "desktop" ? item.label : undefined}
-            aria-current={active ? "page" : undefined}
-            onClick={() => trackStudyAtlasEvent("navigation_click", { section: item.id, variant })}
-            className={`no-control-motion flex min-h-11 shrink-0 items-center rounded-full text-sm font-bold transition-colors duration-100 ${
-              collapsed && variant === "desktop"
-                ? "mx-auto h-12 w-12 justify-center px-0 py-0"
-                : variant === "top"
-                  ? "gap-2 px-3 py-2.5 text-sm"
-                  : "gap-3 px-4 py-3"
-            } ${
-              active
-                ? variant === "top"
-                  ? "bg-white text-[color:var(--foreground)] shadow-[0_10px_24px_rgba(40,69,68,0.07)] dark:bg-white dark:text-black dark:shadow-none"
-                  : "border border-white/65 bg-[var(--nav-active-bg)] text-[color:var(--foreground)] shadow-[0_10px_24px_rgba(40,69,68,0.08)] dark:border-white/12 dark:shadow-none"
-                : variant === "mobile" || variant === "top"
-                  ? variant === "top"
-                    ? "text-[color:var(--foreground-soft)] hover:bg-white/45 hover:text-[color:var(--foreground)] dark:hover:bg-white/10"
-                    : "border border-[color:var(--border-soft)] bg-[var(--nav-bg)] text-[color:var(--foreground-soft)] hover:bg-[var(--nav-active-bg)] hover:text-[color:var(--foreground)]"
-                  : "bg-[var(--nav-bg)] text-[color:var(--foreground-soft)] hover:bg-[var(--nav-active-bg)] hover:text-[color:var(--foreground)]"
-            }`}
-          >
-            <Icon className="h-4 w-4" strokeWidth={2.2} />
-            <span className={collapsed && variant === "desktop" ? "sr-only" : ""}>
-              {item.label}
-            </span>
+  function scroll(direction: number) {
+    const row = strip.current!;
+    row.scrollBy({ left: direction * row.clientWidth * .8 });
+  }
+  return (
+    <nav className="atlas-nav" aria-label="Primary navigation">
+      <button type="button" aria-label="Earlier destinations" disabled={!edges.left}
+        onClick={() => scroll(-1)}><ChevronLeft size={18}/></button>
+      <div ref={strip} className="atlas-links">
+        {items.map(({ id, href, label, icon: Icon }) => (
+          <Link key={id} href={href} aria-current={active?.id === id ? "page" : undefined}
+            onClick={() => trackStudyAtlasEvent("navigation_click", { section: id, variant: "top" })}
+            className="no-control-motion flex min-h-11 shrink-0 items-center justify-center gap-2 px-3 text-sm font-semibold transition-colors">
+            <Icon size={17} aria-hidden />
+            {label}
           </Link>
-        );
-      })}
+        ))}
+      </div>
+      <button type="button" aria-label="Later destinations" disabled={!edges.right}
+        onClick={() => scroll(1)}><ChevronRight size={18}/></button>
     </nav>
   );
 }

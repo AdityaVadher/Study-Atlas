@@ -1,17 +1,18 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Undo2, Redo2, Repeat2, Hand, Eraser, Check, X } from "lucide-react";
+import { Undo2, Redo2, Repeat2, Lasso, SlidersHorizontal, RectangleHorizontal, Circle, Minus, Pencil, Star, Hand, Eraser, Check, X } from "lucide-react";
 import {
   defaults,
   selectedInk,
+  type Shape,
   type Toolbox,
   type EraserMode,
   type Presets,
 } from "@/lib/ink-tools";
 import type { Stroke } from "@/lib/reader-types";
 
-export type Tool = Stroke["tool"] | "Scroll" | "Eraser";
+export type Tool = Stroke["tool"] | "Lasso" | "Scroll" | "Eraser";
 const palette = [
   "#19212e",
   "#526174",
@@ -63,6 +64,8 @@ export function InkBar({
   drawing,
   eraserMode,
   setEraserMode,
+  shape, setShape,
+  selectionControls,
   cyclePen,
   undo,
   redo,
@@ -74,16 +77,23 @@ export function InkBar({
   drawing: boolean;
   eraserMode: EraserMode;
   setEraserMode: (mode: EraserMode) => void;
+  shape: Shape;
+  setShape: (s: Shape) => void;
+  selectionControls: React.ReactNode;
   cyclePen?: () => void;
   undo?: () => void;
   redo?: () => void;
 }) {
   const brush = tool === "Pen" || tool === "Highlight" ? tool : null;
-  const [panel, setPanel] = useState<"width" | "colour" | null>(null);
+  const [panel, setPanel] = useState<"width" | "colour" | "options" | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const active = styles[brush ?? "Pen"];
   const ink = selectedInk(active);
   const pen = brush === "Pen";
+  const favourites = active.favourites ?? [];
+  const pair = active.colour * 3 + active.width;
+  const modes = { Freehand: Pencil, Line: Minus, Rectangle: RectangleHorizontal, Ellipse: Circle };
+  const Options = pen && shape !== "Freehand" ? modes[shape] : SlidersHorizontal;
   useEffect(() => {
     if (!panel) return;
     const outside = (e: PointerEvent) => {
@@ -122,7 +132,7 @@ export function InkBar({
       className="relative w-full border-t border-[var(--border-soft)] pt-1"
     >
       <div className="flex flex-wrap justify-center gap-y-1 sm:gap-x-3 items-center">
-        <div className="flex items-center">
+        <div className="flex max-w-full items-center">
           <button
             className={keyClass}
             title="Undo"
@@ -142,7 +152,7 @@ export function InkBar({
             <Redo2 size={20} />
           </button>
           <span className="hidden sm:block h-6 border-l border-current/15 mx-2" />
-          {(["Scroll", "Pen", "Highlight", "Eraser"] as const).map((t) => (
+          {(["Scroll", "Pen", "Highlight", "Eraser", "Lasso"] as const).map((t) => (
             <button
               key={t}
               type="button"
@@ -159,7 +169,7 @@ export function InkBar({
                 setPanel(null);
               }}
             >
-              {t === "Scroll" ? (
+              {t === "Lasso" ? <Lasso size={22}/> : t === "Scroll" ? (
                 <Hand size={22} />
               ) : t === "Eraser" ? (
                 <Eraser size={23} />
@@ -174,7 +184,7 @@ export function InkBar({
             <Repeat2 size={22} />
           </button>
         </div>
-        {tool === "Eraser" ? (
+        {tool === "Lasso" ? selectionControls : tool === "Eraser" ? (
           <div role="group" aria-label="Eraser mode" className="flex items-center gap-1 text-sm">
             {(["Stroke", "Precision"] as const).map((mode) => (
               <button key={mode} type="button" disabled={drawing}
@@ -239,6 +249,12 @@ export function InkBar({
                 </span>
               </button>
             ))}
+            <button type="button" aria-label="Ink options" title="Shapes, favourites and input"
+              aria-expanded={panel === "options"} disabled={drawing}
+              className={keyClass + (pen && shape !== "Freehand" ? " bg-sky-500/15 text-sky-600" : "")}
+              onClick={() => setPanel(panel === "options" ? null : "options")}>
+              <Options size={20}/>
+            </button>
           </div>
         )}
       </div>
@@ -249,7 +265,7 @@ export function InkBar({
           className="absolute top-full z-20 left-1/2 -translate-x-1/2 mt-2 w-full max-w-xs rounded-2xl border border-[var(--border-soft)] bg-[var(--panel-strong)] shadow-xl backdrop-blur-xl p-3 grid gap-2 max-h-[45dvh] overflow-auto"
         >
           <div className="flex items-center justify-between text-sm font-semibold">
-            {brush} {panel === "width" ? "thickness" : "colour"}
+            {brush} {panel === "options" ? "options" : panel === "width" ? "thickness" : "colour"}
             <button
               className={keyClass}
               aria-label="Close preset"
@@ -258,7 +274,46 @@ export function InkBar({
               <X size={18} />
             </button>
           </div>
-          {panel === "width" ? (
+          {panel === "options" ? <>
+            {pen && <div className="grid grid-cols-4 gap-1">
+              {(Object.keys(modes) as Shape[]).map(name => {
+                const Icon = modes[name];
+                return <button type="button" key={name} aria-pressed={shape === name}
+                  className="grid justify-items-center gap-1 rounded-lg py-2 text-xs aria-pressed:bg-[var(--accent-soft)]"
+                  onClick={() => { setShape(name); setPanel(null); }}>
+                  <Icon size={20}/>{name}
+                </button>;
+              })}
+            </div>}
+            <button type="button" className="flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm bg-[var(--accent-soft)]"
+              onClick={() => change({ favourites: favourites.includes(pair)
+                ? favourites.filter(n => n !== pair) : [...favourites, pair] })}>
+              <Star size={17} fill={favourites.includes(pair) ? "currentColor" : "none"}/>
+              {favourites.includes(pair) ? "Remove favourite" : "Save favourite"}
+            </button>
+            {favourites.length > 0 && <div className="flex flex-wrap">
+              {favourites.map((n,i) => {
+                const colour = Math.floor(n/3), width = n%3;
+                return <button key={n} className={keyClass + " aria-pressed:bg-current/10"} aria-label={"Favourite "+(i+1)}
+                  title={"Colour "+(colour+1)+" · "+active.widths[width]} aria-pressed={pair === n}
+                  onClick={() => { change({colour,width}); setPanel(null); }}>
+                  <svg width="36" height="24" aria-hidden="true">
+                    <path d="M9 14 27 10" stroke={active.colours[colour]} strokeLinecap="round"
+                      strokeWidth={active.widths[width]*(pen ? 1.3 : .43)}/>
+                  </svg>
+                </button>;
+              })}
+            </div>}
+            {pen && <div className="border-t border-[var(--border-soft)] pt-1 text-sm">
+              {(["pressure","smoothing","penOnly"] as const).map(key =>
+                <label key={key} className="flex min-h-10 items-center justify-between">
+                  {{pressure:"Pen pressure", smoothing:"Smooth strokes", penOnly:"Ignore finger drawing"}[key]}
+                  <input type="checkbox" className="size-5" checked={active[key] ?? key !== "penOnly"}
+                    onChange={e => change({[key]:e.target.checked})}/>
+                </label>)}
+              <small>Use two fingers to pan or pinch to zoom.</small>
+            </div>}
+          </> : panel === "width" ? (
             <>
               <svg
                 viewBox="0 0 240 58"
