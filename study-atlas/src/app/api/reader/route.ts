@@ -31,6 +31,8 @@ const schema = z.discriminatedUnion("action", [
       .array(
         z.object({
           tool: z.enum(["Pen", "Highlight"]),
+          colour: z.string().regex(/^#[a-fA-F0-9]{6}$/).optional(),
+          width: z.number().min(0.5).max(48).optional(),
           points: z
             .array(z.tuple([coordinate, coordinate]))
             .min(1)

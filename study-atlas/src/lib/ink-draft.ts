@@ -9,12 +9,14 @@ export function sameInk(a: Stroke[], b: Stroke[]) {
     a.every(
       (stroke, i) =>
         stroke.tool === b[i].tool &&
+        stroke.colour === b[i].colour &&
+        stroke.width === b[i].width &&
         JSON.stringify(stroke.points) === JSON.stringify(b[i].points),
     )
   );
 }
 
-// Undo removes strokes from the end. Only merge when both edits preserved the common base.
+// Erasing or undoing can change the base. Only merge when both edits preserved the common base.
 export function combineInk(draft: InkDraft, cloud: InkSnapshot) {
   const base = draft.base.value;
   if (

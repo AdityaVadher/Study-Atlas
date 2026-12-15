@@ -12,7 +12,12 @@ export type DocumentInfo = {
   pages: number;
   published: boolean;
 };
-export type Stroke = { tool: "Pen" | "Highlight"; points: [number, number][] };
+export type Stroke = {
+  tool: "Pen" | "Highlight";
+  colour?: string;
+  width?: number;
+  points: [number, number][];
+};
 export function solvedQuestion(q: Question, solved: Set<string>) {
   return q.cards.length > 0 && q.cards.every((id) => solved.has(id));
 }

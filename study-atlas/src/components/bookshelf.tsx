@@ -1,3 +1,4 @@
+import { ResumeNote } from "./reading-position";
 import Link from "next/link";
 import { documents, paperProgress, questionHref } from "@/lib/reader";
 import { solvedQuestion } from "@/lib/reader-types";
@@ -8,15 +9,19 @@ export async function Bookshelf({
   admin,
   notes = false,
   query = "",
+  kind = "",
 }: {
   userId: string;
   admin: boolean;
   notes?: boolean;
   query?: string;
+  kind?: string;
 }) {
   const docs = (await documents(userId)).filter(
     (doc) =>
-      (["Module", "Samsung Notes"].includes(doc.kind) === notes || !!query) &&
+      (["Module", "Samsung Notes"].includes(doc.kind) === notes ||
+        (!notes && !!query)) &&
+      (!kind || doc.kind === kind) &&
       [doc.title, doc.kind, ...doc.questions.map((q) => q.label)]
         .join(" ")
         .toLowerCase()
@@ -35,10 +40,41 @@ export async function Bookshelf({
             : "Past papers, MTPs and RTPs. A question counts when every linked card has earned Good or Easy. Manual completion is separate."}
         </p>
       </div>
-      {!query && <ReaderUpload admin={admin} notes={notes} />}
+      {notes && (
+        <form
+          action="/study/notes"
+          className="flex flex-wrap gap-2"
+          key={JSON.stringify([query, kind])}
+        >
+          <input
+            aria-label="Find notes"
+            className="rounded-xl min-w-0 basis-48 grow border border-current/20 px-3 min-h-11"
+            name="find"
+            defaultValue={query}
+            placeholder="Find a PDF by title"
+          />
+          <select
+            aria-label="PDF type"
+            name="kind"
+            defaultValue={kind}
+            className="tool"
+          >
+            <option value="">All PDFs</option>
+            <option value="Module">Modules</option>
+            <option value="Samsung Notes">Samsung Notes</option>
+          </select>
+          <button className="action">Find</button>
+          {(query || kind) && (
+            <Link className="tool" href="/study/notes">
+              Clear
+            </Link>
+          )}
+        </form>
+      )}
+      {(notes || !query) && <ReaderUpload admin={admin} notes={notes} />}
       {!docs.length ? (
         <p className="subtle">
-          {query
+          {query || kind
             ? "No matching reader PDFs."
             : notes
               ? "Add your first PDF to begin annotating."
@@ -65,6 +101,9 @@ export async function Bookshelf({
                     {d.title} ↗
                   </Link>
                 </h2>
+                {!paper && (
+                  <ResumeNote owner={userId} id={d.id} pages={d.pages} />
+                )}
                 {paper && (
                   <>
                     {d.questions.length ? (

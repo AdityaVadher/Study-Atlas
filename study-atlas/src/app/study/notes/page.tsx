@@ -22,7 +22,14 @@ export const metadata: Metadata = {
   },
 };
 
-export default async function NotesPage() {
+export default async function NotesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ find?: string; kind?: string }>;
+}) {
+  const params = await searchParams;
+  const query = typeof params.find === "string" ? params.find.trim() : "";
+  const kind = params.kind === "Module" || params.kind === "Samsung Notes" ? params.kind : "";
   const user = await getCurrentAccountUser();
 
   if (!user) {
@@ -41,7 +48,7 @@ export default async function NotesPage() {
       badge={data.llm.connected ? `${activeProvider} ready · ${data.llm.model}` : "Local mode"}
     >
       <StudyTabs />
-      <Bookshelf userId={user.id} admin={isAdminUser(user)} notes />
+      <Bookshelf userId={user.id} admin={isAdminUser(user)} query={query} kind={kind} notes />
       <NotesWorkspace guides={data.guides} lectureNotes={data.lectureNotes} />
 
       <details className="group min-w-0 rounded-[1.25rem] border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] shadow-[0_16px_45px_var(--shadow-color)]">

@@ -1,4 +1,15 @@
 "use client";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { InkBar, type Tool } from "./ink-bar";
+import { PageMarks, readingKey } from "./reading-position";
+import {
+  defaults,
+  loadTools,
+  selectedInk,
+  type Toolbox,
+  paint,
+  hitStroke,
+} from "@/lib/ink-tools";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PointerEvent } from "react";
@@ -24,12 +35,21 @@ type Props = {
   question?: string;
   top?: number;
 };
-type Tool = Stroke["tool"] | "Scroll";
 export function Reader({ owner, id, pages, start, question, top }: Props) {
   const [pdf, setPdf] = useState<PDFDocumentProxy>();
   const [error, setError] = useState("");
   const [page, setPage] = useState(start);
-  const [tool, setTool] = useState<Tool>("Scroll");
+  const [tool, setTool] = useState<Tool>("Pen");
+  const [styles, updateStyles] = useState<Toolbox>(defaults);
+  const prefs = "study-atlas:brushes:" + owner;
+  function setStyles(next: Toolbox) {
+    updateStyles(next);
+    try {
+      localStorage.setItem(prefs, JSON.stringify(next));
+    } catch {
+      /* In-memory presets remain usable. */
+    }
+  }
   const [zoom, setZoom] = useState(100);
   useEffect(() => {
     let stopped = false,
@@ -60,7 +80,10 @@ export function Reader({ owner, id, pages, start, question, top }: Props) {
           const draftKey = Object.keys(localStorage).find((key) =>
             key.startsWith(prefix),
           );
-          const pendingPage = Number(draftKey?.slice(prefix.length));
+          const pendingPage = Number(
+            draftKey?.slice(prefix.length) ??
+              localStorage.getItem(readingKey(owner, id)),
+          );
           if (
             Number.isInteger(pendingPage) &&
             pendingPage >= 1 &&
@@ -71,6 +94,7 @@ export function Reader({ owner, id, pages, start, question, top }: Props) {
           /* The requested page still opens when storage is disabled. */
         }
       }
+      updateStyles(loadTools(prefs));
       setPdf(document);
     }
     open().catch(() =>
@@ -80,7 +104,7 @@ export function Reader({ owner, id, pages, start, question, top }: Props) {
       stopped = true;
       void document?.destroy();
     };
-  }, [id, owner, pages, question]);
+  }, [id, owner, pages, question, prefs]);
   if (!pdf) return <p role="status">{error || "Opening PDF…"}</p>;
   return (
     <Page
@@ -94,6 +118,8 @@ export function Reader({ owner, id, pages, start, question, top }: Props) {
         setPage,
         tool,
         setTool,
+        styles,
+        setStyles,
         zoom,
         setZoom,
       }}
@@ -112,6 +138,8 @@ function Page({
   setPage,
   tool,
   setTool,
+  styles,
+  setStyles,
   zoom,
   setZoom,
   question,
@@ -124,12 +152,21 @@ function Page({
   pages: number;
   setPage: (n: number) => void;
   tool: Tool;
+  styles: Toolbox;
+  setStyles: (next: Toolbox) => void;
   setTool: (t: Tool) => void;
   zoom: number;
   setZoom: (n: number) => void;
   question?: string;
   top?: number;
 }) {
+  const pan = useRef<{ pointer: number; x: number; y: number } | null>(null);
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const history = useRef<{ past: Stroke[][]; future: Stroke[][] }>({
+    past: [],
+    future: [],
+  });
+  const brush = tool === "Pen" || tool === "Highlight" ? tool : null;
   const canvas = useRef<HTMLCanvasElement>(null);
   const marker = useRef<HTMLDivElement>(null);
   const draft = useRef<SVGPolylineElement>(null);
@@ -340,6 +377,33 @@ function Page({
     [backUp],
   );
 
+  const [hasPast, setHasPast] = useState(false);
+  const record = useCallback(
+    (next: Stroke[]) => {
+      history.current.past.push(latest.current);
+      if (history.current.past.length > 100) history.current.past.shift();
+      history.current.future = [];
+      setHasPast(true);
+      edit(next);
+    },
+    [edit],
+  );
+  const [canRedo, setCanRedo] = useState(false);
+  const restore = useCallback(
+    (redo: boolean) => {
+      const { past, future } = history.current;
+      const current = latest.current;
+      const next = redo
+        ? future.pop()
+        : (past.pop() ?? (current.length ? current.slice(0, -1) : undefined));
+      if (!next) return;
+      (redo ? past : future).push(current);
+      setHasPast(past.length > 0);
+      setCanRedo(future.length > 0);
+      edit(next);
+    },
+    [edit],
+  );
   function resolveConflict(cloud: InkSnapshot) {
     const merged = combineInk(
       { base: baseInk.current, value: latest.current },
@@ -352,6 +416,9 @@ function Page({
       )
     )
       return;
+    history.current = { past: [], future: [] };
+    setCanRedo(false);
+    setHasPast(false);
     baseInk.current = cloud;
     setConflict(null);
     edit(merged ?? latest.current);
@@ -365,7 +432,6 @@ function Page({
         writing.current ||
         e.repeat ||
         e.isComposing ||
-        e.shiftKey ||
         e.altKey ||
         document.querySelector("dialog[open]")
       )
@@ -377,13 +443,14 @@ function Page({
       )
         return;
       if (e.ctrlKey || e.metaKey) {
-        if (e.key.toLowerCase() === "z" && !saving && lines.length) {
+        const key = e.key.toLowerCase();
+        if ((key === "z" || key === "y") && !saving) {
           e.preventDefault();
-          edit(lines.slice(0, -1));
+          restore(key === "y" || e.shiftKey);
         }
         return;
       }
-      if (dirty || zoom > 100) return;
+      if (dirty || zoom > 100 || e.shiftKey) return;
       const next =
         page + (e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0);
       if (next !== page && next >= 1 && next <= pages) {
@@ -404,15 +471,28 @@ function Page({
     pages,
     setPage,
     conflict,
-    edit,
+    restore,
   ]);
   function move(e: PointerEvent<SVGSVGElement>) {
+    const drag = pan.current;
+    if (drag && drag.pointer === e.pointerId && viewportRef.current) {
+      const container = viewportRef.current;
+      const before = container.scrollTop;
+      container.scrollBy(drag.x - e.clientX, drag.y - e.clientY);
+      const remaining = drag.y - e.clientY - (container.scrollTop - before);
+      if (Math.abs(remaining) > 1) window.scrollBy(0, remaining);
+      drag.x = e.clientX;
+      drag.y = e.clientY;
+      return;
+    }
     const active = writing.current;
     if (!active || e.pointerId !== active.pointer) return;
     const r = e.currentTarget.getBoundingClientRect();
     const unit = (v: number) => Math.max(0, Math.min(1, v));
     const x = unit((e.clientX - r.left) / r.width),
       y = unit((e.clientY - r.top) / r.height);
+    const last = active.stroke.points.at(-1);
+    if (last && last[0] === x && last[1] === y) return;
     active.stroke.points.push([x, y]);
     const point = e.currentTarget.createSVGPoint();
     point.x = x * 1000;
@@ -420,27 +500,29 @@ function Page({
     draft.current!.points.appendItem(point);
   }
   function finish(e: PointerEvent<SVGSVGElement>) {
+    if (pan.current?.pointer === e.pointerId) pan.current = null;
     const active = writing.current;
     if (!active || active.pointer !== e.pointerId) return;
+    if (e.type === "pointerup") move(e);
+    if (active.stroke.points.length === 1)
+      active.stroke.points.push(active.stroke.points[0]);
     writing.current = null;
     setDrawing(false);
     draft.current!.points.clear();
-    edit([...latest.current, active.stroke]);
+    setCanRedo(false);
+    record([...latest.current, active.stroke]);
   }
-  const paint = (t: Tool) => ({
-    stroke: t === "Pen" ? "#003e91" : "#ffdc00",
-    strokeWidth: t === "Pen" ? 2.4 : 20,
-    opacity: t === "Pen" ? 1 : 0.38,
-  });
   return (
     <section data-ink-busy={dirty || drawing} className="min-w-0">
-      <div className="surface sticky top-0 z-10 flex flex-wrap items-center gap-2 !p-3">
+      <div className="surface sticky top-0 z-20 flex flex-wrap items-center gap-1 !p-2 backdrop-blur-xl [&>button[aria-label]]:!px-0 [&>button[aria-label]]:size-11 [&>select]:!px-2">
         <button
+          aria-label="Previous"
+          title="Previous"
           className="tool"
           disabled={page === 1 || dirty || drawing}
           onClick={() => setPage(page - 1)}
         >
-          Previous
+          <ChevronLeft size={18} />
         </button>
         <select
           aria-label="Page"
@@ -455,29 +537,20 @@ function Page({
           ))}
         </select>
         <button
+          aria-label="Next"
+          title="Next"
           className="tool"
           disabled={page === pages || dirty || drawing}
           onClick={() => setPage(page + 1)}
         >
-          Next
+          <ChevronRight size={18} />
         </button>
-        {(["Scroll", "Pen", "Highlight"] as const).map((t) => (
-          <button
-            key={t}
-            className="tool"
-            aria-pressed={t === tool}
-            onClick={() => setTool(t)}
-          >
-            {t}
-          </button>
-        ))}
-        <button
-          className="tool"
-          disabled={!lines.length || saving || !!conflict || drawing}
-          onClick={() => edit(lines.slice(0, -1))}
-        >
-          Undo
-        </button>
+        {ready && (
+          <PageMarks
+            {...{ owner, id, pages, page, setPage }}
+            locked={dirty || drawing}
+          />
+        )}
         <select
           aria-label="Zoom"
           value={zoom}
@@ -489,11 +562,27 @@ function Page({
             </option>
           ))}
         </select>
-        <small role="status">
+        <small
+          role="status"
+          className="ml-auto min-w-[4.6em] text-right max-sm:!text-[11px]"
+        >
           {conflict
             ? "Another device edited this page. Your edits are shown."
             : message}
         </small>
+        <InkBar
+          {...{ tool, setTool, styles, setStyles, drawing }}
+          undo={
+            (!lines.length && !hasPast) || saving || conflict || drawing
+              ? undefined
+              : () => restore(false)
+          }
+          redo={
+            !canRedo || saving || conflict || drawing
+              ? undefined
+              : () => restore(true)
+          }
+        />
         {!backedUp && (
           <small role="alert">
             Device backup unavailable. Keep this page open until saved.
@@ -513,8 +602,12 @@ function Page({
                   window.confirm(
                     "Discard local edits and load the other device’s copy?",
                   )
-                )
+                ) {
+                  history.current = { past: [], future: [] };
+                  setCanRedo(false);
+                  setHasPast(false);
                   accept(conflict);
+                }
               }}
             >
               Use other copy
@@ -547,7 +640,10 @@ function Page({
           </button>
         )}
       </div>
-      <div className="overflow-auto max-h-[75dvh] mt-3 rounded-xl bg-slate-500/15">
+      <div
+        ref={viewportRef}
+        className="overflow-auto max-h-[75dvh] mt-3 rounded-xl bg-slate-500/15"
+      >
         <div className="relative mx-auto" style={{ width: zoom + "%" }}>
           <canvas ref={canvas} className="block w-full" />
           {question && (
@@ -570,19 +666,41 @@ function Page({
             strokeLinejoin="round"
             style={{ touchAction: tool === "Scroll" ? "auto" : "none" }}
             onPointerDown={(e) => {
-              if (
-                !ready ||
-                conflict ||
-                writing.current ||
-                tool === "Scroll" ||
-                e.pointerType === "touch"
-              )
+              if (!ready || conflict || writing.current || tool === "Scroll")
                 return;
+              if (e.pointerType === "touch") {
+                if (!pan.current) {
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                  pan.current = {
+                    pointer: e.pointerId,
+                    x: e.clientX,
+                    y: e.clientY,
+                  };
+                }
+                return;
+              }
+              pan.current = null;
+              if (tool === "Eraser" || e.button === 5) {
+                const rect = e.currentTarget.getBoundingClientRect();
+                const index = hitStroke(
+                  latest.current,
+                  e.clientX - rect.left,
+                  e.clientY - rect.top,
+                  rect.width,
+                  rect.height,
+                );
+                if (index !== -1) {
+                  setCanRedo(false);
+                  record(latest.current.filter((_, i) => i !== index));
+                }
+                return;
+              }
+              if (e.button !== 0) return;
               e.currentTarget.setPointerCapture(e.pointerId);
               setDrawing(true);
               writing.current = {
                 pointer: e.pointerId,
-                stroke: { tool, points: [] },
+                stroke: { tool, ...selectedInk(styles[tool]), points: [] },
               };
               move(e);
             }}
@@ -594,19 +712,27 @@ function Page({
             {lines.map((line, i) => (
               <polyline
                 key={i}
-                {...paint(line.tool)}
+                {...paint(line)}
                 points={line.points
                   .map(([x, y]) => x * 1000 + "," + y * 1000)
                   .join(" ")}
               />
             ))}
-            <polyline ref={draft} {...paint(tool)} />
+            <polyline
+              ref={draft}
+              {...paint({
+                tool: brush ?? "Pen",
+                ...selectedInk(styles[brush ?? "Pen"]),
+              })}
+            />
           </svg>
         </div>
       </div>
       <p className="subtle mt-2">
-        Use a pen or mouse to write. Switch to Scroll to pan with a finger. Wait
-        for Saved before leaving.
+        Tap the selected colour or stroke again to customise it. Write with a
+        stylus or mouse and scroll with a finger. Tap a stroke with the eraser
+        to remove it. Bookmarks stay on this device. Wait for Saved before
+        leaving.
       </p>
     </section>
   );
