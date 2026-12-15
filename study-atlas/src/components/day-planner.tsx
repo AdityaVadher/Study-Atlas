@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Star, Trash2 } from "lucide-react";
+import { ChevronDown, Star, Trash2 } from "lucide-react";
 import type { StudyDayRecord, StudyTaskRecord } from "@/lib/types";
 
 type Day = StudyDayRecord & { openIds?: string[] };
@@ -23,13 +23,18 @@ export function DayPlanner({
   const [pending, transition] = useTransition();
   const [error, setError] = useState("");
   const [remove, setRemove] = useState("");
+  const [expanded, setExpanded] = useState(false);
   const busy = saving || pending;
   const selected = days.find((day) => day.date === date);
   const rows = days
     .flatMap((day) =>
       day.tasks
         .filter((task) => !day.openIds || day.openIds.includes(task.id))
-        .map((task) => ({ day, task })),
+        .map((task) => ({
+          day,
+          task,
+          carried: day.date !== date || Boolean(task.carriedFromDate),
+        })),
     )
     .sort(
       (a, b) =>
@@ -37,6 +42,9 @@ export function DayPlanner({
         Number(b.task.priority === "important") -
           Number(a.task.priority === "important"),
     );
+  const carried = rows.filter((row) => row.carried);
+  const scheduled = rows.filter((row) => !row.carried);
+
   useEffect(() => {
     const timer = setTimeout(
       () => router.refresh(),
@@ -84,6 +92,85 @@ export function DayPlanner({
       setSaving(false);
     }
   }
+  function renderTask({ day, task, carried }: (typeof rows)[number]) {
+    const key = day.date + task.id;
+    const change = (patch: Partial<StudyTaskRecord>) =>
+      save(
+        day,
+        day.tasks.map((t) => (t.id === task.id ? { ...t, ...patch } : t)),
+      );
+    const important = task.priority === "important";
+    return (
+      <div
+        key={key}
+        className="flex items-center gap-1 border-b border-current/10 py-1"
+      >
+        <label className="flex items-center gap-3 min-w-0 flex-1 min-h-11 cursor-pointer">
+          <input
+            type="checkbox"
+            className="size-5 shrink-0"
+            checked={task.completed}
+            onChange={() => change({ completed: !task.completed })}
+          />
+          <span className="min-w-0 [overflow-wrap:anywhere]">
+            <span
+              className={
+                task.completed
+                  ? "line-through opacity-60"
+                  : important
+                    ? "font-bold"
+                    : ""
+              }
+            >
+              {task.text}
+            </span>
+            {carried && (
+              <small className="block">
+                Carried from {task.carriedFromDate ?? day.date}
+              </small>
+            )}
+          </span>
+        </label>
+        <button
+          aria-label={"Prioritise " + task.text}
+          aria-pressed={important}
+          className="size-11 shrink-0 grid place-items-center"
+          onClick={() =>
+            change({ priority: important ? "normal" : "important" })
+          }
+        >
+          <Star size={18} fill={important ? "currentColor" : "none"} />
+        </button>
+        {remove === key ? (
+          <>
+            <button
+              className="tool"
+              onClick={() =>
+                save(
+                  day,
+                  day.tasks.filter((t) => t.id !== task.id),
+                )
+              }
+            >
+              Delete
+            </button>
+            <button className="tool" onClick={() => setRemove("")}>
+              Cancel
+            </button>
+          </>
+        ) : (
+          <button
+            className="size-11 shrink-0 grid place-items-center"
+            aria-label={"Remove " + task.text}
+            onClick={() => setRemove(key)}
+          >
+            <Trash2 size={17} />
+          </button>
+        )}
+      </div>
+    );
+  }
+
   return (
     <section className="grid min-w-0 gap-3">
       <div className="flex flex-wrap justify-between gap-2 items-center">
@@ -131,84 +218,28 @@ export function DayPlanner({
             Add task
           </button>
         </form>
-        {rows.map(({ day, task }) => {
-          const key = day.date + task.id;
-          const change = (patch: Partial<StudyTaskRecord>) =>
-            save(
-              day,
-              day.tasks.map((t) => (t.id === task.id ? { ...t, ...patch } : t)),
-            );
-          const important = task.priority === "important";
-          return (
-            <div
-              key={key}
-              className="flex items-center gap-1 border-b border-current/10 py-1"
+        {scheduled.map(renderTask)}
+        {carried.length > 0 && (
+          <>
+            <button
+              type="button"
+              aria-expanded={expanded}
+              className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl bg-[var(--accent-soft)] px-3 text-sm font-semibold"
+              onClick={() => {
+                setExpanded(!expanded);
+                setRemove("");
+              }}
             >
-              <label className="flex items-center gap-3 min-w-0 flex-1 min-h-11 cursor-pointer">
-                <input
-                  type="checkbox"
-                  className="size-5 shrink-0"
-                  checked={task.completed}
-                  onChange={() => change({ completed: !task.completed })}
-                />
-                <span className="min-w-0 [overflow-wrap:anywhere]">
-                  <span
-                    className={
-                      task.completed
-                        ? "line-through opacity-60"
-                        : important
-                          ? "font-bold"
-                          : ""
-                    }
-                  >
-                    {task.text}
-                  </span>
-                  {(day.date !== date || task.carriedFromDate) && (
-                    <small className="block">
-                      Carried from {task.carriedFromDate ?? day.date}
-                    </small>
-                  )}
-                </span>
-              </label>
-              <button
-                aria-label={"Prioritise " + task.text}
-                aria-pressed={important}
-                className="size-11 shrink-0 grid place-items-center"
-                onClick={() =>
-                  change({ priority: important ? "normal" : "important" })
-                }
-              >
-                <Star size={18} fill={important ? "currentColor" : "none"} />
-              </button>
-              {remove === key ? (
-                <>
-                  <button
-                    className="tool"
-                    onClick={() =>
-                      save(
-                        day,
-                        day.tasks.filter((t) => t.id !== task.id),
-                      )
-                    }
-                  >
-                    Delete
-                  </button>
-                  <button className="tool" onClick={() => setRemove("")}>
-                    Cancel
-                  </button>
-                </>
-              ) : (
-                <button
-                  className="size-11 shrink-0 grid place-items-center"
-                  aria-label={"Remove " + task.text}
-                  onClick={() => setRemove(key)}
-                >
-                  <Trash2 size={17} />
-                </button>
-              )}
-            </div>
-          );
-        })}
+              Carried over ({carried.length})
+              <ChevronDown
+                size={18}
+                aria-hidden="true"
+                className={expanded ? "rotate-180" : ""}
+              />
+            </button>
+            {expanded && carried.map(renderTask)}
+          </>
+        )}
       </fieldset>
       {error && <p role="alert">{error}</p>}
       <small>
