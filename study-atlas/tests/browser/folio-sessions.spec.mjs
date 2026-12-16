@@ -47,7 +47,7 @@ test("review switches subjects without losing a revealed card or rating another 
     await page.evaluate(() => document.fonts.ready);
     await page.locator(".recall-paper").evaluate(async el => {
       const img = new Image();
-      img.src = getComputedStyle(el).backgroundImage.slice(5, -2);
+      img.src = getComputedStyle(el).getPropertyValue("--study-art").trim().replace(/^url\(["']?|["']?\)$/g, "");
       await img.decode();
     });
     await page.screenshot({ path: dir + "/" + name + ".png", animations: "disabled",

@@ -1,46 +1,41 @@
 import Image from "next/image";
+import type { CSSProperties } from "react";
+import { allStudySubjects, type StudySubject } from "@/lib/study-subjects";
 
-// Only the user's actual subjects become shortcuts. Recognise the Final kit's
-// long labels as well as codes from imported decks; keep custom names intact.
-const papers = [
-  { code: "AFM", match: /^(afm|advanced financial management)$/i, icon: "chart-line-up", wash: "#ffe6b7" },
-  { code: "FR", match: /^(fr|financial reporting)$/i, icon: "book-open", wash: "#ccddff" },
-  { code: "Audit", match: /^(audit|advanced auditing(, assurance and professional ethics)?)$/i, icon: "magnifying-glass", wash: "#eedbfd" },
-  { code: "DT", match: /^(dt|direct tax( laws( and international taxation)?)?)$/i, icon: "scales", wash: "#d9efcc" },
-  { code: "IDT", match: /^(idt|indirect tax( laws)?)$/i, icon: "receipt", wash: "#ffe4df" },
-  { code: "IBS", match: /^(ibs|integrated business solutions)$/i, icon: "briefcase", wash: "#fff6cb" },
-];
-
-export function reviewPaper(subject: string) {
-  const known = papers.find(paper => paper.match.test(subject));
-  if (known) return known;
-  const index = Array.from(subject).reduce((sum, ch) => (sum * 31 + ch.charCodeAt(0)) % papers.length, 0);
-  return { ...papers[index], code: subject };
+export function studyPaperStyle(subject?: StudySubject): CSSProperties {
+  return {
+    "--study-wash": subject?.wash ?? "var(--study-neutral)",
+    "--study-art": `url(/recall/${subject?.icon ?? "book-open"}.webp)`,
+  } as CSSProperties;
 }
 
-export function ReviewSubjects({ subjects, selected, onSelect }: {
-  subjects: string[];
+export function SubjectReset({ selected, clear, disabled = false }: { selected?: StudySubject; clear: () => void; disabled?: boolean }) {
+  return selected
+    ? <button className="study-clear" type="button" onClick={clear} disabled={disabled}>Show all subjects</button>
+    : <span className="study-all-label">All subjects</span>;
+}
+
+export function ReviewSubjects({ subjects, selected, onSelect, disabled = false }: {
+  subjects: StudySubject[];
   selected: string;
   onSelect: (subject: string) => void;
+  disabled?: boolean;
 }) {
-  if (subjects.length < 2) return null;
-  const labels = subjects.map(name => {
-    const rank = papers.findIndex(p => p.match.test(name));
-    return { name, ...reviewPaper(name), order: rank < 0 ? papers.length : rank };
-  }).sort((a, b) => a.order - b.order);
+  if (!subjects.length) return null;
   return (
     <div className="recall-subjects" role="group" aria-label="Switch subject">
-      {labels.map(({ name, icon, code }, i) => (
-        <button key={name} type="button" aria-pressed={selected === name}
+      {subjects.map(({ key, name, icon, code }, i) => (
+        <button key={key} type="button" aria-pressed={selected === key}
           title={name} aria-label={code === name ? name : code + " · " + name}
-          onClick={() => onSelect(name)}
+          disabled={disabled}
+          onClick={() => onSelect(selected === key ? allStudySubjects : key)}
           onKeyDown={event => {
-            const n = labels.length;
+            const n = subjects.length;
             const next = ({ ArrowLeft: (i + n - 1) % n, ArrowRight: (i + 1) % n,
               Home: 0, End: n - 1 } as Record<string, number>)[event.key];
             if (next === undefined) return;
             event.preventDefault();
-            onSelect(labels[next].name);
+            onSelect(subjects[next].key);
             event.currentTarget.parentElement?.querySelectorAll("button")[next]?.focus();
           }}>
           <Image alt="" src={`/recall/${icon}.svg`} width={23} height={23} unoptimized />

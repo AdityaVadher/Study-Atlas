@@ -2,7 +2,8 @@
 
 import "./folio-session.css";
 import "./review-paper.css";
-import { ReviewSubjects, reviewPaper } from "./review-subjects";
+import { ReviewSubjects, SubjectReset, studyPaperStyle } from "./review-subjects";
+import { allStudySubjects, studySubjectKey, studySubjectOptions } from "@/lib/study-subjects";
 import { SlidersHorizontal, Tags } from "lucide-react";
 
 import { formatDistanceToNow } from "date-fns";
@@ -71,7 +72,11 @@ const rankMeta: Record<CardRank, { label: string; hint: string }> = {
   },
 };
 
-export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;links:Record<string,{href:string;label:string}[]> }) {
+export function FlashcardsStudio({ data, links, configuredSubjects }: {
+  data: FlashcardsPageData;
+  links: Record<string, { href: string; label: string }[]>;
+  configuredSubjects?: string[];
+}) {
   function references(id:string){
     return links[id]?.map(ref=><a key={ref.href} className="tool mt-2" href={ref.href} target="_blank" rel="noopener">Open paper · {ref.label} ↗</a>);
   }
@@ -81,7 +86,7 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
   const longPressOpenedEditor = useRef(false);
   const [mode, setMode] = useState<"manage" | "study">(data.allCards.length ? "study" : "manage");
   const [rankFilter, setRankFilter] = useState<CardRank | "all">("all");
-  const [studySubject, setStudySubject] = useState("all");
+  const [studySubject, setStudySubject] = useState(allStudySubjects);
   const [studyDeck, setStudyDeck] = useState("all");
   const [practice, setPractice] = useState(false);
   const [manageLimit, setManageLimit] = useState(MANAGE_PAGE_SIZE);
@@ -123,18 +128,22 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
   );
   const cardSubject = (card: StudyCardRecord) =>
     card.subjectName?.trim() || card.subjectCode?.trim() || (card.materialId && materialsById.get(card.materialId)?.subject?.trim()) || "Personal";
-  const subjects = Array.from(new Set(localAllCards.map(cardSubject))).sort((left, right) => left.localeCompare(right));
+  const subjects = studySubjectOptions(configuredSubjects, localAllCards.map(cardSubject));
+  const selectedPaper = subjects.find(option => option.key === studySubject);
+  const cardsInScope = selectedPaper ? localAllCards.filter(card => studySubjectKey(cardSubject(card)) === studySubject).length : localAllCards.length;
+  // Unassigned cards remain accessible via All or the deck filters, not a seventh exam shortcut.
+  const dockSubjects = subjects.filter(option => option.key !== "custom:personal");
   const deckOptions = Array.from(
     new Map(
       localAllCards
-        .filter((card) => studySubject === "all" || cardSubject(card) === studySubject)
+        .filter((card) => studySubject === allStudySubjects || studySubjectKey(cardSubject(card)) === studySubject)
         .map((card) => [deckKey(card), card.deckTitle] as const),
     ),
   );
   const matchesFilters = (card: StudyCardRecord) =>
-    (studySubject === "all" || cardSubject(card) === studySubject) &&
+    (studySubject === allStudySubjects || studySubjectKey(cardSubject(card)) === studySubject) &&
     (studyDeck === "all" || deckKey(card) === studyDeck);
-  const hasFilter = studySubject !== "all" || studyDeck !== "all";
+  const hasFilter = studySubject !== allStudySubjects || studyDeck !== "all";
   const remaining = localDueCards.filter(card => !reviewedThisSessionIds.has(card.id));
   const queue = practice ? localAllCards.filter(card => !practisedIds.has(card.id)) : remaining;
   const activeDeck = queue.filter(matchesFilters);
@@ -148,7 +157,7 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
     decksBySubject.current.set(studySubject, studyDeck);
     const remembered = decksBySubject.current.get(subject);
     const valid = remembered && localAllCards.some(card =>
-      (subject === "all" || cardSubject(card) === subject) && deckKey(card) === remembered);
+      (subject === allStudySubjects || studySubjectKey(cardSubject(card)) === subject) && deckKey(card) === remembered);
     setStudyDeck(valid ? remembered : "all");
     setStudySubject(subject);
     setDragX(0);
@@ -160,12 +169,11 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
     reviewSurface.current?.scrollIntoView({ block: "nearest" });
   }
   function clearFilters() {
-    changeSubject("all");
+    changeSubject(allStudySubjects);
     setStudyDeck("all");
   }
   const topCard = activeDeck[0] ?? null;
   const currentSubject = topCard ? cardSubject(topCard) : studySubject;
-  const paper = reviewPaper(currentSubject);
   const revealed = !!topCard && openAnswers.has(topCard.id);
   function setRevealed(show: boolean) {
     if (!topCard) return;
@@ -199,7 +207,10 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
       ),
     [localAllCards],
   );
-  const stats = [
+  const stats = mode === "study" && selectedPaper ? [
+    ["In this queue", activeDeck.length],
+    ["Subject cards", cardsInScope],
+  ] : [
     ["Due", dueCount],
     ["New today", newCount],
     ["Cards", localAllCards.length],
@@ -775,21 +786,20 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
         <section className="review-session">
           <div
             ref={reviewSurface}
-            className="recall-paper"
-            style={{
-              backgroundColor: paper.wash,
-              backgroundImage: `url(/recall/${paper.icon}.webp)`,
-            }}
+            className="recall-paper study-paper-surface"
+            data-subject={studySubject}
+            style={studyPaperStyle(selectedPaper)}
           >
-            <div className="recall-strip">
+            <div className="recall-strip study-strip">
               <strong>{practice ? "Practice" : "Today’s review"}</strong>
               {topCard && <span className="recall-count">
                 {doneInQueue + 1} / {doneInQueue + activeDeck.length}
                 <progress className="sr-only" aria-label="Cards reviewed" value={doneInQueue} max={doneInQueue + activeDeck.length} />
               </span>}
               <div>
+                <SubjectReset selected={selectedPaper} clear={clearFilters} />
                 <button type="button" title="Filter subjects and decks" aria-label="Filter subjects and decks"
-                  onClick={() => subjectSelect.current?.focus()} disabled={!subjects.length}>
+                  onClick={() => subjectSelect.current?.focus()} disabled={!localAllCards.length}>
                   <SlidersHorizontal aria-hidden size={19} />
                 </button>
                 {topCard && <button type="button"
@@ -859,6 +869,7 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
                 <div className="recall-empty grid min-h-52 content-center justify-items-center gap-3 text-center">
                   <h2 aria-live="polite" tabIndex={-1} ref={completionHeading}>
                     {!localAllCards.length ? "No cards yet" :
+                      !cardsInScope ? "No cards for this subject" :
                       filtersHideQueue && doneInQueue ? "This queue is complete" :
                       filtersHideQueue ? "No cards match these filters" :
                       practice ? "Practice complete" : "All caught up for now"}
@@ -870,6 +881,8 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
                     <button type="button" className="action" onClick={() => { setMode("manage"); setIsToolsOpen(true); }}>
                       Create or import cards
                     </button>
+                  ) : !cardsInScope ? (
+                    <p className="recall-meta">Choose another subject or show all cards.</p>
                   ) : filtersHideQueue ? (
                     <p className="recall-meta">{subjects.length > 1 ? "Switch subjects or clear filters" : "Clear filters"} to see {queue.length} remaining {queue.length === 1 ? "card" : "cards"}.</p>
                   ) : !practice && localAllCards.some(matchesFilters) ? (
@@ -903,7 +916,7 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
                 </button>
               ))}
             </div>
-            <ReviewSubjects subjects={subjects} selected={studySubject} onSelect={switchPaper} />
+            <ReviewSubjects subjects={dockSubjects} selected={studySubject} onSelect={switchPaper} />
             <span className="sr-only" aria-live="polite" aria-atomic="true">
               {topCard && (revealed ? "Answer: " + topCard.answer : "Question: " + topCard.prompt)}
             </span>
@@ -930,11 +943,9 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
                   onChange={(event) => changeSubject(event.target.value)}
                   className="w-full min-w-0 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] px-4 py-3 text-base normal-case tracking-normal text-[color:var(--foreground)] transition focus:border-[color:var(--accent)] focus:ring-4 focus:ring-[color:var(--accent-soft)]"
                 >
-                  <option value="all">All subjects</option>
-                  {subjects.map((subject) => (
-                    <option key={subject} value={subject}>
-                      {subject}
-                    </option>
+                  <option value={allStudySubjects}>All subjects</option>
+                  {subjects.map(({ key, name }) => (
+                    <option key={key} value={key}>{name}</option>
                   ))}
                 </select>
               </label>

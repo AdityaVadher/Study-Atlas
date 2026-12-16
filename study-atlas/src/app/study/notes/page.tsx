@@ -8,10 +8,11 @@ export const dynamic = "force-dynamic";
 export default async function NotesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ folder?: string }>;
+  searchParams: Promise<{ folder?: string; subject?: string }>;
 }) {
   const user = await getCurrentAccountUser();
   if (!user) redirect("/account");
   const recent = await getNoteResume(user.id);
-  return <NotesHome folder={(await searchParams).folder} recent={recent} />;
+  const { folder, subject } = await searchParams;
+  return <NotesHome folder={folder} subject={subject} recent={recent} />;
 }

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import "./globals.css";
+import "@/components/study-canvas.css";
 
 import { FocusSync } from "@/components/focus-sync";
 import { AppAnalytics } from "@/components/app-analytics";

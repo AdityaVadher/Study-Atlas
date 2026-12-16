@@ -7,7 +7,19 @@ export const otherFolder = "22a30a62-8ed8-493f-96dc-cf00cf45ae14";
 export const fixtureURL = "http://127.0.0.1:3277";
 
 export function samplePdf(lesson = false) {
-  const headings = [
+  const headings = lesson === "cash-flow" ? [
+    [10, 770, "FINANCIAL REPORTING  /  STUDY NOTES"],
+    [31, 734, "Cash flow examples"],
+    [12, 700, "Practice notes  |  Cash and non-cash items"],
+    [16, 664, "Start with movements in cash"],
+    [12, 640, "Separate cash receipts and payments from accrued income and expenses."],
+    [12, 615, "A non-cash adjustment is not by itself a receipt or payment."],
+    [16, 558, "Worked example"],
+    [12, 533, "A sale recorded on credit does not increase cash until the customer pays."],
+    [16, 468, "Questions to review"],
+    [12, 442, "1. Does this event change cash today?"],
+    [12, 422, "2. Where would you check the supporting information?"],
+  ] : [
     [10, 770, "AUDIT  /  STUDY NOTES"],
     [31, 734, "Audit sampling"],
     [12, 700, "Chapter 04  |  Evidence and test design"],
@@ -143,6 +155,28 @@ if (process.argv[1]?.endsWith("/notes-fixture.mjs")) {
                 id: crypto.randomUUID(), text, priority: i === 0 ? "important" : "normal", completed: false, carriedFromDate: null,
               })),
             });
+          }
+          if (url.searchParams.has("subjectCanvas")) {
+            tables.reader_documents[0].title = "Audit sampling";
+            tables.materials[0].title = "Lease accounting";
+            tables.materials[0].subject = "Financial Reporting";
+            tables.lecture_notes[0].title = "Valuation formulas";
+            const frFolder = { id: crypto.randomUUID(), user_id: owner, name: "FR revision" };
+            tables.folders.push(frFolder);
+            const frFile = crypto.randomUUID();
+            tables.reader_documents.push({
+              id: frFile, owner_id: owner, kind: "Module", title: "Cash flow examples",
+              pages: 2, questions: [], published: false, folder_id: frFolder.id,
+            });
+            storage.set(owner + "/" + frFile + ".pdf", samplePdf("cash-flow"));
+            storage.set(owner + "/" + pdfId + ".pdf", samplePdf(true));
+            tables.study_days = [{
+              user_id: owner, date: new Date(Date.now()+330*60000).toISOString().slice(0,10),
+              updated_at: new Date().toISOString(), completed: false, target: "", studied: "",
+              tasks: ["Audit: review sampling risk", "FR: finish 3 lease accounting questions", "Read the valuation chapter"].map(text => ({
+                id: crypto.randomUUID(), text, priority: "normal", completed: false, carriedFromDate: null,
+              })),
+            }];
           }
           if (url.searchParams.has("reviewSubjects")) {
             const samples = [

@@ -150,3 +150,58 @@
  .folio-notes-workspace {min-height:calc(100dvh - 259px)}
  .folio-notes.notes-home {min-height:0}
 }
+
+/* The whole Notes workspace takes the paper treatment; PDF pixels do not. */
+.atlas-desk:has(.folio-notes.study-paper-surface) > #atlas-main {
+  padding: clamp(7px, 1.75vw, 24px);
+}
+.folio-notes.notes-home.study-paper-surface {
+  --folio-canvas: var(--study-glass);
+  --folio-index: transparent;
+  background: var(--study-wash, var(--study-neutral));
+  min-height: min(72svh, 920px);
+  padding: clamp(7px, 1.15vw, 14px);
+}
+.folio-notes.study-paper-surface .page-heading {
+  padding: 5px 10px 5px clamp(12px, 2vw, 26px);
+}
+.folio-notes.study-paper-surface .page-heading > .headline {
+  font: 540 clamp(23px, 3.2vw, 37px)/1.13 RecallSerif, Georgia, serif;
+  letter-spacing: -.04em;
+}
+.folio-notes.study-paper-surface .notes-search {
+  border-radius: 999px;
+  background: var(--study-glass);
+}
+.folio-notes.study-paper-surface .notes-search input { background: transparent; }
+.notes-subject-dock { padding-top: 7px; }
+.folio-notes.study-paper-surface .folio-notes-workspace {
+  min-height: min(52svh, 650px);
+  border: 1px solid var(--study-line);
+  border-radius: clamp(13px, 2vw, 23px);
+  background: var(--study-glass);
+}
+.folio-notes.study-paper-surface:not([data-subject=all]) .folio-notes-workspace { background: #ffffff51; }
+.folio-notes.study-paper-surface .folio-note-index {
+  border-color: var(--study-line);
+  border-radius: inherit;
+  max-height: none;
+}
+.folio-notes.study-paper-surface .folio-note-sheet h2 {
+  font: 530 clamp(29px, 4vw, 46px)/1.07 RecallSerif, Georgia, serif;
+  letter-spacing: -.043em;
+}
+.folio-notes.study-paper-surface .folio-note-sheet .folio-open-note {
+  border-radius: 999px;
+}
+.folio-notes.study-paper-surface .folio-preview-note,
+.folio-notes.study-paper-surface .folio-return-note { border-radius: 999px; }
+.note-studio[data-note-subject]:not([data-note-subject=all]) > .note-strip {
+  background: color-mix(in srgb, var(--study-wash) 57%, var(--panel-strong));
+  --note-accent: var(--foreground);
+  --note-tint: var(--panel-strong);
+}
+@media (max-width:720px) {
+  .folio-notes.study-paper-surface .page-heading { border-radius: 20px; }
+  .folio-notes.study-paper-surface .page-heading .study-clear { margin-inline-start: auto; }
+}

@@ -6,6 +6,7 @@ import { AppShell } from "@/components/app-shell";
 import { FlashcardsStudio } from "@/components/flashcards-studio";
 import { getCurrentAccountUser } from "@/lib/auth";
 import { timed } from "@/lib/perf";
+import { getSupabaseAppSettings } from "@/lib/supabase-productivity";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +27,10 @@ export default async function FlashcardsPage() {
   }
 
   const { getCachedFlashcardsPageDataForUser } = await import("@/lib/materials");
-  const data = await timed("page.flashcards.totalData", () => getCachedFlashcardsPageDataForUser(user.id));
+  const [data, settings] = await Promise.all([
+    timed("page.flashcards.totalData", () => getCachedFlashcardsPageDataForUser(user.id)),
+    getSupabaseAppSettings(user.id).catch(() => null),
+  ]);
 
   return (
     <AppShell
@@ -34,7 +38,7 @@ export default async function FlashcardsPage() {
       description="Review what is due, work through new cards from your decks, and keep your own cards alongside them."
       badge={`${data.counts.dueReviews + data.counts.newAvailable} to study today`}
     >
-      <FlashcardsStudio links={await sourceLinks(user.id)} data={data} />
+      <FlashcardsStudio links={await sourceLinks(user.id)} data={data} configuredSubjects={settings?.studyPlan?.subjects} />
     </AppShell>
   );
 }

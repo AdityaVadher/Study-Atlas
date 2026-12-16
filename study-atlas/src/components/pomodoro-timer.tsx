@@ -8,6 +8,8 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { reset, stateLabel, type TaskRef } from "@/lib/focus-clock";
 import { useFocusClock } from "./focus-sync";
+import { ReviewSubjects, SubjectReset, studyPaperStyle } from "./review-subjects";
+import { allStudySubjects, explicitStudySubject, noteSubjectHref, studySubjectKey, studySubjectOptions } from "@/lib/study-subjects";
 
 const presets = [
   { label: "Classic", focusMinutes: 25, breakMinutes: 5 },
@@ -42,13 +44,21 @@ export function PomodoroTimer({
   const [expandedName, setExpandedName] = useState("");
   const [custom, setCustom] = useState(false);
   const [mark, setMark] = useState("");
+  const focusDrafts = useRef(new Map<string, { intention: string; task?: TaskRef }>());
   const router = useRouter();
   const selected = clock.next ?? clock;
   const time =
     String(Math.floor(secondsLeft / 60)).padStart(2, "0") +
     ":" +
     String(secondsLeft % 60).padStart(2, "0");
-  const name = intention || "Untitled session";
+  const subjectOptions = owner === "guest" ? [] : studySubjectOptions(subjects, subject ? [subject] : []);
+  const selectedPaper = subjectOptions.find(item => item.key === clock.paperSubject);
+  const scope = selectedPaper?.key ?? allStudySubjects;
+  const scopeLocked = active || Boolean(result) || Boolean(ending);
+  const shownTasks = selectedPaper ? tasks.filter(item => explicitStudySubject(item.text, subjectOptions) === scope) : tasks;
+  const shownRecent = !selectedPaper || (recent?.subject ? studySubjectKey(recent.subject)
+    : explicitStudySubject(recent?.title ?? "", subjectOptions)) === scope ? recent : null;
+  const name = intention || selectedPaper?.name || "Untitled session";
   const label = stateLabel(clock);
   const minutes = focusMinutes - Math.ceil(secondsLeft / 60);
   const elapsedSeconds = (focusMinutes * 60 - secondsLeft) % 60;
@@ -74,6 +84,15 @@ export function PomodoroTimer({
     return () => window.removeEventListener("keydown", escape);
   }, [ending, full]);
 
+  function switchSubject(next: string) {
+    if (scopeLocked || scope === next) return;
+    focusDrafts.current.set(scope, { intention, task });
+    const nextName = subjectOptions.find(item => item.key === next)?.name ?? "";
+    change({ ...(focusDrafts.current.get(next) ?? { intention: nextName, task: undefined }),
+      paperSubject: next === allStudySubjects ? undefined : next });
+    setChoosing(false);
+    setExpandedName("");
+  }
   function duration(focusMinutes: number, breakMinutes: number) {
     change(
       active
@@ -191,7 +210,7 @@ export function PomodoroTimer({
           {!active && choosing && (
             <div className="grid gap-2 w-full max-w-sm">
               <div className="grid max-h-40 overflow-y-auto">
-                {tasks.map((t) => (
+                {shownTasks.map((t) => (
                   <button
                     key={t.date + t.id}
                     className="min-w-0 text-left border-b border-current/15 [overflow-wrap:anywhere]"
@@ -200,13 +219,9 @@ export function PomodoroTimer({
                     {t.text} · {t.date}
                   </button>
                 ))}
-                {Array.from(
-                  new Set(subject ? [subject, ...subjects] : subjects),
-                ).map((s) => (
-                  <button key={s} onClick={() => choose(s)}>
-                    {s}
-                  </button>
-                ))}
+                {selectedPaper && !shownTasks.length && (
+                  <p className="text-sm">No matching tasks. Name a session for this subject below.</p>
+                )}
               </div>
               <form
                 className="flex gap-2"
@@ -271,6 +286,7 @@ export function PomodoroTimer({
                 className="action"
                 onClick={() => {
                   setChoosing(false);
+                  if (!active && !intention && selectedPaper) change({ intention: selectedPaper.name });
                   toggle();
                 }}
               >
@@ -305,9 +321,11 @@ export function PomodoroTimer({
   );
 
   return (
-    <section className="focus-room folio-focus min-w-0 w-full">
-      <div className="folio-focus-header">
+    <section className="focus-room folio-focus study-focus-paper study-paper-surface min-w-0 w-full"
+      data-subject={scope} style={studyPaperStyle(selectedPaper)}>
+      <div className="folio-focus-header study-strip">
         <span>Focus</span>
+        {subjectOptions.length > 0 && <SubjectReset selected={selectedPaper} clear={() => switchSubject(allStudySubjects)} disabled={scopeLocked} />}
         <button
           className="tool"
           onClick={() => {
@@ -322,6 +340,7 @@ export function PomodoroTimer({
       <dialog
         ref={dialog}
         aria-label="Full focus"
+        className="study-paper-surface" data-subject={scope} style={studyPaperStyle(selectedPaper)}
         onClose={() => setFull(false)}
       >
         <div className="flex justify-end">
@@ -336,12 +355,17 @@ export function PomodoroTimer({
         {full && session}
       </dialog>
       {!full && session}
-      {!full && !ending && recent && (
-        <Link href={recent.href} prefetch={false} className="folio-focus-resume">
+      {!full && !ending && shownRecent && (
+        <Link href={noteSubjectHref(shownRecent.href, scope)} prefetch={false} className="folio-focus-resume">
           <BookOpen size={18} aria-hidden />
-          <span><small>Continue reading{recent.page ? ` · Page ${recent.page}` : ""}</small>{recent.title}</span>
+          <span><small>Continue reading{shownRecent.page ? ` · Page ${shownRecent.page}` : ""}</small>{shownRecent.title}</span>
           <ArrowRight size={16} aria-hidden />
         </Link>
+      )}
+      {subjectOptions.length > 0 && (
+        <div className="focus-subject-dock" title={scopeLocked ? "Finish this session to change subjects" : undefined}>
+          <ReviewSubjects subjects={subjectOptions} selected={scope} onSelect={switchSubject} disabled={scopeLocked} />
+        </div>
       )}
       {!result && (
         <div className="focus-setup">

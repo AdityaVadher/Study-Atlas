@@ -18,6 +18,8 @@ export type Clock = {
   focusMinutes: number;
   breakMinutes: number;
   intention: string;
+  /** Current subject filter, set only by an explicit choice in Focus. */
+  paperSubject?: string;
   mode: "focus" | "break";
   secondsLeft: number;
   deadline: number | null;
@@ -60,6 +62,7 @@ export function reset(clock: Clock): Clock {
     resumeInMs: undefined,
     task: undefined,
     intention: "",
+    paperSubject: undefined,
   };
 }
 

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { NotesContext, folderUrl } from "./notes-home";
 import { MiniFocus } from "./mini-focus";
@@ -10,6 +10,8 @@ import { PanelLeft, ArrowLeft, Menu, FileText, Folder, FolderPlus, ChevronRight,
 import type { FolderRecord } from "@/lib/types";
 import { rememberNote } from "./reading-position";
 import { ReaderUpload, requestReader } from "./reader-controls";
+import { allStudySubjects, noteSubjectHref, type StudySubject } from "@/lib/study-subjects";
+import { studyPaperStyle } from "./review-subjects";
 
 export type NoteFile = {
   id: string;
@@ -18,6 +20,7 @@ export type NoteFile = {
   folderId: string | null;
   owned: boolean;
   search?: string;
+  subject?: string;
   pages?: number;
   kind?: string;
 };
@@ -28,15 +31,19 @@ function href(file: NoteFile) {
     : `/study/notes/existing/${file.type}/${file.id}`;
 }
 
-export function NotesLibrary({ owner, admin, files, folders, children }: {
+export function NotesLibrary({ owner, admin, files, folders, subjects, children }: {
   owner: string;
   admin: boolean;
   files: NoteFile[];
   folders: FolderRecord[];
+  subjects: StudySubject[];
   children: React.ReactNode;
 }) {
   const router = useRouter();
   const pathname = usePathname();
+  const requestedSubject = useSearchParams().get("subject");
+  const activeSubject = subjects.find(item => item.key === requestedSubject);
+  const scopeHref = (url: string) => noteSubjectHref(url, activeSubject?.key ?? allStudySubjects);
   const drawer = useRef<HTMLDialogElement>(null);
   const folderById = new Map(folders.map((folder) => [folder.id, folder]));
   const [selected, setSelected] = useState<string | null>();
@@ -73,7 +80,7 @@ export function NotesLibrary({ owner, admin, files, folders, children }: {
     activeTab.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [pathname, tabs.length]);
   if (pathname === "/study/notes") {
-    return <NotesContext.Provider value={{ files, folders, owner, admin, href }}>
+    return <NotesContext.Provider value={{ files, folders, owner, admin, href, subjects }}>
       {children}
     </NotesContext.Provider>;
   }
@@ -112,7 +119,7 @@ export function NotesLibrary({ owner, admin, files, folders, children }: {
       <li key={href(file)}>
         <Link
           className="note-file"
-          href={href(file)}
+          href={scopeHref(href(file))}
           data-note-switch
           aria-current={pathname === href(file) ? "page" : undefined}
           onClick={() => {
@@ -230,9 +237,9 @@ export function NotesLibrary({ owner, admin, files, folders, children }: {
   }
 
   return (
-    <div className="note-studio">
+    <div className="note-studio" data-note-subject={activeSubject?.key ?? allStudySubjects} style={studyPaperStyle(activeSubject)}>
       <div className="note-strip">
-        <Link className="note-exit" href={folderUrl(current?.folderId)} prefetch={false}
+        <Link className="note-exit" href={scopeHref(folderUrl(current?.folderId))} prefetch={false}
           aria-label="Back to notes" aria-description={folderPath(current?.folderId ?? null).reverse().map((f) => f.name).join(" / ") || "My folders"}
           title={current?.folderId ? "Back to " + (folderById.get(current.folderId)?.name ?? "notes") : "Back to notes"}>
           <ArrowLeft size={17} aria-hidden />
@@ -258,12 +265,12 @@ export function NotesLibrary({ owner, admin, files, folders, children }: {
                 const closeLabel = "Close " + title;
                 return (
                   <div key={path} className="note-tab" data-active={active}>
-                    <Link href={path} ref={active ? activeTab : undefined} data-note-switch aria-current={active ? "page" : undefined}
+                    <Link href={scopeHref(path)} ref={active ? activeTab : undefined} data-note-switch aria-current={active ? "page" : undefined}
                       title={title} className="flex min-h-11 min-w-0 items-center gap-2 pl-3 text-sm">
                       <FileText size={15} aria-hidden /> <span className="truncate">{title}</span>
                     </Link>
                     {active ? (
-                      <Link href={tabs[index - 1]?.path ?? tabs[index + 1]?.path ?? folderUrl(current?.folderId)}
+                      <Link href={scopeHref(tabs[index - 1]?.path ?? tabs[index + 1]?.path ?? folderUrl(current?.folderId))}
                         data-note-switch aria-label={closeLabel} title={closeLabel} className="grid size-11 place-items-center"
                         onNavigate={close}><X size={16} /></Link>
                     ) : (

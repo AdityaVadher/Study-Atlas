@@ -7,6 +7,8 @@ import { getCurrentAccountUser } from "@/lib/auth";
 import { getCachedNotesPageDataForUser } from "@/lib/materials";
 import { isNoteDocument } from "@/lib/reader-types";
 import { documents } from "@/lib/reader";
+import { getSupabaseAppSettings } from "@/lib/supabase-productivity";
+import { studySubjectOptions } from "@/lib/study-subjects";
 
 export const metadata: Metadata = {
   title: "Notes",
@@ -17,10 +19,10 @@ export const metadata: Metadata = {
 export default async function NotesLayout({ children }: { children: React.ReactNode }) {
   const user = await getCurrentAccountUser();
   if (!user) redirect("/account");
-  const [docs, { guides, lectureNotes, materials, folders }] = await Promise.all([
-    documents(user.id), getCachedNotesPageDataForUser(user.id),
+  const [docs, { guides, lectureNotes, materials, folders }, settings] = await Promise.all([
+    documents(user.id), getCachedNotesPageDataForUser(user.id), getSupabaseAppSettings(user.id).catch(() => null),
   ]);
-  const materialFolders = new Map(materials.map((material) => [material.id, material.folderId]));
+  const materialById = new Map(materials.map((material) => [material.id, material]));
   const files: NoteFile[] = [
     ...docs.filter((doc) => isNoteDocument(doc.kind)).map((doc) => ({
       id: doc.id, title: doc.title, type: "reader" as const, folderId: doc.folderId ?? null,
@@ -28,16 +30,19 @@ export default async function NotesLayout({ children }: { children: React.ReactN
     })),
     ...guides.map((note) => ({
       id: note.materialId, title: note.materialTitle, type: "guide" as const,
-      folderId: materialFolders.get(note.materialId) ?? null, owned: true,
+      folderId: materialById.get(note.materialId)?.folderId ?? null, owned: true,
+      subject: materialById.get(note.materialId)?.subject ?? undefined,
     })),
     ...lectureNotes.map((note) => ({
       id: note.id, title: note.title, type: "file" as const, folderId: note.folderId, owned: true,
+      subject: note.materialId ? materialById.get(note.materialId)?.subject ?? undefined : undefined,
     })),
   ];
 
+  const subjects = studySubjectOptions(settings?.studyPlan?.subjects, files.flatMap(file => file.subject ? [file.subject] : []));
   return (
     <AppShell title="Notes" description="Read and annotate your notes" fullHeight>
-      <NotesLibrary key={user.id} owner={user.id} admin={isAdminUser(user)} files={files} folders={folders}>
+      <NotesLibrary key={user.id} owner={user.id} admin={isAdminUser(user)} files={files} folders={folders} subjects={subjects}>
         {children}
       </NotesLibrary>
     </AppShell>

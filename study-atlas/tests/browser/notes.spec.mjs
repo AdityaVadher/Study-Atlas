@@ -911,7 +911,7 @@ test("Flashcards distinguishes an empty library from an excluded queue", async (
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
   await request.post(fixtureURL+"/reset?cards=1&scheduled=1");
   await page.reload();
-  await page.getByRole("combobox",{name:"Subject",exact:true}).selectOption("Geometry",{timeout:5000});
+  await page.getByRole("combobox",{name:"Subject",exact:true}).selectOption({label:"Geometry"},{timeout:5000});
   await expect(page.getByText("No cards match these filters")).toBeVisible();
   await page.getByRole("button",{name:"Clear filters"}).click();
   await expect(page.getByRole("button",{name:"Reveal card"})).toHaveAccessibleDescription(/one half/);

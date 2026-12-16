@@ -57,3 +57,45 @@
 }
 .folio-focus-resume:hover { border-color: var(--accent); }
 .folio-focus-resume small { display: block; color: var(--muted); }
+
+.focus-room.study-focus-paper {
+  width: 100%;
+  max-width: min(100%, 1060px);
+  min-height: min(73svh, 920px);
+  padding: clamp(8px, 1.15vw, 14px);
+}
+.folio-focus.study-paper-surface .folio-focus-header {
+  padding: 3px 8px 3px clamp(12px, 2vw, 26px);
+  gap: 4px;
+}
+.folio-focus.study-paper-surface .folio-focus-header > span:first-child { font-size: clamp(15px, 1.5vw, 19px); }
+.folio-focus.study-paper-surface .focus-session h1 {
+  font: 495 clamp(26px, 4.8vw, 58px)/1.04 RecallSerif, Georgia, serif;
+  letter-spacing: -.045em;
+}
+.folio-focus.study-paper-surface .focus-clock {
+  font-family: RecallSerif, Georgia, serif;
+  font-weight: 445;
+}
+.folio-focus.study-paper-surface .focus-session .action {
+  border-radius: 999px;
+  background: #1b1919;
+  color: #fffefa;
+}
+.folio-focus.study-paper-surface .focus-session .action:hover { background: #3a3534; }
+.folio-focus.study-paper-surface .focus-session .action:focus-visible { outline-offset: 4px; }
+.folio-focus.study-paper-surface .focus-setup,
+.folio-focus.study-paper-surface .focus-setup button { border-color: var(--study-line); }
+.folio-focus.study-paper-surface .focus-setup button { border-color: transparent; border-radius: 999px; }
+.folio-focus.study-paper-surface .focus-setup button[aria-pressed=true] { background: var(--study-glass); border-color: var(--study-line); }
+.folio-focus.study-paper-surface .folio-focus-resume { border-radius: 16px; background: var(--study-glass); }
+.folio-focus.study-paper-surface .focus-subject-dock { margin-bottom: 5px; }
+.folio-focus.study-paper-surface dialog.study-paper-surface { border: 0; border-radius: 0; background: var(--study-wash, var(--study-neutral)); color: inherit; }
+.folio-focus.study-paper-surface dialog.study-paper-surface::backdrop { background: var(--study-wash, var(--study-neutral)); }
+@media (max-width:600px) {
+  .folio-focus.study-paper-surface .focus-session { min-height: 45svh; }
+  .folio-focus.study-paper-surface .folio-focus-header button { padding-inline: 7px; font-size: 12px; }
+}
+@media (max-width:600px) {
+  .atlas-desk:has(.study-focus-paper) > #atlas-main { padding-inline: 8px; }
+}

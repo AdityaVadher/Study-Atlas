@@ -20,12 +20,15 @@ import type { NoteResume } from "@/lib/notes-resume";
 import type { FolderRecord } from "@/lib/types";
 import type { NoteFile } from "./notes-library";
 import { NoteInspector } from "./note-inspector";
+import { ReviewSubjects, SubjectReset, studyPaperStyle } from "./review-subjects";
+import { allStudySubjects, explicitStudySubject, noteSubjectHref, studySubjectKey, type StudySubject } from "@/lib/study-subjects";
 import "./folio-notes.css";
 import { ReaderUpload, requestReader } from "./reader-controls";
 
 export const NotesContext = createContext<{
   files: NoteFile[];
   folders: FolderRecord[];
+  subjects: StudySubject[];
   owner: string;
   admin: boolean;
   href: (file: NoteFile) => string;
@@ -37,9 +40,11 @@ export function folderUrl(id?: string | null) {
 
 export function NotesHome({
   folder,
+  subject,
   recent,
 }: {
   folder?: string;
+  subject?: string;
   recent: NoteResume | null;
 }) {
   const library = useContext(NotesContext);
@@ -52,7 +57,10 @@ export function NotesHome({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   if (!library) return null;
-  const { files, folders, owner, admin, href } = library;
+  const { files, folders, owner, admin, href, subjects } = library;
+  const selectedPaper = subjects.find(item => item.key === subject);
+  const scope = selectedPaper?.key ?? allStudySubjects;
+  const scopeHref = (url: string) => noteSubjectHref(url, scope);
   const index = new Map(folders.map((f) => [f.id, f]));
   const active = folder ? index.get(folder) : undefined;
   const parent = active?.id ?? null;
@@ -73,24 +81,34 @@ export function NotesHome({
       .join(" / ") || "My folders";
   const term = query.trim().toLowerCase();
   const location = (id?: string | null) => (id && index.has(id) ? id : null);
+  const scopedFiles = selectedPaper ? files.filter(file => {
+    const key = file.subject ? studySubjectKey(file.subject) :
+      explicitStudySubject(file.title, subjects) ??
+      [...ancestors(file.folderId)].reverse().map(item => explicitStudySubject(item.name, subjects)).find(Boolean);
+    return key === scope;
+  }) : files;
+  const scopedFolders = selectedPaper
+    ? new Set(scopedFiles.flatMap(file => ancestors(file.folderId).map(item => item.id)))
+    : null;
   const groups = folders.filter((f) =>
-    term
-      ? f.name.toLowerCase().includes(term)
-      : location(f.parentId) === parent,
+    (!scopedFolders || scopedFolders.has(f.id)) &&
+    (term ? f.name.toLowerCase().includes(term) : location(f.parentId) === parent),
   );
-  const notes = files.filter((f) =>
+  // Selecting a subject at the root searches the full Notes collection.
+  const notes = scopedFiles.filter((f) =>
     term
       ? (f.title + " " + (f.search ?? "")).toLowerCase().includes(term)
-      : location(f.folderId) === parent,
+      : (selectedPaper && !parent) || location(f.folderId) === parent,
   );
   const counts = new Map<string, number>();
   for (const id of [
-    ...files.map((f) => f.folderId),
-    ...folders.map((f) => f.parentId),
+    ...scopedFiles.map((f) => f.folderId),
+    ...folders.filter(f => !scopedFolders || scopedFolders.has(f.id)).map((f) => f.parentId),
   ]) {
     if (id) counts.set(id, (counts.get(id) ?? 0) + 1);
   }
   const resumePath = recent?.href.split("?")[0];
+  const scopedRecent = recent && scopedFiles.some(file => href(file) === resumePath) ? { ...recent, href: scopeHref(recent.href) } : null;
   const inspected =
     notes.find((note) => href(note) === selected) ??
     notes.find((note) => href(note) === resumePath) ??
@@ -108,10 +126,16 @@ export function NotesHome({
     setCreating(false);
     setError("");
   }
+  function selectSubject(next: string) {
+    reset();
+    router.replace(noteSubjectHref(folderUrl(), next), { scroll: false });
+  }
   return (
-    <div className="notes-home study-notes folio-notes" data-list={list}>
-      <header className="page-heading">
+    <div className="notes-home study-notes folio-notes study-paper-surface" data-list={list}
+      data-subject={scope} style={studyPaperStyle(selectedPaper)}>
+      <header className="page-heading study-strip">
         <h1 className="headline">Notes</h1>
+        <SubjectReset selected={selectedPaper} clear={() => selectSubject(allStudySubjects)} />
         <label className="notes-search">
           <Search size={17} />
           <input
@@ -156,9 +180,9 @@ export function NotesHome({
               ) {
                 event.preventDefault();
                 router.push(
-                  href(inspected) === resumePath && recent
-                    ? recent.href
-                    : href(inspected),
+                  href(inspected) === resumePath && scopedRecent
+                    ? scopedRecent.href
+                    : scopeHref(href(inspected)),
                 );
                 reset();
                 return;
@@ -168,10 +192,10 @@ export function NotesHome({
               event.preventDefault();
               router.push(
                 groups[0]
-                  ? folderUrl(groups[0].id)
-                  : href(notes[0]) === resumePath && recent
-                    ? recent.href
-                    : href(notes[0]),
+                  ? scopeHref(folderUrl(groups[0].id))
+                  : href(notes[0]) === resumePath && scopedRecent
+                    ? scopedRecent.href
+                    : scopeHref(href(notes[0])),
               );
               reset();
             }}
@@ -193,6 +217,9 @@ export function NotesHome({
           notes
         />
       </header>
+      <div className="notes-subject-dock">
+        <ReviewSubjects subjects={subjects} selected={scope} onSelect={selectSubject} />
+      </div>
       {creating && (
         <form
           className="flex flex-wrap gap-2"
@@ -206,7 +233,7 @@ export function NotesHome({
                 owner,
               );
               reset();
-              router.push(folderUrl(result.id));
+              router.push(scopeHref(folderUrl(result.id)));
               router.refresh();
             } catch (e) {
               setError(
@@ -247,13 +274,13 @@ export function NotesHome({
               aria-label="Folder path"
               className="flex min-w-0 flex-wrap items-center gap-1 text-sm"
             >
-              <Link href="/study/notes" onNavigate={reset}>
+              <Link href={scopeHref(folderUrl())} onNavigate={reset}>
                 My folders
               </Link>
               {trail.map((item) => (
                 <span key={item.id} className="flex min-w-0 items-center gap-1">
                   <ChevronRight size={15} />
-                  <Link href={folderUrl(item.id)} onNavigate={reset}>
+                  <Link href={scopeHref(folderUrl(item.id))} onNavigate={reset}>
                     {item.name}
                   </Link>
                 </span>
@@ -310,7 +337,7 @@ export function NotesHome({
                 const count = counts.get(f.id) ?? 0;
                 return (
                   <li key={f.id}>
-                    <Link href={folderUrl(f.id)} onNavigate={reset}>
+                    <Link href={scopeHref(folderUrl(f.id))} onNavigate={reset}>
                       <Folder className="folder-symbol" size={20} aria-hidden />
                       <span>
                         <strong>{f.name}</strong>
@@ -329,7 +356,7 @@ export function NotesHome({
           {notes.length > 0 && (
             <section className="folio-note-results">
               <h2 className="mb-3 font-semibold">
-                {term ? "Matching notes" : active ? "Notes" : "Unfiled notes"}{" "}
+                {term ? "Matching notes" : selectedPaper ? "Subject notes" : active ? "Notes" : "Unfiled notes"}{" "}
                 <small>{notes.length}</small>
               </h2>
               <ul className="document-grid">
@@ -352,14 +379,14 @@ export function NotesHome({
                     <li key={href(f)} data-selected={f === inspected}>
                       <Link
                         href={
-                          href(f) === resumePath && recent
-                            ? recent.href
-                            : href(f)
+                          href(f) === resumePath && scopedRecent
+                            ? scopedRecent.href
+                            : scopeHref(href(f))
                         }
                         prefetch={false}
                         aria-label={f.title}
                         aria-description={
-                          term ? folderPath(f.folderId) : undefined
+                          (term || selectedPaper) ? folderPath(f.folderId) : undefined
                         }
                       >
                         <span className="file-symbol" data-kind={label}>
@@ -374,7 +401,7 @@ export function NotesHome({
                                 f.pages +
                                 (f.pages === 1 ? " page" : " pages")
                               : ""}
-                            {term && " · " + folderPath(f.folderId)}
+                            {(term || selectedPaper) && " · " + folderPath(f.folderId)}
                           </small>
                         </span>
                       </Link>
@@ -396,8 +423,9 @@ export function NotesHome({
           )}
           {!term && !groups.length && !notes.length && (
             <p className="surface text-sm [overflow-wrap:anywhere]">
-              {active ? `“${active.name}” is empty.` : "No notes yet."} Choose
-              Add Note to write here or upload a PDF.
+              {selectedPaper
+                ? "No notes match this subject. Notes with no subject label are kept in All subjects."
+                : active ? `“${active.name}” is empty. Choose Add Note to write here or upload a PDF.` : "No notes yet. Choose Add Note to write here or upload a PDF."}
             </p>
           )}
         </section>
@@ -413,8 +441,8 @@ export function NotesHome({
               file={inspected}
               owner={owner}
               path={folderPath(inspected.folderId)}
-              href={href(inspected)}
-              recent={href(inspected) === resumePath ? recent : null}
+              href={scopeHref(href(inspected))}
+              recent={href(inspected) === resumePath ? scopedRecent : null}
             />
           ) : (
             <div className="folio-detail-empty">
@@ -423,17 +451,17 @@ export function NotesHome({
               <p>Choose a note to see its details.</p>
             </div>
           )}
-          {recent &&
+          {scopedRecent &&
             (!inspected || href(inspected) !== resumePath) &&
             !term &&
             !active && (
               <Link
                 className="folio-return-note"
                 prefetch={false}
-                href={recent.href}
+                href={scopedRecent.href}
               >
-                Continue {recent.title}
-                {recent.page ? ` · Page ${recent.page}` : ""}{" "}
+                Continue {scopedRecent.title}
+                {scopedRecent.page ? ` · Page ${scopedRecent.page}` : ""}{" "}
                 <ArrowRight size={15} />
               </Link>
             )}

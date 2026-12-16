@@ -10,7 +10,7 @@ const savedPosition = z.object({
   page: z.int().positive(),
 });
 
-export type NoteResume = { href: string; title: string; page: number | null };
+export type NoteResume = { href: string; title: string; page: number | null; subject?: string };
 
 // A saved position is a hint, not permission to read a document.
 export async function getNoteResume(userId: string): Promise<NoteResume | null> {
@@ -36,11 +36,13 @@ export async function getNoteResume(userId: string): Promise<NoteResume | null> 
     }
     if (page !== 1) return null;
     // Only offer existing notebooks/files that the Notes route can actually open.
-    const { guides, lectureNotes } = await getCachedNotesPageDataForUser(userId);
+    const { guides, lectureNotes, materials } = await getCachedNotesPageDataForUser(userId);
+    const file = type === "file" ? lectureNotes.find((note) => note.id === id) : undefined;
     const title = type === "guide"
       ? guides.find((note) => note.materialId === id)?.materialTitle
-      : lectureNotes.find((note) => note.id === id)?.title;
-    return title ? { href: `/study/notes/existing/${type}/${id}`, title, page: null } : null;
+      : file?.title;
+    const subject = materials.find((material) => material.id === (type === "guide" ? id : file?.materialId))?.subject ?? undefined;
+    return title ? { href: `/study/notes/existing/${type}/${id}`, title, page: null, subject } : null;
   } catch {
     // Missing history or unavailable storage must not block today's plan.
     return null;
