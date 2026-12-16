@@ -42,7 +42,7 @@ export function AppShell(props: {
     });
   }, []);
   return (
-    <div className={`relative z-10 atlas-workspace text-[color:var(--foreground)] ${fullHeight ? "flex h-dvh flex-col" : "flex min-h-dvh flex-col"}`}>
+    <div className={`relative z-10 atlas-workspace ${!props.signedOut && !fullHeight ? "atlas-desk" : ""} text-[color:var(--foreground)] ${fullHeight ? "flex h-dvh flex-col" : "flex min-h-dvh flex-col"}`}>
       <NavigationProgress />
       {!fullHeight && (
         <a href="#atlas-main" className="atlas-skip no-control-motion">Skip to content</a>
@@ -75,7 +75,7 @@ export function AppShell(props: {
           >
             <span
               aria-hidden="true"
-              className="study-atlas-logo size-10 shrink-0 sm:size-11"
+              className="study-atlas-logo size-8 shrink-0"
             />
             <span className="atlas-wordmark">
               Study Atlas

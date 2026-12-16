@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import localFont from "next/font/local";
 import "./globals.css";
 
 import { FocusSync } from "@/components/focus-sync";
@@ -8,14 +7,6 @@ import { AppAnalytics } from "@/components/app-analytics";
 import { CookieConsent } from "@/components/cookie-consent";
 import { WebVitalsReporter } from "@/components/web-vitals-reporter";
 import { absoluteUrl, siteUrl } from "@/lib/site";
-
-const newsreader = localFont({
-  src: "./fonts/newsreader-16pt-medium.woff2",
-  weight: "500",
-  variable: "--font-newsreader",
-  display: "swap",
-  adjustFontFallback: "Times New Roman",
-});
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
@@ -86,7 +77,7 @@ export default async function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${newsreader.variable} h-full antialiased`}
+      className="h-full antialiased"
     >
       <body className="min-h-full flex flex-col">
         <script nonce={nonce} dangerouslySetInnerHTML={{__html: "try{const d=document.documentElement.dataset;if(localStorage.getItem('study-atlas-theme')==='dark')d.theme='dark';if(localStorage.getItem('study-atlas-density')==='compact')d.density='compact';if(localStorage.getItem('study-atlas-mini')==='hidden')d.mini='hidden'}catch{}"}} />

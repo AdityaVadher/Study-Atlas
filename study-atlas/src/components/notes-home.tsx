@@ -41,7 +41,7 @@ export function NotesHome({
 }) {
   const library = useContext(NotesContext);
   const router = useRouter();
-  const [list, setList] = useState(false);
+  const [list, setList] = useState(true);
   const [query, setQuery] = useState("");
   const [creating, setCreating] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -88,7 +88,7 @@ export function NotesHome({
     setError("");
   }
   return (
-    <div className="notes-home" data-list={list}>
+    <div className="notes-home study-notes" data-list={list}>
       <header className="page-heading">
         <h1 className="headline">Notes</h1>
         <label className="notes-search">
@@ -99,10 +99,22 @@ export function NotesHome({
             placeholder="Filter notes and folders"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing || !term) return;
+              if (event.key === "Escape") {
+                event.preventDefault();
+                setQuery("");
+                return;
+              }
+              if (event.key !== "Enter" || groups.length + notes.length !== 1) return;
+              event.preventDefault();
+              router.push(groups[0] ? folderUrl(groups[0].id) : href(notes[0]));
+              reset();
+            }}
           />
         </label>
         <button
-          className="tool"
+          className="tool ghost"
           aria-expanded={creating}
           onClick={() => setCreating(!creating)}
         >
@@ -172,9 +184,11 @@ export function NotesHome({
           title={recent.title}
         >
           <Notebook size={22} />
-          <span>Continue</span>
-          <strong className="truncate">{recent.title}</strong>
-          {recent.page && <span>Page {recent.page}</span>}
+          <span className="note-resume-content">
+            <small>Continue</small>
+            <strong>{recent.title}</strong>
+          </span>
+          {recent.page && <span className="note-resume-page">Page {recent.page}</span>}
           <ArrowRight size={18} />
         </Link>
       )}
@@ -219,6 +233,9 @@ export function NotesHome({
               ? `${groups.length + notes.length} matching across all folders`
               : "No matching folders or notes."}
           </span>
+          {groups.length + notes.length === 1 && (
+            <span className="notes-filter-key">Press Enter to open</span>
+          )}
           <button type="button" className="tool ghost" onClick={() => setQuery("")}>
             Clear filter
           </button>
@@ -233,9 +250,8 @@ export function NotesHome({
                 <Link href={folderUrl(f.id)} onNavigate={reset}>
                   <Folder
                     className="folder-symbol"
-                    size={38}
-                    fill="currentColor"
-                    strokeWidth={1}
+                    size={20}
+                    aria-hidden
                   />
                   <span>
                     <strong>{f.name}</strong>
@@ -282,7 +298,7 @@ export function NotesHome({
                     aria-description={term ? folderPath(f.folderId) : undefined}
                   >
                     <span className="file-symbol" data-kind={label}>
-                      <Icon size={23} />
+                      <Icon size={20} aria-hidden />
                     </span>
                     <span>
                       <strong>{f.title}</strong>

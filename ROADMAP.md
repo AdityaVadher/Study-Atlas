@@ -31,7 +31,7 @@ The first beta is for friends. Keep personal notes, planning and revision useful
 
 ## Design pass · 16 December 2026
 
-- Remove Past Year Mapping, simplify navigation and Settings, introduce ivory and charcoal themes and tighten daily workflows. See [design review](DESIGN.md).
+- Remove Past Year Mapping, simplify navigation and Settings, introduce neutral light and charcoal themes and tighten daily workflows. See [design review](DESIGN.md).
 - [x] Open Notes in a folder browser. Put daily study actions, due cards, the monthly calendar and subject lists before optional setup and analytics.
 
 - [x] Anchor the legal footer and consolidate Settings into the profile.
@@ -47,6 +47,8 @@ The first beta is for friends. Keep personal notes, planning and revision useful
 - [x] Separate exam PDFs and material uploads, scope Library results and return from the reader to the file’s folder or paper search.
 
 - [x] Separate upcoming revision, today’s progress and study history in Calendar. Restore the previous timer state on cancelling End session and support pause/resume in Notes.
+
+- [x] On the local polish branch, replace the decorative Reading Room with the flat Study Desk, responsive navigation rail, one continuous Today agenda and a keyboard-friendly Notes index.
 
 ## B · Phase 7 · Offline · On hold
 

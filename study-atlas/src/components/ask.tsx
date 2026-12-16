@@ -20,7 +20,7 @@ function Passages({ items }: { items: Passage[] }) {
           </Link>
         ) : source_label}
       </figcaption>
-      <blockquote className="quote-evidence whitespace-pre-wrap">
+      <blockquote className="whitespace-pre-wrap border-l-2 border-[var(--border-strong)] pl-4">
         {passage}
       </blockquote>
     </figure>

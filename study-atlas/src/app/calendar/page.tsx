@@ -327,6 +327,7 @@ export default async function CalendarPage({
                   scroll={false}
                   prefetch={false}
                   aria-label={dateLabel}
+                  data-activity={score > 0 && !isFuture ? "recorded" : undefined}
                   aria-current={todayCell ? "date" : undefined}
                   className={`relative grid min-w-0 min-h-11 place-items-center rounded-lg text-sm font-semibold hover:border-current ${heatClass(score, isFuture)}`}
                 >

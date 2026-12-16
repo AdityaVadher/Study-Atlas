@@ -2,14 +2,18 @@
 
 **Start with the task a student came to do.** On an empty account that means creating a card, adding a subject or starting a timer. On a returning account it means resuming the right page or review session. Keep a single bar, a readable canvas and a visible way out.
 
-## Visual system: The Reading Room
+## Visual system: Study Desk
 
-Study Atlas should feel like opening a well-designed workbook. From [Things](https://culturedcode.com/things/support/articles/4001304/), take the calm hierarchy of today’s work; from [iA Writer](https://ia.net/writer/how-to/write-with-focus), take the restraint of the focused surface; from [Apple’s typography guidance](https://developer.apple.com/design/human-interface-guidelines/typography), use type to establish hierarchy rather than decorative leftovers.
+The earlier Reading Room direction was too box-heavy and decorative. This replaces it with a neutral canvas, one native sans family, blue for selected destinations and actions, and rules to separate work. The installed display font, warm green/brass palette, bookmark ornament and card-grid default are gone.
 
-- **Type:** Newsreader Medium for the mark, major headings, resumed documents, focus task titles and flashcard questions. Native sans for controls, answers and supporting text. Tabular figures for time, totals and dates. One 52,664-byte local WOFF2, no font CDN or build-time font download, with Georgia/Times fallback. The unmodified file is from [Production Type, cfcb4f7](https://github.com/productiontype/Newsreader/tree/cfcb4f7af0e52c25e8df2a2431814c8e5fe2e155), with the SIL OFL included in `study-atlas/src/app/fonts/`; SHA‑256 `b1b2b69beef17c9fd73e593c521151c485e1a18ee53f60ce3b1fc1cce8287b9f`.
-- **Colour and shape:** Bone `#f7f4eb`, paper `#fffdf8`, ink `#262820`, and green `#245641` in light; moss-black `#1b201b` and mint `#a9cfb6` in dark. Use brass only for the bookmark cue and paper/PDF icons. Use rules instead of stacked shadows, restrained corners, and selected states with an underline or other non-colour cue.
-- **Workspaces:** Home uses a single folio with a bookmark and ruled actions; Notes repeats it for the saved page and uses book-spine details for documents. Focus leads with the task and clock; Flashcards with the question on a single paper surface. Calendar, Analysis, Course Track, Library and Account share the same paper, title and control hierarchy; Ask AI quotes use a marginal rule. PDF canvas, paper choices, ink and saved annotation geometry remain unchanged.
-- **Practical constraints:** Compact remains a deliberate density choice, not tiny labels; preserve keyboard rings, touch controls and reduced motion. The source palette keeps light muted text at 5.4:1 on bone and dark mint actions at 8.8:1. These token checks do not imply a completed accessibility audit.
+| Borrowed from | What Study Atlas uses |
+|---|---|
+| [Things](https://culturedcode.com/things/support/articles/4001304/) | A continuous Today agenda. The active task takes precedence; otherwise the saved note is the clearest action. Review, tasks and progress read as one sequence without changing task or card states. |
+| [Linear](https://linear.app/docs/search) | A stable desktop rail with persistent Library search and page-local controls. Below 1100 CSS px the rail becomes the top navigation; the reader retains its own toolbar and does not show the rail. Navigation order, key bindings and focus restoration remain intact. |
+| [Bear](https://bear.app/faq/how-to-search-notes-in-bear/) | A list-first notes index with title and kind, optional grid, contextual folder navigation, and a separate scoped filter. Escape clears the filter; Enter opens a single result, without guessing when there are multiple matches. |
+| [Apple Books](https://support.apple.com/en-us/guide/books/ibks5f526382/mac) | Resume returns directly to the exact valid page, not an intermediate dashboard. Use the real title and page, no speculative covers or preview-image fetches. |
+
+Keep one task-specific surface where needed (PDF, current flashcard, modal). Calendar only shades actual activity; the current date remains underlined and search/review states are labelled. Comfortable and compact remain responsive, and no canvas, saved coordinates, auth, scheduler or storage semantics change.
 
 ## Direction for the polish branch: one session, many views
 
@@ -24,7 +28,7 @@ The product should remember the student's place. A timer, a task and an open doc
 5. **Flashcards → Analysis:** distinguish new from due, as in [Anki](https://docs.ankiweb.net/manual/studying). Explain a finished queue, no matches and an empty collection differently. Name the selected reporting period.
 6. **Course Track → plan:** show the next chapter before optional setup and detailed progress. **Ask AI → Account:** identify sources, scope, preferences and saves. Preserve privacy and permission boundaries.
 
-Use one wrapping `.page-heading` with an h1 `.headline`. Give a decision one filled green `.action`; use `.tool` or `.tool.ghost` for alternatives. Use `.view-switch` for labelled groups of pressed buttons or current links. Keep status text inert. Use the existing ivory, ink, dark, highlight and density tokens, 8–12 px control radii and 44 px touch targets. Test keyboard, reduced motion, 320 px through desktop and dark compact mode with fixtures. An emulated tablet cannot verify a physical S Pen.
+Use one wrapping `.page-heading` with an h1 `.headline`. Give a decision one filled green `.action`; use `.tool` or `.tool.ghost` for alternatives. Use `.view-switch` for labelled groups of pressed buttons or current links. Keep status text inert. Use near-white, ink, dark, blue highlight and density tokens with 44 px touch targets. Prefer rules and quiet links over cards and filled controls. Test keyboard, reduced motion, 320 px through desktop and dark compact mode with fixtures. An emulated tablet cannot verify a physical S Pen.
 
 ## Earlier workspace changes
 

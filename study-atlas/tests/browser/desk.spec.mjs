@@ -4,7 +4,7 @@ import { mkdir } from "node:fs/promises";
 
 const captures = process.env.ATLAS_EDITORIAL_CAPTURES;
 
-test("Reading Room stays coherent in light desktop and compact dark handset layouts", async ({ page, context, request, baseURL }) => {
+test("Study Desk adapts its rail, agenda, and Notes index across viewports", async ({ page, context, request, baseURL }) => {
   await request.post(fixtureURL + "/reset?resume=reader&cards=1&course=1");
   await context.addCookies([{ name: "study_atlas_supabase_access", value: "student-fixture", url: baseURL }]);
   await page.setViewportSize({ width: 1366, height: 900 });
@@ -37,20 +37,38 @@ test("Reading Room stays coherent in light desktop and compact dark handset layo
   await page.keyboard.press("Tab");
   await expect(actions.getByRole("link", { name: /Review 1 card/ })).toBeFocused();
   await expect(page.getByText("Page 2", { exact: true })).toBeVisible();
-  expect(await page.evaluate(() => {
-    const heading = document.querySelector("h1");
-    const firstFamily = getComputedStyle(heading).fontFamily.split(",")[0].trim().replaceAll('"', "");
-    return Array.from(document.fonts).some(font => font.family.replaceAll('"', "") === firstFamily && font.status === "loaded");
-  })).toBe(true);
+  await expect(page.getByRole("banner")).toHaveCSS("position", "sticky");
+  await expect(page.getByRole("main")).toHaveCSS("grid-column-start", "2");
   await visit("/study/notes", "Notes");
+  await expect(page.getByRole("button", { name: "List view" })).toHaveAttribute("aria-pressed", "true");
   await capture("2-study-atlas-notes");
+  await page.getByRole("link", { name: /Continue.*Existing PDF/ }).click();
+  await expect(page).toHaveURL(/\/study\/notes\/.+\?page=2/);
+  await expect(page.locator(".atlas-desk")).toHaveCount(0);
+
+  await visit("/study/notes", "Notes");
+  const filter = page.getByRole("searchbox", { name: "Filter all notes and folders" });
+  await filter.fill("not found");
+  await filter.press("Escape");
+  await expect(filter).toBeFocused();
+  await expect(filter).toHaveValue("");
+  await filter.fill("Existing notebook");
+  await expect(page.getByText("Press Enter to open")).toBeVisible();
+  await filter.press("Enter");
+  await expect(page).toHaveURL(/\/study\/notes\/existing\/guide\//);
   await visit("/study/flashcards", "Flashcards");
   await visit("/study/files", "Library");
   await visit("/analysis", "Analysis");
+  await capture("4-study-atlas-analysis");
   await visit("/course-track", "Course Track");
   await visit("/calendar", "Calendar");
   await visit("/ai-studio/ask", "Ask AI");
   await visit("/account", "Settings");
+
+  await page.setViewportSize({ width: 820, height: 1000 });
+  await visit("/calendar", "Calendar");
+  await expect(page.getByRole("banner")).not.toHaveCSS("position", "sticky");
+  await capture("5-study-atlas-calendar-tablet");
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: "reduce" });
