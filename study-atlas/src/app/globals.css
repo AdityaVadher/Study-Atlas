@@ -353,6 +353,11 @@ html[data-theme="dark"] .atlas-modal-panel {
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 .atlas-header {padding-block:12px;border-bottom:1px solid var(--border-soft);background:var(--panel-strong)}
+.atlas-skip {
+  position:absolute;z-index:50;inset:8px auto auto 12px;transform:translateY(-150%);
+  padding:12px 16px;border-radius:8px;background:var(--panel-strong);color:var(--highlight);
+}
+.atlas-skip:focus {transform:none}
 .atlas-top {display:grid;align-items:center;grid-template-columns:auto minmax(0,1fr) minmax(155px,200px) auto;gap:12px}
 .atlas-links {
   position: relative;
@@ -360,22 +365,45 @@ html[data-theme="dark"] .atlas-modal-panel {
   overflow-x: auto;
   overscroll-behavior-inline: contain;
   scrollbar-width: none;
+  padding-inline: 1px; /* keep fractional end glyphs clear of the scroll clip */
   gap: 2px;
 }
 .atlas-nav button {display:none}
 .atlas-nav a {white-space:nowrap;color:var(--foreground-soft)}
-.atlas-nav a:focus-visible {outline-offset:-3px}
+.atlas-nav :is(a,button):focus-visible {outline-offset:-3px}
 .atlas-nav a:hover {background:var(--panel-strong)}
 .atlas-grid {display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:var(--gutter)}
 .surface {min-width:0;padding:var(--space);border:1px solid var(--border-soft);background:var(--panel-strong);border-radius:14px;overflow-wrap:anywhere}
 .surface h2 {font-weight:630;letter-spacing:-.015em;font-size:1rem}
 .surface small,.subtle {color:var(--muted);font-size:.875rem}
 .metric {display:block;font-size:clamp(1.6rem,2.4vw,2.1rem);letter-spacing:-.035em;line-height:1.3;margin:.35rem 0;font-variant-numeric:tabular-nums}
-.headline {font-size:clamp(1.65rem,2.5vw,2rem);letter-spacing:-.035em;line-height:1.18;font-weight:700}
+.page-heading {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--gutter)}
+.page-heading > * {min-width:0;max-width:100%;overflow-wrap:anywhere}
+.headline {font-size:clamp(1.75rem,2.5vw,2rem);letter-spacing:-.035em;line-height:1.18;font-weight:700}
 .action,.tool {display:inline-flex;align-items:center;justify-content:center;gap:.5rem;min-height:44px;border-radius:9px;padding:.55rem .9rem;font-size:.9rem;font-weight:600}
 .tool {background:var(--panel);color:var(--foreground);border:1px solid var(--border-soft)}
 .action,.tool[aria-pressed=true]{background:var(--foreground);color:var(--background)}
-.action:hover,.tool:hover {filter:brightness(1.1)}
+.app-content .action {background:var(--highlight);color:var(--panel-strong)}
+.tool.ghost {background:transparent;border-color:transparent;color:var(--foreground-soft)}
+.view-switch {
+  display:inline-flex;width:fit-content;max-width:100%;align-items:stretch;
+  flex-wrap:wrap;gap:2px;padding:3px;background:var(--nav-bg);border-radius:12px;
+}
+.view-switch > :is(button,a) {
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  min-width:44px;min-height:44px;padding:6px 12px;border-radius:9px;
+  color:var(--foreground-soft);font-size:.875rem;font-weight:600;
+}
+.app-content .tool[aria-pressed=true], .view-switch > :is([aria-pressed=true],[aria-current=page],[aria-selected=true]) {
+  color:var(--highlight);background:var(--highlight-bg);border-color:transparent;
+}
+@media (hover:hover) {
+  .app-content .action:not(:disabled):hover {filter:brightness(1.06)}
+  .app-content .tool:not(:disabled):not([aria-pressed=true]):hover,
+  .view-switch > :is(button,a):not(:disabled,[aria-current=page],[aria-pressed=true],[aria-selected=true]):hover {
+    background:var(--accent-soft);
+  }
+}
 button:enabled,summary {cursor:pointer}
 button:disabled {opacity:.55;cursor:default}
 .surface progress {appearance:none;display:block;width:100%;height:8px;border:0;border-radius:10px;overflow:hidden;margin:.65rem 0;background:var(--panel)}
@@ -406,7 +434,7 @@ button:disabled {opacity:.55;cursor:default}
  .atlas-grid>:last-child:nth-child(odd) {grid-column:1/-1}
  .atlas-top>a {gap:6px}
  .atlas-top>a span {font-size:clamp(14px,4.4vw,17px)}
- .atlas-top>a div {width:30px;height:30px}
+ .atlas-top>a .study-atlas-logo {width:32px;height:32px}
 }
 
 .atlas-workspace {background:var(--page-bg)}
@@ -422,7 +450,8 @@ button:disabled {opacity:.55;cursor:default}
 }
 .atlas-actions > :is(a,button),.atlas-top form {border-radius:10px;box-shadow:none}
 .atlas-actions > :is(a,button) {background:transparent;width:44px;height:44px}
-.atlas-actions > :is(a,button):hover,.atlas-actions [aria-current] {background:var(--accent-soft)}
+.atlas-actions > :is(a,button):hover {background:var(--accent-soft)}
+.atlas-actions > [aria-current] {background:var(--highlight-bg);color:var(--highlight)}
 [data-theme=dark] [class*="bg-[color:var(--accent)]"].text-white {color:#141416}
 @media(max-width:740px){
  .atlas-header {padding:6px 12px}
@@ -466,7 +495,7 @@ html[data-density=compact] .atlas-workspace > main {padding-top:12px}
 html[data-mini=hidden] [data-floating=true] {display:none}
 .atlas-workspace :is(input,select,textarea):focus-visible {outline:2px solid var(--highlight);outline-offset:2px}
 #library-search input:focus-visible {outline:none}
-#library-search:has(input:focus-visible) {box-shadow:inset 0 -2px var(--muted)}
+#library-search:has(input:focus-visible) {outline:2px solid var(--highlight);outline-offset:2px}
 .atlas-workspace :where(button,a):focus-visible {outline-color:var(--highlight)}
 .app-content :is(article,section,div):is([class*="rounded-[1."],[class*="rounded-[2rem]"]) {border-radius:14px;box-shadow:none}
 .app-content :is(article,section,div):is([class*="rounded-[1."],[class*="rounded-[2rem]"]):is(.p-5,.p-6,.p-4) {padding:var(--space)}
@@ -510,6 +539,11 @@ html[data-mini=hidden] [data-floating=true] {display:none}
 }
 .atlas-nav button:enabled:hover {background:var(--panel)}
 .atlas-nav button:disabled {opacity:.25}
+@media (any-pointer:coarse) {
+  .atlas-nav:has(button:enabled) button {width:44px}
+  .atlas-nav a {min-width:44px}
+  #library-search input {font-size:1rem}
+}
 @media (max-width:1023px) {
  .notes-workspace aside[data-expanded=false] {display:none}
  .notes-workspace aside[data-expanded=false]+main {grid-row:1/-1}

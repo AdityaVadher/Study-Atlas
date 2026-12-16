@@ -28,7 +28,10 @@ export function AppShell(props: {
   const [searchOpen, setSearchOpen] = useState(false);
   const header = useRef<HTMLElement>(null);
   const searchToggle = useRef<HTMLButtonElement>(null);
+  const priorFocus = useRef<HTMLElement | null>(null);
   const openSearch = useCallback(() => {
+    const source = document.activeElement;
+    priorFocus.current = source instanceof HTMLElement && source !== document.body ? source : null;
     if (header.current?.popover) header.current.showPopover();
     setSearchOpen(true);
     requestAnimationFrame(() => {
@@ -41,18 +44,26 @@ export function AppShell(props: {
   return (
     <div className={`relative z-10 atlas-workspace text-[color:var(--foreground)] ${fullHeight ? "flex h-dvh flex-col" : "flex min-h-dvh flex-col"}`}>
       <NavigationProgress />
+      {!fullHeight && (
+        <a href="#atlas-main" className="atlas-skip no-control-motion">Skip to content</a>
+      )}
       <header
         ref={header}
         id={fullHeight ? "atlas-navigation" : undefined}
         popover={fullHeight ? "auto" : undefined}
         data-search-open={searchOpen}
         onKeyDown={(e) => {
-          if (e.key === "Escape" && e.target instanceof HTMLInputElement) {
-            e.preventDefault();
-            setSearchOpen(false);
-            e.target.blur();
-            searchToggle.current?.focus();
-          }
+          if (e.key !== "Escape" || e.nativeEvent.isComposing || e.defaultPrevented ||
+              !(e.target instanceof HTMLInputElement) || e.target.type !== "search") return;
+          e.preventDefault();
+          setSearchOpen(false);
+          const source = priorFocus.current;
+          priorFocus.current = null;
+          const fallback = searchToggle.current?.getClientRects().length
+            ? searchToggle.current
+            : e.currentTarget.querySelector<HTMLElement>("a[aria-current]") ??
+              e.currentTarget.querySelector<HTMLElement>("a[href='/']");
+          (source?.getClientRects().length ? source : fallback)?.focus();
         }}
         className={`atlas-header shrink-0 px-4 py-3 sm:px-6 lg:px-8 ${fullHeight ? "!py-1.5" : ""}`}
       >
@@ -94,7 +105,7 @@ export function AppShell(props: {
                   aria-expanded={searchOpen}
                   aria-controls="library-search"
                   className="mobile-search size-11 place-items-center rounded-full bg-white/48 dark:bg-white/8"
-                  aria-label={searchOpen ? "Hide search" : "Open search"}
+                  aria-label={searchOpen ? "Hide Library search" : "Open Library search"}
                   onClick={() => (searchOpen ? setSearchOpen(false) : openSearch())}
                 >
                   {searchOpen ? <X size={19} /> : <Search size={19} />}
@@ -122,7 +133,7 @@ export function AppShell(props: {
         </main>
       ) : (
         <>
-          <main className="mx-auto grid w-full max-w-[1440px] flex-1 content-start gap-5 px-4 pb-5 pt-6 sm:px-6 lg:px-8">
+          <main id="atlas-main" tabIndex={-1} className="mx-auto grid w-full max-w-[1440px] flex-1 content-start gap-5 px-4 pb-5 pt-6 sm:px-6 lg:px-8">
             <section
               key={pathname}
               className="app-content route-transition grid min-w-0 content-start gap-6"

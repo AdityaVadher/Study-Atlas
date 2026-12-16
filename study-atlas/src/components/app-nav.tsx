@@ -34,7 +34,7 @@ export const navItems: NavItem[] = [
   { id: "calendar", href: "/calendar", label: "Calendar", icon: CalendarRange },
   { id: "analysis", href: "/analysis", label: "Analysis", icon: ChartColumn },
   { id: "course-track", href: "/course-track", label: "Course Track", icon: GraduationCap },
-  { id: "ai-studio", href: "/ai-studio", label: "AI Studio", icon: WandSparkles },
+  { id: "ai-studio", href: "/ai-studio", label: "Ask AI", icon: WandSparkles },
 ];
 
 function readNavOrder() {
@@ -90,6 +90,14 @@ function isActivePath(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
+// Leave room for the edge fades and focus ring without scrolling the page.
+function revealDestination(row: HTMLElement, link: HTMLElement) {
+  const left = link.offsetLeft - row.scrollLeft;
+  if (row.clientWidth && (left < 20 || left + link.offsetWidth > row.clientWidth - 20)) {
+    row.scrollLeft = link.offsetLeft + (link.offsetWidth - row.clientWidth) / 2;
+  }
+}
+
 export function AppNav() {
   const pathname = usePathname();
   const items = useOrderedNavItems();
@@ -104,11 +112,9 @@ export function AppNav() {
       setEdges({ left: row.scrollLeft > 1, right: row.scrollWidth - row.clientWidth - row.scrollLeft > 1 });
     }
     function reveal() {
-      const link = row.querySelector<HTMLElement>("[aria-current]");
-      if (link && row.clientWidth && (link.offsetLeft < row.scrollLeft ||
-          link.offsetLeft + link.offsetWidth > row.scrollLeft + row.clientWidth)) {
-        row.scrollLeft = link.offsetLeft + (link.offsetWidth - row.clientWidth) / 2;
-      }
+      const link = row.querySelector<HTMLElement>("a:focus-visible") ??
+        row.querySelector<HTMLElement>("a[aria-current]");
+      if (link) revealDestination(row, link);
       measure();
     }
     const resize = new ResizeObserver(reveal);
@@ -132,6 +138,11 @@ export function AppNav() {
       <div ref={strip} className="atlas-links">
         {items.map(({ id, href, label, icon: Icon }) => (
           <Link key={id} href={href} aria-current={active?.id === id ? "page" : undefined}
+            onFocus={(event) => {
+              if (strip.current && event.currentTarget.matches(":focus-visible")) {
+                revealDestination(strip.current, event.currentTarget);
+              }
+            }}
             onClick={() => trackStudyAtlasEvent("navigation_click", { section: id, variant: "top" })}
             className="no-control-motion flex min-h-11 shrink-0 items-center justify-center gap-2 px-3 text-sm font-semibold transition-colors">
             <Icon size={17} aria-hidden />
@@ -198,7 +209,7 @@ export function NavOrderManager() {
       <button
         type="button"
         onClick={reset}
-        className="tool mt-3 text-sm"
+        className="tool ghost mt-3 text-sm"
       >
         Reset navigation order
       </button>

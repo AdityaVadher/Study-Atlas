@@ -30,7 +30,8 @@ export function GlobalSearch({ initialQuery = "" }: { initialQuery?: string }) {
     <form
       action={submit}
       id="library-search" role="search"
-      aria-label="Study Library"
+      aria-label="Library search"
+      aria-busy={isPending}
       className="flex min-h-12 min-w-0 items-center gap-2 rounded-full bg-[color:var(--nav-bg)] pl-4 pr-1 text-[color:var(--foreground)] ring-1 ring-[color:var(--border-soft)] backdrop-blur"
     >
       <input
@@ -39,9 +40,13 @@ export function GlobalSearch({ initialQuery = "" }: { initialQuery?: string }) {
         value={query}
         onChange={(event) => setQuery(event.target.value)}
         placeholder="Search Library"
+        aria-describedby="library-search-scope"
         className="min-h-11 min-w-0 flex-1 bg-transparent py-2 text-sm font-semibold placeholder:text-[color:var(--muted)]"
         aria-label="Search study materials"
       />
+      <span className="sr-only" id="library-search-scope">
+        Searches materials in Library. To filter notes and folders, use Notes.
+      </span>
       <button
         type="submit"
         disabled={isPending}

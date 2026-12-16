@@ -848,3 +848,43 @@ test("Focus session supports choosing, saving early, completing and skipping bre
   await expect(page.getByRole("checkbox",{name:/Evidence/})).toBeChecked();
   await expect(page.getByText("2 min focused")).toBeVisible();
 });
+
+test("workspace navigation keeps focus visible and shortcuts out of typed searches", async ({page,context,request,baseURL}) => {
+  await request.post(fixtureURL + "/reset");
+  await signIn(context, baseURL);
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await page.goto("/study/notes");
+  await page.getByRole("button", {name:"Necessary only"}).click();
+  const nav = page.getByRole("navigation",{name:"Primary navigation"});
+  const search = page.getByRole("searchbox",{name:"Search study materials"});
+  const current = nav.locator("[aria-current=page]");
+  await expect(current).toHaveText("Notes");
+  for (const width of [320,390,741,820,1340,1440,1728]) {
+    await page.setViewportSize({width,height:850});
+    await expect(current).toBeInViewport({ratio:1});
+    expect(await page.getByRole("banner").evaluate(el=>el.scrollWidth-el.clientWidth), String(width)).toBeLessThanOrEqual(1);
+  }
+  await current.focus();
+  await page.keyboard.press("Control+k");
+  await expect(search).toBeFocused();
+  await search.pressSequentially("FR / audit?");
+  await expect(search).toHaveValue("FR / audit?");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(current).toBeFocused();
+  await page.setViewportSize({width:360,height:850});
+  const links = nav.getByRole("link");
+  await links.first().focus();
+  for (const link of (await links.all()).slice(1)) {
+    await page.keyboard.press("Tab");
+    await expect(link).toBeFocused();
+    await expect(link).toBeInViewport({ratio:1});
+  }
+  await expect(links.last()).toHaveText("Ask AI");
+  const toggle = page.getByRole("button",{name:"Open Library search"});
+  await toggle.click();
+  await expect(search).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(toggle).toBeFocused();
+  await expect(search).toBeHidden();
+});

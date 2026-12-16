@@ -2,7 +2,22 @@
 
 **Start with the task a student came to do.** On an empty account that means creating a card, adding a subject or starting a timer. On a returning account it means resuming the right page or review session. Keep a single bar, a readable canvas and a visible way out.
 
-## Changes in this pass
+## Direction for the polish branch: one session, many views
+
+The product should remember the student's place. A timer, a task and an open document may describe the same session, but finishing one must never silently finish the others. “Continue” returns to a real position; “Start focus” starts the clock. A new student can add material before choosing a course.
+
+### Implementation order (from c9c8972, not a release checklist)
+
+1. **Shell:** keep the nine reorderable links, saved IDs and shortcuts. Distinguish Library search from the Notes filter, as [Notion](https://www.notion.com/help/search) separates workspace and page search. Keep keyboard focus and the selected destination visible.
+2. **Home → Notes:** prioritise a live timer, then the last accessible page, due review and the next planned task. Use a single empty-state action. Share the resume decision. [Goodnotes](https://support.goodnotes.com/hc/en-us/articles/7353727934095-Use-Favorites-and-bookmarks-in-Goodnotes) distinguishes a file shortcut from a page bookmark.
+3. **Library → reader:** distinguish exam papers from study material. Return to the originating context without changing ink or autosave.
+4. **Calendar → Focus:** plan ahead and review the past separately, informed by [Todoist Upcoming](https://www.todoist.com/help/todoist/get-started/plan-your-week-with-the-upcoming-view-OKOg1mR8). Keep planned, elapsed and logged time distinct.
+5. **Flashcards → Analysis:** distinguish new from due, as in [Anki](https://docs.ankiweb.net/manual/studying). Explain a finished queue, no matches and an empty collection differently. Name the selected reporting period.
+6. **Course Track → plan:** show the next chapter before optional setup and detailed progress. **Ask AI → Account:** identify sources, scope, preferences and saves. Preserve privacy and permission boundaries.
+
+Use one wrapping `.page-heading` with an h1 `.headline`. Give a decision one filled green `.action`; use `.tool` or `.tool.ghost` for alternatives. Use `.view-switch` for labelled groups of pressed buttons or current links. Keep status text inert. Use the existing ivory, ink, dark, highlight and density tokens, 8–12 px control radii and 44 px touch targets. Test keyboard, reduced motion, 320 px through desktop and dark compact mode with fixtures. An emulated tablet cannot verify a physical S Pen.
+
+## Earlier workspace changes
 
 - Use an ivory workspace, paper-white surfaces and warm charcoal dark mode. Reserve green for active choices, progress and the main timer action. Leave PDF and writing paper colours alone to preserve ink contrast.
 - Use consistent headings, shorter rows and quieter borders. Show counts and charts where there is activity. Keep feedback about saving, permissions, data sharing and errors.

@@ -25,23 +25,20 @@ export function KeyboardShortcuts({ onSearch }: { onSearch: () => void }) {
         e.defaultPrevented ||
         e.isComposing ||
         e.repeat ||
-        document.querySelector('dialog[open], [aria-modal="true"]')
+        document.querySelector('dialog[open], [aria-modal="true"], [data-ink-busy="true"]')
       )
         return;
-      const target = e.target;
-      if (
-        target instanceof HTMLElement &&
-        (target.isContentEditable ||
-          target.closest('input, textarea, select, [role="textbox"]'))
-      )
-        return;
+      // Include custom controls, rich editors and targets inside a shadow root.
+      if (e.composedPath().some(node => node instanceof HTMLElement &&
+          (node.isContentEditable || node.matches(
+            'input, textarea, select, [role="textbox"], [role="combobox"], [role="searchbox"], [role="spinbutton"]'
+          )))) return;
       const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
       if (plain && e.key === "?") {
         e.preventDefault();
         dialog.current?.showModal();
         return;
       }
-      if (document.querySelector('[data-ink-busy="true"]')) return;
       if (
         !e.shiftKey &&
         !e.altKey &&
@@ -75,6 +72,7 @@ export function KeyboardShortcuts({ onSearch }: { onSearch: () => void }) {
         title="Keyboard shortcuts (?)"
         aria-label="Keyboard shortcuts"
         aria-haspopup="dialog"
+        aria-keyshortcuts="?"
         onClick={() => dialog.current?.showModal()}
       >
         <Keyboard size={20} />
@@ -98,7 +96,7 @@ export function KeyboardShortcuts({ onSearch }: { onSearch: () => void }) {
           </button>
         </div>
         <p className="subtle my-3">
-          On Mac, use Option for Alt and ⌘ for Ctrl.
+          On Mac, use Option for Alt and ⌘ for Ctrl. Reordering navigation doesn’t change the shortcuts.
         </p>
         <dl>
           {[
