@@ -813,7 +813,7 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
                     dragStartX.current = null;
                     setDragX(0);
                   }}
-                  className="absolute inset-0 w-full touch-pan-y [overflow-wrap:anywhere] overflow-y-auto rounded-2xl border border-[var(--border-strong)] bg-[var(--panel-strong)] p-4 text-left sm:p-6"
+                  className="flashcard-paper absolute inset-0 w-full touch-pan-y [overflow-wrap:anywhere] overflow-y-auto rounded-2xl border border-[var(--border-strong)] bg-[var(--panel-strong)] p-4 text-left sm:p-6"
                   style={{ transform: `translateX(${dragX}px) rotate(${dragX / 18}deg)` }}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-4">

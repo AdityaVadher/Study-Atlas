@@ -2,6 +2,15 @@
 
 **Start with the task a student came to do.** On an empty account that means creating a card, adding a subject or starting a timer. On a returning account it means resuming the right page or review session. Keep a single bar, a readable canvas and a visible way out.
 
+## Visual system: The Reading Room
+
+Study Atlas should feel like opening a well-designed workbook. From [Things](https://culturedcode.com/things/support/articles/4001304/), take the calm hierarchy of today’s work; from [iA Writer](https://ia.net/writer/how-to/write-with-focus), take the restraint of the focused surface; from [Apple’s typography guidance](https://developer.apple.com/design/human-interface-guidelines/typography), use type to establish hierarchy rather than decorative leftovers.
+
+- **Type:** Newsreader Medium for the mark, major headings, resumed documents, focus task titles and flashcard questions. Native sans for controls, answers and supporting text. Tabular figures for time, totals and dates. One 52,664-byte local WOFF2, no font CDN or build-time font download, with Georgia/Times fallback. The unmodified file is from [Production Type, cfcb4f7](https://github.com/productiontype/Newsreader/tree/cfcb4f7af0e52c25e8df2a2431814c8e5fe2e155), with the SIL OFL included in `study-atlas/src/app/fonts/`; SHA‑256 `b1b2b69beef17c9fd73e593c521151c485e1a18ee53f60ce3b1fc1cce8287b9f`.
+- **Colour and shape:** Bone `#f7f4eb`, paper `#fffdf8`, ink `#262820`, and green `#245641` in light; moss-black `#1b201b` and mint `#a9cfb6` in dark. Use brass only for the bookmark cue and paper/PDF icons. Use rules instead of stacked shadows, restrained corners, and selected states with an underline or other non-colour cue.
+- **Workspaces:** Home uses a single folio with a bookmark and ruled actions; Notes repeats it for the saved page and uses book-spine details for documents. Focus leads with the task and clock; Flashcards with the question on a single paper surface. Calendar, Analysis, Course Track, Library and Account share the same paper, title and control hierarchy; Ask AI quotes use a marginal rule. PDF canvas, paper choices, ink and saved annotation geometry remain unchanged.
+- **Practical constraints:** Compact remains a deliberate density choice, not tiny labels; preserve keyboard rings, touch controls and reduced motion. The source palette keeps light muted text at 5.4:1 on bone and dark mint actions at 8.8:1. These token checks do not imply a completed accessibility audit.
+
 ## Direction for the polish branch: one session, many views
 
 The product should remember the student's place. A timer, a task and an open document may describe the same session, but finishing one must never silently finish the others. “Continue” returns to a real position; “Start focus” starts the clock. A new student can add material before choosing a course.

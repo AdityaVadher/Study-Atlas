@@ -1,9 +1,11 @@
 # Study Atlas · 16 December 2026
 
-Local polish branch only. No deployment or production writes. Home resumes valid notes and active focus. Library and Calendar preserve context. Focus logs time separately from task completion. Flashcards distinguishes new, due, and practice; Analysis labels reporting windows.
+Local polish branch only. No push, deploy or production writes.
 
-Course Track now opens and focuses the first unchecked step without marking it. The study plan shows the revision rotation separately. Ask AI distinguishes verbatim quotes from search matches, labels sources and keeps failed questions editable. No retrieval, provider or data changes. Account separates device preferences from goals, plan and storage.
+The Reading Room adds a local Newsreader display face, native controls, bone paper and moss dark surfaces, a bookmark for exact-page resume, and quieter task and review views. Shared controls and headings carry the design into Library, Calendar, Analysis, Course Track, Ask AI and Account. Reader canvas, ink and saved geometry are unchanged.
 
-Node 24: 24 unit tests, TypeScript and focused ESLint passed. Synthetic Chrome checks include signed-out preview, registration, password recovery navigation, privacy, course, plan and device preferences. Live sign-in, AI, assistive technology and physical tablet behaviour remain unverified. Test S Pen, rotation and focus expiry on a real Galaxy Tab. Leave app AGENTS.md and next-env.d.ts generated changes unstaged.
+Home resumes the current task or saved page. Library distinguishes papers from material. Calendar separates plans from activity. Focus logs minutes independently of completion. Flashcards separates practice from scheduled review; Course Track opens the next step without marking it. Ask AI shows sourced quotes separately from matches. Device preferences and account settings are distinct.
 
-Next action: apply the visual system across the polish branch, then verify workflows and responsive layouts.
+Node 24: 24 unit tests, full ESLint, TypeScript, production build and 43 Chrome checks passed. Chrome covered fixture desktop, tablet and handset in light/dark, compact density, keyboard and narrow reflow. Physical rotation, S Pen, live sign-in/AI and assistive technology remain unverified.
+
+Next: review the synthetic previews and do a real Galaxy Tab pass before releasing. Keep generated app AGENTS.md and next-env.d.ts changes unstaged.

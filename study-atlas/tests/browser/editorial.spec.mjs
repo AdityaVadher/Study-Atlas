@@ -1,0 +1,78 @@
+import { test, expect } from "@playwright/test";
+import { fixtureURL } from "./notes-fixture.mjs";
+import { mkdir } from "node:fs/promises";
+
+const captures = process.env.ATLAS_EDITORIAL_CAPTURES;
+
+test("Reading Room stays coherent in light desktop and compact dark handset layouts", async ({ page, context, request, baseURL }) => {
+  await request.post(fixtureURL + "/reset?resume=reader&cards=1&course=1");
+  await context.addCookies([{ name: "study_atlas_supabase_access", value: "student-fixture", url: baseURL }]);
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.addInitScript(() => localStorage.setItem("study-atlas-cookie-consent", "necessary"));
+  if (captures) await mkdir(captures, { recursive: true });
+  const capture = async (filename) => {
+    if (captures) await page.screenshot({
+      path: captures + "/" + filename + ".png",
+      animations: "disabled",
+      style: "nextjs-portal { display: none !important; }",
+    });
+  };
+  const visit = async (path, heading) => {
+    const response = await page.goto(path);
+    expect(response.status()).toBe(200);
+    if (heading) await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), path).toBeLessThanOrEqual(1);
+  };
+
+  await visit("/", "Today");
+  for (const task of ["Review audit sampling", "Work through practice questions"]) {
+    await page.getByRole("textbox", { name: "Study task" }).fill(task);
+    await page.getByRole("button", { name: "Add task" }).click();
+    await expect(page.getByRole("button", { name: "Focus on " + task })).toBeVisible();
+  }
+  await capture("1-study-atlas-home");
+  const actions = page.getByRole("region", { name: "Study actions" });
+  await actions.getByRole("link").first().focus();
+  await page.keyboard.press("Tab");
+  await expect(actions.getByRole("link", { name: /Review 1 card/ })).toBeFocused();
+  await expect(page.getByText("Page 2", { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => {
+    const heading = document.querySelector("h1");
+    const firstFamily = getComputedStyle(heading).fontFamily.split(",")[0].trim().replaceAll('"', "");
+    return Array.from(document.fonts).some(font => font.family.replaceAll('"', "") === firstFamily && font.status === "loaded");
+  })).toBe(true);
+  await visit("/study/notes", "Notes");
+  await capture("2-study-atlas-notes");
+  await visit("/study/flashcards", "Flashcards");
+  await visit("/study/files", "Library");
+  await visit("/analysis", "Analysis");
+  await visit("/course-track", "Course Track");
+  await visit("/calendar", "Calendar");
+  await visit("/ai-studio/ask", "Ask AI");
+  await visit("/account", "Settings");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(() => {
+    localStorage.setItem("study-atlas-theme", "dark");
+    localStorage.setItem("study-atlas-density", "compact");
+  });
+  await visit("/study/focus");
+  await page.getByRole("button", { name: "Choose a task" }).click();
+  await page.getByRole("button", { name: /^Review audit sampling/ }).click();
+  await expect(page.getByRole("heading", { name: "Review audit sampling" })).toBeVisible();
+  await capture("3-study-atlas-focus");
+  await expect(page.getByRole("timer", { name: "Time remaining" })).toBeVisible();
+  await visit("/", "Today");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(page.locator("html")).toHaveAttribute("data-density", "compact");
+  await visit("/study/notes", "Notes");
+  await visit("/study/flashcards", "Flashcards");
+
+  // A 640 CSS-pixel viewport approximates the content width of 1280px at 200% zoom.
+  await page.setViewportSize({ width: 640, height: 520 });
+  await visit("/calendar", "Calendar");
+  await visit("/study/files", "Library");
+});
+

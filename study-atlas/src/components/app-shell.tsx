@@ -77,7 +77,7 @@ export function AppShell(props: {
               aria-hidden="true"
               className="study-atlas-logo size-10 shrink-0 sm:size-11"
             />
-            <span className="text-2xl font-semibold tracking-[-0.055em] sm:text-[1.7rem]">
+            <span className="atlas-wordmark">
               Study Atlas
             </span>
           </Link>

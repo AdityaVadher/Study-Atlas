@@ -55,7 +55,7 @@ export default async function Home() {
     <AppShell title="Home" description="Today’s study plan">
       <header className="page-heading">
         <h1 className="headline">Today</h1>
-        <Link className="tool" href="/calendar">
+        <Link className="tool date-link" href="/calendar">
           <CalendarDays size={17} />
           {format(date, "EEEE, d MMMM")}
         </Link>
@@ -64,7 +64,7 @@ export default async function Home() {
         <section className="daily-actions home-actions min-w-0" aria-label="Study actions">
           <MiniFocus home hideIdle />
           {recent && (
-            <Link href={recent.href} prefetch={false} title={recent.title}>
+            <Link href={recent.href} prefetch={false} title={recent.title} data-atlas-bookmark>
               <NotebookTabs />
               <span className="min-w-0">
                 <small>Continue studying</small>
@@ -94,7 +94,7 @@ export default async function Home() {
               <ArrowUpRight />
             </Link>
           )}
-          <div className="grid gap-2 px-1 text-sm text-[var(--muted)]">
+          <div className="home-focus-progress grid gap-2 text-sm text-[var(--muted)]">
             <span>{minutes} of {settings.dailyFocusMinutes} min focused today</span>
             <progress
               aria-label="Focus today"
