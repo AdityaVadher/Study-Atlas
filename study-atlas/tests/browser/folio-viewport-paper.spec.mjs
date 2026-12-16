@@ -83,10 +83,12 @@ for (const [label, width, height] of [["desktop", 1440, 900], ["phone", 390, 844
       if (label === "phone" && name === "notes") await capture(page, "actual-phone-notes-scrolled", true);
     }
     await nav(page).getByRole("link", { name: "Today", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Today", exact: true })).toBeVisible();
     await expect(rack(page)).toHaveCount(0);
     await expect.poll(async () => (await paper(page)).fill).toBe("rgb(248, 248, 247)");
     if (label !== "wide") await capture(page, "actual-" + label + "-today");
     await nav(page).getByRole("link", { name: "Calendar", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Calendar", exact: true })).toBeVisible();
     await expect(rack(page)).toHaveCount(0);
     await expect.poll(async () => (await paper(page)).fill).toBe("rgb(248, 248, 247)");
     if (label === "desktop") await capture(page, "actual-desktop-calendar");
