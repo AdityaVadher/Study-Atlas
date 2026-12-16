@@ -39,25 +39,21 @@ function Controls({
     () => window.matchMedia("(max-width: 1023px)").matches,
   );
   const running = clock.deadline !== null;
-  const idle =
-    !clock.result &&
-    !clock.sessionId &&
-    clock.mode === "focus" &&
-    !running &&
-    !retry &&
-    clock.secondsLeft ===
-      (clock.mode === "focus" ? clock.focusMinutes : clock.breakMinutes) * 60;
+  const active = running || !!clock.sessionId || clock.mode === "break";
+  const idle = !active && !clock.result && !clock.pending.length;
   if (hideIdle && idle) return null;
   const time =
     Math.floor(secondsLeft / 60) +
     ":" +
     String(secondsLeft % 60).padStart(2, "0");
+  const label = retry ? "Sync pending" : stateLabel(clock);
+  const title = clock.intention || (clock.result ? "View session" : "Untitled session");
   if (home && !idle) {
     return (
       <Link href="/study/focus">
         <Timer size={22} />
         <span className="min-w-0">
-          <small>{stateLabel(clock)}{!clock.result && " · " + time + " remaining"}</small>
+          <small>{label}{active && " · " + time + " remaining"}</small>
           <strong className="truncate">{clock.intention || "Open focus session"}</strong>
         </span>
       </Link>
@@ -70,22 +66,32 @@ function Controls({
         className={
           inline
             ? "note-timer active-timer"
-            : "fixed bottom-3 right-3 z-30 rounded-xl bg-[var(--panel-strong)] shadow-lg"
+            : "fixed bottom-[calc(.75rem+env(safe-area-inset-bottom))] right-3 z-30 flex max-w-[calc(100vw-1.5rem)] items-center rounded-xl border border-[var(--border-soft)] bg-[var(--panel-strong)] shadow-lg"
         }
       >
         <Link
           href="/study/focus"
-          className="flex items-center gap-2 min-h-11 px-3 text-sm tabular-nums"
+          title={title}
+          className="flex min-w-0 items-center gap-2 min-h-11 px-3 text-sm tabular-nums"
         >
-          <Timer size={16} />
-          <span className="truncate max-w-[min(34vw,15rem)]">
-            {clock.intention || "Untitled session"}
-          </span>
-          <span>
-            {stateLabel(clock)}
-            {!clock.result && " · " + time + " remaining"}
+          <Timer size={16} className="shrink-0" />
+          <span className="min-w-0">
+            <strong className="block truncate max-w-[min(50vw,14rem)]">{title}</strong>
+            <span className="block text-xs">{label}{active && " · " + time + " remaining"}</span>
           </span>
         </Link>
+        {active && !clock.ending && (
+          <button
+            aria-label={running ? "Pause timer" : "Resume timer"}
+            className="grid size-11 shrink-0 place-items-center"
+            onClick={toggle}
+          >
+            {running ? <Pause size={17} /> : <Play size={17} />}
+          </button>
+        )}
+        {retry && (
+          <button className="min-h-11 px-2 text-sm" onClick={sync}>Retry</button>
+        )}
       </aside>
     );
   return (
@@ -105,29 +111,22 @@ function Controls({
           className="flex gap-1 items-center justify-center min-w-11 h-11 px-3 tabular-nums"
         >
           <Timer size={17} />
-          {running && time}
-          {retry && "!"}
         </button>
       ) : (
         <>
           <button
-            aria-label={running ? "Pause timer" : "Start timer"}
+            aria-label="Start timer"
             className="grid size-11 place-items-center"
             onClick={toggle}
           >
-            {running ? <Pause size={17} /> : <Play size={17} />}
+            <Play size={17} />
           </button>
           <Link
             href="/study/focus"
             className="flex gap-2 items-center h-11 text-sm font-bold tabular-nums"
           >
-            {clock.mode === "focus" ? "Focus" : "Break"} {time}
+            Focus {time}
           </Link>
-          {retry && (
-            <button className="px-2" onClick={sync}>
-              Retry
-            </button>
-          )}
           <button
             aria-label="Collapse focus timer"
             onClick={() => setCompact(true)}

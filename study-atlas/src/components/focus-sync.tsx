@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   advance,
+  cancelEnd,
+  confirmEnd,
   finish,
   reset,
   TaskRef,
@@ -218,10 +220,15 @@ export function useFocusClock(owner: string) {
   }
   function requestEnd() {
     const clock = read(owner);
-    if (!clock.sessionId || clock.mode !== "focus") return;
-    const now = Date.now();
-    if (clock.deadline !== null && clock.deadline <= now) return tick(owner);
-    change({ending:true, deadline:null, secondsLeft:remaining(clock,now)});
+    const next = confirmEnd(clock, Date.now());
+    if (next === clock) return;
+    if (next.result) return tick(owner);
+    store(owner, next);
+  }
+  function cancel() {
+    const clock = read(owner);
+    const next = cancelEnd(clock, Date.now());
+    if (next !== clock) store(owner, next);
   }
   function end() {
     const clock = read(owner);
@@ -230,5 +237,5 @@ export function useFocusClock(owner: string) {
     store(owner, owner === "guest" ? { ...next, pending: [] } : next);
     void flush(owner);
   }
-  return { ...view, change, toggle, requestEnd, end, sync: () => flush(owner) };
+  return { ...view, change, toggle, requestEnd, cancel, end, sync: () => flush(owner) };
 }

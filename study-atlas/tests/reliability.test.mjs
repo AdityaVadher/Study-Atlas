@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { initialClock, remaining, advance, finish, reset } from "../src/lib/focus-clock.ts";
+import { initialClock, remaining, advance, confirmEnd, cancelEnd, finish, reset } from "../src/lib/focus-clock.ts";
 import { combineInk } from "../src/lib/ink-draft.ts";
 
 const deadline = Date.parse("2026-12-14T18:29:59Z");
@@ -30,6 +30,27 @@ test("early stop saves only whole minutes to the linked task",()=>{
  assert.equal(done.pending[0].focusMinutes,1);
  assert.deepEqual(done.pending[0].task,task);
  assert.equal(finish(done,deadline),done);
+});
+
+test("cancel keeps linked sessions running or paused and excludes confirmation time", () => {
+  const task = { id: "task", date: "2026-12-14" };
+  const prompt = confirmEnd({ ...running, task }, deadline - 91056);
+  assert.equal(advance(prompt, deadline + 100000), prompt);
+  const resumed = cancelEnd(JSON.parse(JSON.stringify(prompt)), deadline + 100000);
+  assert.equal(resumed.deadline, deadline + 191056);
+  assert.equal(resumed.pending.length, 0);
+  assert.equal(resumed.sessionId, running.sessionId);
+  assert.deepEqual(resumed.task, task);
+  assert.equal(cancelEnd(resumed, deadline + 400000), resumed);
+
+  const paused = { ...running, deadline: null, secondsLeft: 30 };
+  const restored = cancelEnd(confirmEnd(paused, deadline), deadline + 20000);
+  assert.equal(restored.deadline, null);
+  assert.equal(restored.secondsLeft, 30);
+  assert.equal(restored.pending.length, 0);
+  const ended = confirmEnd(running, deadline + 10);
+  assert.equal(ended.pending.length, 1);
+  assert.equal(cancelEnd(ended, deadline + 20), ended);
 });
 
 test("combine concurrent additions, deduplicate a replay, and flag conflicting undo", () => {

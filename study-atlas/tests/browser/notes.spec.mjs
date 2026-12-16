@@ -820,7 +820,7 @@ test("Focus session follows a Calendar task into Notes, survives sleep and logs 
   await expect(page.getByText("25 minutes logged to "+task)).toBeVisible({timeout:15000});
   await expect(button("Mark task done")).toBeVisible();
   await button("Back to my plan").click();
-  await expect(page.getByText("25 min focused",{exact:true})).toBeVisible();
+  await expect(page.getByText("25 min focused on this task",{exact:true})).toBeVisible();
   await expect(page.getByRole("checkbox",{name:/Revise audit/})).not.toBeChecked();
   await page.goto("/analysis?view=activity");
   await expect(page.getByText("25 min",{exact:true}).first()).toBeVisible();
@@ -845,7 +845,7 @@ test("Focus session supports choosing, saving early, completing and skipping bre
   await button("Start focus").click();
   await page.clock.setFixedTime(now);
   await button("End session").click();
-  await button("Save and end").click();
+  await button("Log 2 min and end").click();
   await expect(page.getByText("2 minutes logged to Evidence")).toBeVisible();
   await button("Mark task done").click();
   await expect(button("Task done")).toBeVisible();

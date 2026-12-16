@@ -13,6 +13,8 @@ export type Clock = {
   result?: FocusSession;
   next?: { focusMinutes: number; breakMinutes: number };
   ending?: boolean;
+  // Only running sessions have a deadline to restore after confirmation.
+  resumeInMs?: number;
   focusMinutes: number;
   breakMinutes: number;
   intention: string;
@@ -55,8 +57,31 @@ export function reset(clock: Clock): Clock {
     next: undefined,
     result: undefined,
     ending: false,
+    resumeInMs: undefined,
     task: undefined,
     intention: "",
+  };
+}
+
+export function confirmEnd(clock: Clock, now: number): Clock {
+  if (clock.ending || !clock.sessionId || clock.mode !== "focus") return clock;
+  if (clock.deadline !== null && clock.deadline <= now) return advance(clock, now);
+  return {
+    ...clock,
+    ending: true,
+    resumeInMs: clock.deadline === null ? undefined : clock.deadline - now,
+    deadline: null,
+    secondsLeft: remaining(clock, now),
+  };
+}
+
+export function cancelEnd(clock: Clock, now: number): Clock {
+  if (!clock.ending) return clock;
+  return {
+    ...clock,
+    ending: false,
+    deadline: clock.resumeInMs === undefined ? null : now + clock.resumeInMs,
+    resumeInMs: undefined,
   };
 }
 
@@ -78,6 +103,7 @@ export function finish(clock: Clock, now: number): Clock {
     ...clock,
     result,
     ending: false,
+    resumeInMs: undefined,
     secondsLeft: 0,
     sessionId: "",
     deadline: null,
@@ -94,6 +120,7 @@ export function advance(clock: Clock, now: number): Clock {
 
 export function stateLabel(clock: Clock) {
   if (clock.result) return "Session ended";
+  if (clock.ending) return "Confirm end";
   if (clock.mode === "break")
     return clock.deadline === null ? "Break paused" : "On a break";
   if (clock.deadline !== null) return "Focusing";

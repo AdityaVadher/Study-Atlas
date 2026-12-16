@@ -23,7 +23,7 @@ export function PomodoroTimer({
   owner: string;
   subject?: string | null;
 }) {
-  const { clock, secondsLeft, status, retry, sync, change, toggle, requestEnd, end } =
+  const { clock, secondsLeft, status, retry, sync, change, toggle, requestEnd, cancel, end } =
     useFocusClock(owner);
   const { mode, focusMinutes, breakMinutes, intention, result, task, ending } =
     clock;
@@ -31,7 +31,10 @@ export function PomodoroTimer({
   const active = running || !!clock.sessionId || mode === "break";
   const [full, setFull] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
+  const cancelButton = useRef<HTMLButtonElement>(null);
+  const endButton = useRef<HTMLButtonElement>(null);
   const [choosing, setChoosing] = useState(false);
+  const [expandedName, setExpandedName] = useState("");
   const [custom, setCustom] = useState(false);
   const [mark, setMark] = useState("");
   const router = useRouter();
@@ -43,6 +46,7 @@ export function PomodoroTimer({
   const name = intention || "Untitled session";
   const label = stateLabel(clock);
   const minutes = focusMinutes - Math.ceil(secondsLeft / 60);
+  const elapsedSeconds = (focusMinutes * 60 - secondsLeft) % 60;
   const saving =
     result && clock.pending.some((s) => s.sessionId === result.sessionId);
   useEffect(() => {
@@ -52,6 +56,19 @@ export function PomodoroTimer({
       document.title = "Study Atlas";
     };
   }, [time, label, result]);
+  useEffect(() => {
+    if (!ending) return;
+    cancelButton.current?.focus();
+    function escape(event: KeyboardEvent) {
+      if (event.key === "Escape" && !event.isComposing) {
+        event.preventDefault();
+        cancelButton.current?.click();
+      }
+    }
+    window.addEventListener("keydown", escape);
+    return () => window.removeEventListener("keydown", escape);
+  }, [ending, full]);
+
   function duration(focusMinutes: number, breakMinutes: number) {
     change(
       active
@@ -80,8 +97,21 @@ export function PomodoroTimer({
     }
   }
   const session = (
-    <div className="focus-session">
-      <h1>{name}</h1>
+    <div className="focus-session min-w-0 [overflow-wrap:anywhere]">
+      <div className="max-w-full">
+        <h1 className={name.length > 60 && expandedName !== name ? "line-clamp-3" : ""}>
+          {name}
+        </h1>
+        {name.length > 60 && (
+          <button
+            aria-expanded={expandedName === name}
+            className="text-sm underline underline-offset-4"
+            onClick={() => setExpandedName(expandedName === name ? "" : name)}
+          >
+            {expandedName === name ? "Show less" : "Show full title"}
+          </button>
+        )}
+      </div>
       {result ? (
         <>
           <p role="status" className="text-xl">
@@ -159,7 +189,7 @@ export function PomodoroTimer({
                 {tasks.map((t) => (
                   <button
                     key={t.date + t.id}
-                    className="text-left border-b border-current/15 break-words"
+                    className="min-w-0 text-left border-b border-current/15 [overflow-wrap:anywhere]"
                     onClick={() => choose(t.text, { id: t.id, date: t.date })}
                   >
                     {t.text} · {t.date}
@@ -196,7 +226,14 @@ export function PomodoroTimer({
               )}
             </div>
           )}
-          <div className="focus-clock">{time}</div>
+          <div>
+            <div className="focus-clock" role="timer" aria-label="Time remaining">{time}</div>
+            {active && mode === "focus" && (
+              <p className="text-sm tabular-nums">
+                {minutes}:{String(elapsedSeconds).padStart(2, "0")} elapsed · {focusMinutes} min planned
+              </p>
+            )}
+          </div>
           {ending ? (
             <>
               <p>
@@ -204,15 +241,21 @@ export function PomodoroTimer({
                   ? "Save " +
                     minutes +
                     (minutes === 1 ? " whole minute" : " whole minutes") +
-                    " to " +
-                    name +
-                    "?"
+                    (task ? " to this task?" : "?")
                   : "Less than one minute. No time will be logged."}
               </p>
               <button className="action" onClick={end}>
-                {minutes ? "Save and end" : "End without saving"}
+                {minutes ? "Log " + minutes + " min and end" : "End without saving"}
               </button>
-              <button onClick={() => change({ ending: false })}>Cancel</button>
+              <button
+                ref={cancelButton}
+                onClick={() => {
+                  cancel();
+                  requestAnimationFrame(() => endButton.current?.focus());
+                }}
+              >
+                Cancel
+              </button>
             </>
           ) : (
             <>
@@ -232,9 +275,7 @@ export function PomodoroTimer({
                     Skip break
                   </button>
                 ) : active ? (
-                  <button
-                    onClick={requestEnd}
-                  >
+                  <button ref={endButton} onClick={requestEnd}>
                     End session
                   </button>
                 ) : null}
@@ -244,7 +285,7 @@ export function PomodoroTimer({
         </>
       )}
       {status &&
-        (saving ||
+        (clock.pending.length > 0 ||
           retry ||
           owner === "guest" ||
           status.includes("unavailable")) && (
@@ -256,7 +297,7 @@ export function PomodoroTimer({
   );
 
   return (
-    <section className="focus-room">
+    <section className="focus-room min-w-0 w-full">
       <div className="flex justify-end">
         <button
           className="tool"
@@ -293,7 +334,7 @@ export function PomodoroTimer({
             {selected.focusMinutes} min focus · {selected.breakMinutes} min
             break
           </p>
-          <div className="mt-3 flex flex-wrap justify-center gap-1 text-sm">
+          <div role="group" aria-label={active ? "Next session duration" : "Session duration"} className="mt-3 flex flex-wrap justify-center gap-1 text-sm">
             {presets.map((p) => (
               <button
                 key={p.label}

@@ -46,6 +46,8 @@ The first beta is for friends. Keep personal notes, planning and revision useful
 
 - [x] Separate exam PDFs and material uploads, scope Library results and return from the reader to the file’s folder or paper search.
 
+- [x] Separate upcoming revision, today’s progress and study history in Calendar. Restore the previous timer state on cancelling End session and support pause/resume in Notes.
+
 ## B · Phase 7 · Offline · On hold
 
 - [ ] Installable PWA, downloaded PDFs, offline notes and reviews. Test offline restart, reconnect, duplicate replay, conflicting edits and account switching.

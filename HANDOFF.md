@@ -1,7 +1,9 @@
 # Study Atlas · 16 December 2026
 
-Local polish branch only. No deployment or production writes. Home prioritises active focus, the same validated Continue link as Notes and reviews alongside today’s plan. Notes filters across folders with parent paths. Library now separates exam-paper PDFs from extracted study materials, shows scoped search results and preserves the query on paper links. The editor’s Back to notes returns to the file’s folder. Home stays in navigation.
+Local polish branch only. No deployment or production writes. Home prioritises active focus and the same validated Continue link as Notes. Library separates exam PDFs and study material and preserves search. Back to notes returns to the file’s folder.
 
-Node 24: 23 unit tests, TypeScript and focused ESLint passed. Synthetic Chrome checks covered invalid and foreign positions, guide/file routes, 320px long titles and uploads, active focus, tablet ink save/recovery, tabs, navigation, bookmarks, question links, filtered return and daily planning. Physical pen behaviour, screen-lock recovery and live sign-in remain unverified. Leave generated app AGENTS.md and next-env.d.ts changes unstaged.
+Calendar opens future revision and planning, current progress or past work in a dated dialog. Focus shows planned and elapsed time; the end prompt logs whole minutes. Cancelling restores the prior running or paused state. Notes can pause and resume the same task. Task completion remains separate.
 
-Next action: align Calendar and Focus, keeping task completion, elapsed time and logged minutes distinct.
+Node 24: 24 unit tests, TypeScript and focused ESLint passed. Synthetic Chrome covered keyboard return, direct links, Back, day states, narrow long tasks, sleep, cancel, retry after failure and single logging. Live sign-in and physical tablet behaviour remain unverified. On Galaxy Tab S9 FE+, start a linked task, write with S Pen, rotate, pause/resume in Notes, lock through expiry and verify one log without task completion. Leave generated app AGENTS.md and next-env.d.ts changes unstaged.
+
+Next action: distinguish new, due and empty queues in Flashcards and label Analysis periods.
