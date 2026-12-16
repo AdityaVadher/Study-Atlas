@@ -125,3 +125,76 @@ test("Quick Find, reader navigation, and an active timer work from the new top b
   await page.keyboard.press("Alt+6");
   await expect(page).toHaveURL(/\/calendar$/);
 });
+
+test("study tools open from the work itself, not a second page bar", async ({ page }) => {
+  test.slow();
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  const button = name => page.getByRole("button", { name, exact: true });
+  await page.goto("/");
+  for (const [width, height] of [[1440,900], [820,1180], [390,844], [320,700]]) {
+    await page.setViewportSize({ width, height });
+    for (const label of ["Cards", "Notes", "Focus"]) {
+      await pageLink(page, label).click();
+      await expect(pageLink(page, label)).toHaveAttribute("aria-current", "page");
+      await expect(nav(page)).toHaveCount(1);
+      await expect(nav(page).locator("a[aria-current=page]")).toHaveCount(1);
+      await expect(dock(page)).toHaveCount(1);
+      await expect(dock(page).getByRole("button")).toHaveCount(6);
+      await choose(page, "FR").click();
+      await expect(choose(page, "FR")).toHaveAttribute("aria-pressed", "true");
+      await expect(choose(page, "FR")).toHaveAccessibleDescription(/show all subjects/);
+      await expect(button("Show all subjects")).toHaveCount(0);
+      const main = page.getByRole("main");
+      await expect(main.locator(".page-heading,.study-strip,.recall-strip,.folio-focus-header")).toHaveCount(0);
+      // The old translucent toolbars were divs, invisible to a nav-landmark count.
+      const topBars = await main.evaluate(root => Array.from(root.querySelectorAll("div,header,section"))
+        .filter(el => {
+          const box = el.getBoundingClientRect();
+          return box.y < root.getBoundingClientRect().y + 130 && box.width >= root.clientWidth * .58 &&
+            box.height > 32 && box.height < 116 && el.querySelector("button") &&
+            getComputedStyle(el).backdropFilter !== "none";
+        }).map(el => el.className));
+      expect(topBars).toEqual([]);
+      await capture(page, label + "-" + width);
+      if (label === "Cards") {
+        const options = button("Review options");
+        await expect(options).toHaveAccessibleDescription(/Financial Reporting.*1 of 1/);
+        await options.click();
+        await expect(page.getByRole("dialog", { name: "Review options" })).toBeInViewport({ ratio: .99 });
+        expect((await page.getByRole("dialog", { name: "Review options" }).boundingBox()).width).toBeLessThanOrEqual(440);
+        await capture(page, "Options-" + width);
+        await button("Tag or edit this card").click();
+        await expect(page.getByRole("dialog", { name: "Card details" })).toBeVisible();
+        await button("Close").click();
+        await expect(page.locator("#study-question")).toContainText("recoverable amount");
+      } else if (label === "Notes") {
+        const files = page.getByRole("region", { name: "Notes and folders" });
+        await expect(files.getByRole("searchbox")).toBeInViewport({ ratio: .99 });
+        await files.getByRole("button", { name: "Add Note" }).click();
+        await expect(page.getByRole("textbox", { name: "New note title" })).toBeInViewport({ ratio: .99 });
+        await button("Upload PDF").click();
+        const upload = files.locator(".note-menu");
+        expect(await upload.evaluate(el => getComputedStyle(el).backgroundColor)).toMatch(/^rgb\(/);
+        await expect(upload).toBeInViewport({ ratio: .99 });
+        await capture(page, "Add-" + width);
+        await button("Add Note").click();
+        await button("New folder").click();
+        await expect(page.getByRole("textbox", { name: "Folder name" })).toBeFocused();
+        await button("Cancel").click();
+      } else {
+        const expand = await button("Full focus").boundingBox();
+        const start = await button("Start focus").boundingBox();
+        expect(Math.abs(expand.y - start.y)).toBeLessThan(10);
+        await button("Full focus").click();
+        await expect(page.getByRole("dialog", { name: "Full focus" })).toBeVisible();
+        await expect(page.getByRole("timer")).toBeInViewport({ ratio: .99 });
+        await page.keyboard.press("Escape");
+      }
+      await choose(page, "FR").click();
+      await expect(dock(page).getByRole("button", { pressed: true })).toHaveCount(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width + 1);
+    }
+  }
+  expect(errors).toEqual([]);
+});

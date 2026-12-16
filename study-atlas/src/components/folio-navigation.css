@@ -141,6 +141,11 @@
 }
 
 
+@media (max-width: 360px) {
+  .folio-header .folio-top .atlas-links > a { flex-basis: auto; }
+  .folio-header .folio-top .atlas-links > a[href="/calendar"] { min-width: 54px; }
+}
+
 /* At tablet/phone widths, keep the timer in the top chrome of subject workspaces. */
 @media (max-width: 1023px) {
   .atlas-workspace:has(.subject-bottom-dock, .recall-paper) > [aria-label="Quick focus"] {

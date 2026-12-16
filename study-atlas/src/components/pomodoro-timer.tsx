@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { reset, stateLabel, type TaskRef } from "@/lib/focus-clock";
 import { useFocusClock } from "./focus-sync";
-import { ReviewSubjects, SubjectReset } from "./review-subjects";
+import { ReviewSubjects } from "./review-subjects";
 import { allStudySubjects, explicitStudySubject, noteSubjectHref, studySubjectKey, studySubjectOptions } from "@/lib/study-subjects";
 
 const presets = [
@@ -282,18 +282,29 @@ export function PomodoroTimer({
             </>
           ) : (
             <>
-              <button
-                className="action"
-                onClick={() => {
-                  setChoosing(false);
-                  if (!active && !intention && selectedPaper) change({ intention: selectedPaper.name });
-                  toggle();
-                }}
-              >
-                {running ? <Pause size={18} /> : <Play size={18} />}
-                {running ? "Pause" : active ? "Resume" : "Start focus"}
-              </button>
-              <div className="min-h-11">
+              <div className="focus-play">
+                <button
+                  className="action"
+                  onClick={() => {
+                    setChoosing(false);
+                    if (!active && !intention && selectedPaper) change({ intention: selectedPaper.name });
+                    toggle();
+                  }}
+                >
+                  {running ? <Pause size={18} /> : <Play size={18} />}
+                  {running ? "Pause" : active ? "Resume" : "Start focus"}
+                </button>
+                {!full && (
+                  <button type="button" className="focus-expand" aria-label="Full focus" title="Full focus"
+                    aria-haspopup="dialog" onClick={() => {
+                      setFull(true);
+                      dialog.current?.showModal();
+                    }}>
+                    <Maximize2 size={18} aria-hidden />
+                  </button>
+                )}
+              </div>
+              <div className={active ? "min-h-11" : "hidden"}>
                 {mode === "break" ? (
                   <button onClick={() => change(reset(clock))}>
                     Skip break
@@ -323,20 +334,6 @@ export function PomodoroTimer({
   return (
     <section className="focus-room folio-focus study-focus-paper study-paper-surface min-w-0 w-full"
       data-subject={scope} data-paper-palette={selectedPaper?.icon}>
-      <div className="folio-focus-header study-strip">
-        <span>Focus</span>
-        {subjectOptions.length > 0 && <SubjectReset selected={selectedPaper} clear={() => switchSubject(allStudySubjects)} disabled={scopeLocked} />}
-        <button
-          className="tool"
-          onClick={() => {
-            setFull(true);
-            dialog.current?.showModal();
-          }}
-        >
-          <Maximize2 size={16} />
-          Full focus
-        </button>
-      </div>
       <dialog
         ref={dialog}
         aria-label="Full focus"

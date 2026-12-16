@@ -1,12 +1,6 @@
 import Image from "next/image";
 import { allStudySubjects, type StudySubject } from "@/lib/study-subjects";
 
-export function SubjectReset({ selected, clear, disabled = false }: { selected?: StudySubject; clear: () => void; disabled?: boolean }) {
-  return selected
-    ? <button className="study-clear" type="button" onClick={clear} disabled={disabled}>Show all subjects</button>
-    : <span className="study-all-label">All subjects</span>;
-}
-
 export function ReviewSubjects({ subjects, selected, onSelect, disabled = false }: {
   subjects: StudySubject[];
   selected: string;
@@ -18,7 +12,9 @@ export function ReviewSubjects({ subjects, selected, onSelect, disabled = false 
     <div className="recall-subjects" role="group" aria-label="Switch subject">
       {subjects.map(({ key, name, icon, code }, i) => (
         <button key={key} type="button" aria-pressed={selected === key}
-          title={name} aria-label={code === name ? name : code + " · " + name}
+          title={selected === key && !disabled ? name + " · Show all subjects" : name}
+          aria-description={selected === key && !disabled ? "Select again to show all subjects" : undefined}
+          aria-label={code === name ? name : code + " · " + name}
           disabled={disabled}
           onClick={() => onSelect(selected === key ? allStudySubjects : key)}
           onKeyDown={event => {

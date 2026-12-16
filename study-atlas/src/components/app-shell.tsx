@@ -131,7 +131,7 @@ export function AppShell(props: {
           )}
         </div>
       </header>
-      {showGlobalTimer && timerAboveStudy && <MiniFocus hideIdle={pathname === "/study/flashcards"} />}
+      {showGlobalTimer && timerAboveStudy && <MiniFocus hideIdle />}
 
       {fullHeight ? (
         <main className="flex w-full min-h-0 flex-1 flex-col !pt-0">

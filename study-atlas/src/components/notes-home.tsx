@@ -20,7 +20,7 @@ import type { NoteResume } from "@/lib/notes-resume";
 import type { FolderRecord } from "@/lib/types";
 import type { NoteFile } from "./notes-library";
 import { NoteInspector } from "./note-inspector";
-import { ReviewSubjects, SubjectReset } from "./review-subjects";
+import { ReviewSubjects } from "./review-subjects";
 import { allStudySubjects, explicitStudySubject, noteSubjectHref, studySubjectKey, type StudySubject } from "@/lib/study-subjects";
 import "./folio-notes.css";
 import { ReaderUpload, requestReader } from "./reader-controls";
@@ -133,139 +133,139 @@ export function NotesHome({
   return (
     <div className="notes-home study-notes folio-notes study-paper-surface" data-list={list}
       data-subject={scope} data-paper-palette={selectedPaper?.icon}>
-      <header className="page-heading study-strip">
-        <h1 className="headline">Notes</h1>
-        <SubjectReset selected={selectedPaper} clear={() => selectSubject(allStudySubjects)} />
-        <label className="notes-search">
-          <Search size={17} />
-          <input
-            type="search"
-            aria-label="Filter all notes and folders"
-            placeholder="Filter notes and folders"
-            value={query}
-            onChange={(event) => {
-              setQuery(event.target.value);
-              setSelected(undefined);
-            }}
-            onKeyDown={(event) => {
-              if (event.nativeEvent.isComposing || !term) return;
-              if (event.key === "Escape") {
-                event.preventDefault();
-                setQuery("");
-                return;
-              }
-              if (
-                (event.key === "ArrowDown" || event.key === "ArrowUp") &&
-                notes.length
-              ) {
-                event.preventDefault();
-                const current = notes.findIndex(
-                  (note) => href(note) === selected,
-                );
-                const delta = event.key === "ArrowDown" ? 1 : -1;
-                const next =
-                  current < 0
-                    ? delta > 0
-                      ? 0
-                      : notes.length - 1
-                    : (current + delta + notes.length) % notes.length;
-                setSelected(href(notes[next]));
-                return;
-              }
-              if (
-                event.key === "Enter" &&
-                selected &&
-                inspected &&
-                href(inspected) === selected
-              ) {
-                event.preventDefault();
-                router.push(
-                  href(inspected) === resumePath && scopedRecent
-                    ? scopedRecent.href
-                    : scopeHref(href(inspected)),
-                );
-                reset();
-                return;
-              }
-              if (event.key !== "Enter" || groups.length + notes.length !== 1)
-                return;
-              event.preventDefault();
-              router.push(
-                groups[0]
-                  ? scopeHref(folderUrl(groups[0].id))
-                  : href(notes[0]) === resumePath && scopedRecent
-                    ? scopedRecent.href
-                    : scopeHref(href(notes[0])),
-              );
-              reset();
-            }}
-          />
-        </label>
-        <button
-          className="tool ghost"
-          aria-expanded={creating}
-          onClick={() => setCreating(!creating)}
-        >
-          <FolderPlus size={17} />
-          New folder
-        </button>
-        <ReaderUpload
-          owner={owner}
-          admin={admin}
-          folderId={parent}
-          folderName={active?.name}
-          notes
-        />
-      </header>
-      {creating && (
-        <form
-          className="flex flex-wrap gap-2"
-          onSubmit={async (event) => {
-            event.preventDefault();
-            const name = new FormData(event.currentTarget).get("name");
-            setBusy(true);
-            try {
-              const result = await requestReader(
-                { action: "create-folder", name, folderId: parent },
-                owner,
-              );
-              reset();
-              router.push(scopeHref(folderUrl(result.id)));
-              router.refresh();
-            } catch (e) {
-              setError(
-                e instanceof Error ? e.message : "Could not create folder.",
-              );
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          <input
-            autoFocus
-            name="name"
-            aria-label="Folder name"
-            required
-            maxLength={100}
-            placeholder="Folder name"
-            className="tool min-w-0"
-          />
-          <button className="action" disabled={busy}>
-            Create folder
-          </button>
-          <button
-            type="button"
-            className="tool"
-            onClick={reset}
-            disabled={busy}
-          >
-            Cancel
-          </button>
-          {error && <p role="alert">{error}</p>}
-        </form>
-      )}
+      <h1 className="sr-only">Notes</h1>
       <div className="folio-notes-workspace">
         <section className="folio-note-index" aria-label="Notes and folders">
+          <div className="note-index-tools">
+            <label className="notes-search">
+              <Search size={17} />
+              <input
+                type="search"
+                aria-label="Filter all notes and folders"
+                placeholder="Filter notes"
+                value={query}
+                onChange={(event) => {
+                  setQuery(event.target.value);
+                  setSelected(undefined);
+                }}
+                onKeyDown={(event) => {
+                  if (event.nativeEvent.isComposing || !term) return;
+                  if (event.key === "Escape") {
+                    event.preventDefault();
+                    setQuery("");
+                    return;
+                  }
+                  if (
+                    (event.key === "ArrowDown" || event.key === "ArrowUp") &&
+                    notes.length
+                  ) {
+                    event.preventDefault();
+                    const current = notes.findIndex(
+                      (note) => href(note) === selected,
+                    );
+                    const delta = event.key === "ArrowDown" ? 1 : -1;
+                    const next =
+                      current < 0
+                        ? delta > 0
+                          ? 0
+                          : notes.length - 1
+                        : (current + delta + notes.length) % notes.length;
+                    setSelected(href(notes[next]));
+                    return;
+                  }
+                  if (
+                    event.key === "Enter" &&
+                    selected &&
+                    inspected &&
+                    href(inspected) === selected
+                  ) {
+                    event.preventDefault();
+                    router.push(
+                      href(inspected) === resumePath && scopedRecent
+                        ? scopedRecent.href
+                        : scopeHref(href(inspected)),
+                    );
+                    reset();
+                    return;
+                  }
+                  if (event.key !== "Enter" || groups.length + notes.length !== 1)
+                    return;
+                  event.preventDefault();
+                  router.push(
+                    groups[0]
+                      ? scopeHref(folderUrl(groups[0].id))
+                      : href(notes[0]) === resumePath && scopedRecent
+                        ? scopedRecent.href
+                        : scopeHref(href(notes[0])),
+                  );
+                  reset();
+                }}
+              />
+            </label>
+            <button
+              className="note-new-folder"
+              aria-label="New folder"
+              title="New folder"
+              aria-expanded={creating}
+              onClick={() => setCreating(!creating)}
+            >
+              <FolderPlus size={19} aria-hidden />
+            </button>
+            <ReaderUpload
+              owner={owner}
+              admin={admin}
+              folderId={parent}
+              folderName={active?.name}
+              notes
+            />
+          </div>
+          {creating && (
+            <form
+              className="flex flex-wrap gap-2"
+              onSubmit={async (event) => {
+                event.preventDefault();
+                const name = new FormData(event.currentTarget).get("name");
+                setBusy(true);
+                try {
+                  const result = await requestReader(
+                    { action: "create-folder", name, folderId: parent },
+                    owner,
+                  );
+                  reset();
+                  router.push(scopeHref(folderUrl(result.id)));
+                  router.refresh();
+                } catch (e) {
+                  setError(
+                    e instanceof Error ? e.message : "Could not create folder.",
+                  );
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              <input
+                autoFocus
+                name="name"
+                aria-label="Folder name"
+                required
+                maxLength={100}
+                placeholder="Folder name"
+                className="tool min-w-0"
+              />
+              <button className="action" disabled={busy}>
+                Create folder
+              </button>
+              <button
+                type="button"
+                className="tool"
+                onClick={reset}
+                disabled={busy}
+              >
+                Cancel
+              </button>
+              {error && <p role="alert">{error}</p>}
+            </form>
+          )}
           <div className="flex items-center gap-2 justify-between">
             <nav
               aria-label="Folder path"
@@ -421,8 +421,8 @@ export function NotesHome({
           {!term && !groups.length && !notes.length && (
             <p className="surface text-sm [overflow-wrap:anywhere]">
               {selectedPaper
-                ? "No notes match this subject. Notes with no subject label are kept in All subjects."
-                : active ? `“${active.name}” is empty. Choose Add Note to write here or upload a PDF.` : "No notes yet. Choose Add Note to write here or upload a PDF."}
+                ? "No notes match this subject. Tap the selected subject again to see all notes."
+                : active ? `“${active.name}” is empty. Choose + to write here or upload a PDF.` : "No notes yet. Choose + to write here or upload a PDF."}
             </p>
           )}
         </section>

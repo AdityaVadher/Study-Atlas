@@ -72,7 +72,7 @@ test("review switches subjects without losing a revealed card or rating another 
   await afm.click();
   await expect(page.locator("#study-answer")).toContainText("delivery date");
   await capture("answer");
-  await expect(page.locator(".recall-strip")).toBeInViewport({ ratio: .99 });
+  await expect(page.getByRole("button", { name: "Review options" })).toBeInViewport({ ratio: .99 });
   expect(reviews).toHaveLength(0);
   const saved = page.waitForResponse(r => r.url().endsWith("/api/review"));
   await page.getByRole("button", { name: "Good", exact: true }).click();

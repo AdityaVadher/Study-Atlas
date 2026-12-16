@@ -5,36 +5,23 @@
   max-width: 990px;
   width: 100%;
 }
-.folio-flashcards .review-session > * { width: 100%; }
-.folio-flashcards .review-session aside {
-  padding: 12px 0 16px;
-  background: none;
-  box-shadow: none;
-  border: 0;
-  border-bottom: 1px solid var(--border-soft);
-  border-radius: 0;
-}
-.folio-flashcards .review-session aside > div {
-  grid-template-columns: repeat(2,minmax(0,1fr));
-  gap: 10px;
-}
-.folio-flashcards .review-session aside p { grid-column: 1 / -1; }
-.folio-flashcards .review-session aside select {
-  font-size: .875rem;
-  min-height: 44px;
-  padding: 8px;
-  border-radius: 7px;
-}
+.folio-flashcards .review-session > :not(dialog) { width: 100%; }
 .folio-focus-progress {
   accent-color: var(--accent);
   inline-size: 100%;
   block-size: 4px;
 }
-.folio-focus .folio-focus-header {
-  display: flex; justify-content: space-between; align-items: center;
-  padding-block-end: 8px; border-block-end: 1px solid var(--border-soft);
-  font-size: 1.125rem; font-weight: 650;
+.folio-focus .focus-play { position: relative; }
+.folio-focus .focus-expand {
+  position: absolute;
+  inset: 50% auto auto calc(100% + 4px);
+  transform: translateY(-50%);
+  width: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
 }
+.folio-focus .focus-expand:hover { background: var(--study-glass); }
 .folio-focus .focus-clock {
   font-size: clamp(4rem, 15vw, 8rem);
   letter-spacing: -.07em;
@@ -61,14 +48,10 @@
 .focus-room.study-focus-paper {
   width: 100%;
   max-width: min(100%, 1060px);
-  min-height: min(73svh, 920px);
+  min-height: var(--study-room-height);
   padding: clamp(8px, 1.15vw, 14px);
 }
-.folio-focus.study-paper-surface .folio-focus-header {
-  padding: 3px 8px 3px clamp(12px, 2vw, 26px);
-  gap: 4px;
-}
-.folio-focus.study-paper-surface .folio-focus-header > span:first-child { font-size: clamp(15px, 1.5vw, 19px); }
+.folio-focus.study-paper-surface > .focus-session { flex: 1; }
 .folio-focus.study-paper-surface .focus-session h1 {
   font: 495 clamp(26px, 4.8vw, 58px)/1.04 RecallSerif, Georgia, serif;
   letter-spacing: -.045em;
@@ -94,8 +77,12 @@
 .folio-focus.study-paper-surface dialog.study-paper-surface::backdrop { background: var(--study-wash, var(--study-neutral)); }
 @media (max-width:600px) {
   .folio-focus.study-paper-surface .focus-session { min-height: 45svh; }
-  .folio-focus.study-paper-surface .folio-focus-header button { padding-inline: 7px; font-size: 12px; }
+  .folio-focus .focus-play .action { min-width: 10rem; }
 }
 @media (max-width:600px) {
   .atlas-desk:has(.study-focus-paper) > #atlas-main { padding-inline: 8px; }
+}
+@media (max-width: 360px) {
+  .folio-focus .focus-setup { padding-block: 12px; }
+  .folio-focus .focus-setup button { padding-inline: 6px; font-size: 12px; }
 }

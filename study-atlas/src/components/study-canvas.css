@@ -145,6 +145,7 @@ html[data-theme=dark] .atlas-desk:not(:has(#atlas-main .study-paper-surface))::b
 
 .study-paper-surface {
   --study-neutral: #f4f4f2;
+  --study-room-height: max(345px, 100svh - 180px);
   --study-glass: #ffffff91;
   --study-line: #29262328;
   --study-sheet: #fffffff0;
@@ -177,27 +178,6 @@ html[data-theme=dark] .study-paper-surface[data-subject=all] {
   --accent: #242021;
   --accent-soft: #ffffff83;
   --action-hover: #343133;
-}
-.study-paper-surface .study-clear {
-  min-height: 44px;
-  padding: 0 12px;
-  width: auto;
-  align-self: center;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 650;
-  white-space: nowrap;
-  color: inherit;
-  background: var(--study-glass);
-  border: 1px solid var(--study-line);
-}
-.study-all-label { font: 560 12px/1.2 RecallSans, system-ui, sans-serif; white-space: nowrap; opacity: .82; }
-.study-paper-surface .study-strip {
-  background: var(--study-glass);
-  border: 1px solid color-mix(in srgb, var(--study-line) 65%, transparent);
-  border-radius: 999px;
-  min-height: 52px;
-  backdrop-filter: blur(10px);
 }
 .study-paper-surface :is(button,a):focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .study-paper-surface .recall-subjects button[aria-pressed=true] {
@@ -256,9 +236,4 @@ html[data-theme=dark] .study-paper-surface[data-subject=all] .recall-subjects im
 .study-paper-surface .subject-bottom-dock .recall-subjects { padding-bottom: 3px; }
 .study-focus-paper { display: flex; flex-direction: column; }
 .study-focus-paper .subject-bottom-dock { margin-block-start: auto; }
-.folio-notes.study-paper-surface .subject-bottom-dock {
-  border: 1px solid var(--study-line);
-  border-radius: 999px;
-  background: var(--study-glass);
-  backdrop-filter: blur(13px);
-}
+.folio-notes.study-paper-surface .subject-bottom-dock { margin-block-start: 12px; }

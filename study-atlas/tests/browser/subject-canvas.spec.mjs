@@ -7,7 +7,7 @@ const signIn = (context, baseURL) => context.addCookies([
 ]);
 const subjectRack = page => page.getByRole("group", { name: "Switch subject" });
 const subject = (page, name) => subjectRack(page).getByRole("button", { name: new RegExp("^" + name) });
-const clear = page => page.getByRole("button", { name: "Show all subjects" });
+const clear = page => subjectRack(page).getByRole("button", { pressed: true });
 const canvas = page => page.locator("#atlas-main .study-paper-surface").first();
 const viewportPaper = (page, target = ".atlas-desk") => page.locator(target).evaluate(el => {
   const paper = getComputedStyle(el, "::before");

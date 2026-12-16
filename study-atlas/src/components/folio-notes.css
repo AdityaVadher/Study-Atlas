@@ -9,16 +9,40 @@
   min-height:calc(100dvh - 66px);
   align-content:start;
 }
-.folio-notes .page-heading {
-  gap:10px;
-  padding:12px clamp(14px, 3vw, 32px);
-  border-bottom:1px solid var(--border-soft);
-  margin:0;
+.folio-notes .note-index-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
-.folio-notes h1 {font-size:24px;letter-spacing:-.035em;line-height:1.2;}
-.folio-notes .notes-search {min-width:0;max-width:100%;border-radius:7px;gap:8px;}
-.folio-notes .notes-search input {min-width:0;width:clamp(120px,24vw,300px);}
-.folio-notes > form {padding:12px 20px;border-bottom:1px solid var(--border-soft);}
+.folio-notes .notes-search { order: 0; flex: 1; min-width: 0; gap: 7px; padding-inline: 10px; }
+.folio-notes .notes-search input { min-width: 0; width: 100%; }
+.folio-notes .notes-search svg { flex: none; }
+.folio-notes .note-new-folder,
+.folio-notes .note-index-tools .note-add {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 50%;
+}
+.folio-notes .note-new-folder:hover { background: var(--study-glass); }
+.folio-notes .note-index-tools .note-add span:last-child { display: none; }
+.folio-notes .note-index-tools .note-add span:first-child { font-size: 24px; line-height: 1; }
+.folio-notes .folio-note-index > form { padding-block: 8px; }
+.folio-notes .folio-note-index > form input { width: 100%; }
+.folio-notes .note-index-tools .note-menu.surface {
+  position: absolute;
+  background: var(--panel-strong);
+  border: 1px solid var(--study-line);
+  box-shadow: 0 12px 40px -12px #22243c4d;
+  top: 100%;
+  right: 0;
+  width: min(21rem, calc(100vw - 76px));
+}
+@media (min-width: 721px) {
+  .folio-notes .note-index-tools .note-menu.surface { right: auto; left: -9rem; }
+}
 .folio-notes-workspace {
   display:grid;
   grid-template-columns:minmax(236px, 32%) minmax(0, 1fr);
@@ -132,13 +156,11 @@
 @media(max-width:720px) {
   .folio-notes-workspace {display:flex;flex-direction:column;}
   .folio-note-index {border-right:0;border-bottom:1px solid var(--border-soft);}
-  .folio-notes .page-heading {justify-content:flex-start;}
-  .folio-notes .notes-search {order:2;width:100%;}
-  .folio-notes .notes-search input {width:100%;}
   .folio-inspect {min-width:44px;}
 }
 @media(min-width:721px) {
-  .folio-note-index {max-height:calc(100dvh - 112px);overflow:auto;scrollbar-width:thin;scrollbar-gutter:stable;}
+  .folio-note-index {padding-inline: 10px 20px;}
+  .folio-notes.study-paper-surface .folio-notes-workspace { grid-template-columns:minmax(271px, 32%) minmax(0, 1fr); }
 }
 
 .folio-notes .folio-note-index li a > span > small {max-width:none}
@@ -159,15 +181,9 @@
   --folio-canvas: var(--study-glass);
   --folio-index: transparent;
   background: transparent;
-  min-height: min(72svh, 920px);
+  min-height: var(--study-room-height);
+  grid-template-rows: 1fr auto;
   padding: clamp(7px, 1.15vw, 14px);
-}
-.folio-notes.study-paper-surface .page-heading {
-  padding: 5px 10px 5px clamp(12px, 2vw, 26px);
-}
-.folio-notes.study-paper-surface .page-heading > .headline {
-  font: 540 clamp(23px, 3.2vw, 37px)/1.13 RecallSerif, Georgia, serif;
-  letter-spacing: -.04em;
 }
 .folio-notes.study-paper-surface .notes-search {
   border-radius: 999px;
@@ -176,7 +192,7 @@
 .folio-notes.study-paper-surface .notes-search input { background: transparent; }
 .notes-subject-dock { padding-top: 7px; }
 .folio-notes.study-paper-surface .folio-notes-workspace {
-  min-height: min(52svh, 650px);
+  min-height: 0;
   width: min(100%, 1220px);
   margin-inline: auto;
   background: transparent;
@@ -195,7 +211,12 @@
 }
 .folio-notes.study-paper-surface .folio-preview-note,
 .folio-notes.study-paper-surface .folio-return-note { border-radius: 999px; }
-@media (max-width:720px) {
-  .folio-notes.study-paper-surface .page-heading { border-radius: 20px; }
-  .folio-notes.study-paper-surface .page-heading .study-clear { margin-inline-start: auto; }
+@media (max-width: 360px) {
+  .folio-notes .folio-note-index { padding-block: 4px 8px; }
+  .folio-notes .folio-note-index > div { margin-bottom: 4px; }
+  .folio-notes .folio-note-index h2 { margin-block: 8px 2px; }
+  .folio-notes .folio-note-index .folder-grid { margin-bottom: 8px; }
+  .folio-notes .folio-note-detail { padding: 13px 10px; }
+  .folio-notes .folio-detail-actions { margin-top: 12px; gap: 5px; }
+  .folio-notes .folio-detail-actions :is(a, button) { padding-inline: 8px; font-size: 12px; gap: 5px; }
 }

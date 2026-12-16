@@ -2,9 +2,9 @@
 
 import "./folio-session.css";
 import "./review-paper.css";
-import { ReviewSubjects, SubjectReset } from "./review-subjects";
+import { ReviewSubjects } from "./review-subjects";
 import { allStudySubjects, studySubjectKey, studySubjectOptions } from "@/lib/study-subjects";
-import { SlidersHorizontal, Tags } from "lucide-react";
+import { ArrowLeft, ChevronDown, Library, Tags, X } from "lucide-react";
 
 import { formatDistanceToNow } from "date-fns";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
@@ -98,7 +98,7 @@ export function FlashcardsStudio({ data, links, configuredSubjects }: {
   const decksBySubject = useRef(new Map<string, string>());
   const reviewSurface = useRef<HTMLDivElement>(null);
   const answer = useRef<HTMLSpanElement>(null);
-  const subjectSelect = useRef<HTMLSelectElement>(null);
+  const options = useRef<HTMLDialogElement>(null);
   const [dragX, setDragX] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [isToolsOpen, setIsToolsOpen] = useState(data.allCards.length === 0);
@@ -207,7 +207,7 @@ export function FlashcardsStudio({ data, links, configuredSubjects }: {
       ),
     [localAllCards],
   );
-  const stats = mode === "study" && selectedPaper ? [
+  const stats = selectedPaper ? [
     ["In this queue", activeDeck.length],
     ["Subject cards", cardsInScope],
   ] : [
@@ -532,31 +532,13 @@ export function FlashcardsStudio({ data, links, configuredSubjects }: {
 
   return (
     <div className="folio-flashcards grid min-w-0 gap-4">
-      <div className="page-heading">
-        <h1 className="headline">Flashcards</h1>
-        <dl className="flex flex-wrap items-center gap-4 text-sm max-sm:order-last max-sm:w-full">
-          {stats.map(([label, value]) => (
-            <div key={label} className="flex items-center gap-1.5">
-              <dt className="text-[var(--muted)]">{label}</dt><dd className="font-semibold">{value}</dd>
-            </div>
-          ))}
-        </dl>
-        <div className="view-switch" role="group" aria-label="Flashcard views">
-          {(["study", "manage"] as const).map((option) => (
-            <button
-              key={option}
-              type="button"
-              onClick={(event) => {setMode(option); if(option==="study") event.currentTarget.blur()}}
-              aria-pressed={mode === option} className="capitalize"
-            >
-              {option === "study" ? "Study" : "Manage"}
-            </button>
-          ))}
-        </div>
-      </div>
-
+      <h1 className="sr-only">Flashcards</h1>
       {mode === "manage" ? (
         <section className="grid min-w-0 gap-4">
+          <button className="justify-self-start inline-flex items-center min-h-11 gap-2 text-sm font-semibold"
+            onClick={() => setMode("study")}>
+            <ArrowLeft aria-hidden size={17} /> Back to study
+          </button>
           <section className="min-w-0 rounded-xl border border-[var(--border-soft)] bg-[var(--panel-strong)]">
             <button
               type="button"
@@ -790,27 +772,19 @@ export function FlashcardsStudio({ data, links, configuredSubjects }: {
             data-subject={studySubject}
             data-paper-palette={selectedPaper?.icon}
           >
-            <div className="recall-strip study-strip">
-              <strong>{practice ? "Practice" : "Today’s review"}</strong>
-              {topCard && <span className="recall-count">
-                {doneInQueue + 1} / {doneInQueue + activeDeck.length}
-                <progress className="sr-only" aria-label="Cards reviewed" value={doneInQueue} max={doneInQueue + activeDeck.length} />
-              </span>}
-              <div>
-                <SubjectReset selected={selectedPaper} clear={clearFilters} />
-                <button type="button" title="Filter subjects and decks" aria-label="Filter subjects and decks"
-                  onClick={() => subjectSelect.current?.focus()} disabled={!localAllCards.length}>
-                  <SlidersHorizontal aria-hidden size={19} />
-                </button>
-                {topCard && <button type="button"
-                  title={topCard.isOfficial ? "Tag this card" : "Tag or edit this card"}
-                  aria-label={topCard.isOfficial ? "Tag this card" : "Tag or edit this card"}
-                  onClick={() => { setIsPreviewEditing(false); setPreviewCard(topCard); }}>
-                  <Tags aria-hidden size={19} />
-                </button>}
-              </div>
-            </div>
             <div className="recall-stage">
+              <button type="button" className="recall-context" aria-haspopup="dialog"
+                title="Review options" aria-label="Review options" aria-describedby="card-context"
+                onClick={() => options.current?.showModal()}>
+                <span id="card-context">
+                  {practice && "Practice · "}
+                  {topCard ? currentSubject : selectedPaper?.name ?? "All subjects"}
+                  {topCard?.topic && topCard.topic !== currentSubject ? " · " + topCard.topic : ""}
+                  {topCard && <span className="recall-count"> · {doneInQueue + 1} of {doneInQueue + activeDeck.length}</span>}
+                </span>
+                <ChevronDown aria-hidden size={16} />
+              </button>
+              {topCard && <progress className="sr-only" aria-label="Cards reviewed" value={doneInQueue} max={doneInQueue + activeDeck.length} />}
               <div className="recall-scroll" key={topCard?.id ?? "complete"}>
                 {topCard ? (
                   <button
@@ -856,7 +830,6 @@ export function FlashcardsStudio({ data, links, configuredSubjects }: {
                     className="recall-content touch-pan-y [overflow-wrap:anywhere]"
                     style={{ transform: `translateX(${dragX}px) rotate(${dragX / 18}deg)` }}
                   >
-                    <span className="recall-topic">{currentSubject}{topCard.topic && topCard.topic !== currentSubject ? " · " + topCard.topic : ""}</span>
                     <span id="study-question">{topCard.prompt}</span>
                     {revealed && (
                       <span id="study-answer" ref={answer}>
@@ -883,9 +856,11 @@ export function FlashcardsStudio({ data, links, configuredSubjects }: {
                         Create or import cards
                       </button>
                     ) : !cardsInScope ? (
-                      <p className="recall-meta">Choose another subject or show all cards.</p>
+                      <p className="recall-meta">Select another subject or tap the active one again to see all cards.</p>
                     ) : filtersHideQueue ? (
-                      <p className="recall-meta">{subjects.length > 1 ? "Switch subjects or clear filters" : "Clear filters"} to see {queue.length} remaining {queue.length === 1 ? "card" : "cards"}.</p>
+                      <button type="button" className="action" onClick={clearFilters}>
+                        Clear filters · {queue.length} remaining
+                      </button>
                     ) : !practice && localAllCards.some(matchesFilters) ? (
                       <>
                         <p className="recall-meta">Practice won’t change your review schedule.</p>
@@ -924,23 +899,24 @@ export function FlashcardsStudio({ data, links, configuredSubjects }: {
             </span>
           </div>
           {error && <p role="alert">{error}</p>}
-          {topCard && <div className="recall-details">
-            <span>{topCard.deckTitle} · {originLabel(topCard)}{topCard.state === 0 && " · New"}
-              {topCard.rank !== "N" && " · " + rankMeta[topCard.rank].hint}</span>
-            {revealed && <span>Swipe left for Again, right for Good.</span>}
-          </div>}
-          {practice && <button type="button" className="tool" onClick={() => {
-            setPractice(false);
-            setPractisedIds(new Set());
-            setOpenAnswers(new Set());
-          }}>Back to today’s review</button>}
-          <aside className="surface review-filters">
-            <h2>{practice ? "Practice" : "Today’s review"}</h2>
+          <dialog ref={options} aria-label="Review options" className="recall-options">
+            <div className="flex items-center justify-between gap-3">
+              <h2>{practice ? "Practice" : "Today’s review"}</h2>
+              <button type="button" aria-label="Close review options" onClick={() => options.current?.close()}>
+                <X size={18} aria-hidden />
+              </button>
+            </div>
+            <dl className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+              {stats.map(([label, value]) => (
+                <div key={label} className="flex gap-1.5">
+                  <dt className="text-[var(--muted)]">{label}</dt><dd className="font-semibold">{value}</dd>
+                </div>
+              ))}
+            </dl>
             {localAllCards.length > 0 && <div className="grid min-w-0 gap-3 mt-3">
               <label className="grid min-w-0 gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--muted)]">
                 Subject
                 <select
-                  ref={subjectSelect}
                   value={studySubject}
                   onChange={(event) => changeSubject(event.target.value)}
                   className="w-full min-w-0 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] px-4 py-3 text-base normal-case tracking-normal text-[color:var(--foreground)] transition focus:border-[color:var(--accent)] focus:ring-4 focus:ring-[color:var(--accent-soft)]"
@@ -971,12 +947,42 @@ export function FlashcardsStudio({ data, links, configuredSubjects }: {
               </label>
               <p className="text-xs leading-5 text-[color:var(--muted)]">
                 {practice
-                  ? `Practice mode · ${activeDeck.length} card${activeDeck.length === 1 ? "" : "s"} · ratings here don't change your schedule.`
-                  : `${activeDeck.length} card${activeDeck.length === 1 ? "" : "s"} in this queue · up to ${data.counts.newPerDay} new cards a day.`}
+                  ? "Practice ratings don’t change your schedule."
+                  : `Up to ${data.counts.newPerDay} new cards a day.`}
               </p>
-              {hasFilter && <button type="button" className="tool" onClick={clearFilters}>Clear filters</button>}
+              {hasFilter && <button type="button" className="tool" onClick={() => {
+                clearFilters();
+                options.current?.close();
+              }}>Clear filters</button>}
             </div>}
-          </aside>
+            {topCard && <p className="mt-3 text-sm text-[var(--muted)]">
+              {topCard.deckTitle} · {originLabel(topCard)}{topCard.state === 0 && " · New"}
+              {topCard.rank !== "N" && " · " + rankMeta[topCard.rank].hint}
+              {revealed && " · Swipe left for Again, right for Good."}
+            </p>}
+            <div className="recall-option-actions">
+              {topCard && <button type="button" onClick={() => {
+                options.current?.close();
+                setIsPreviewEditing(false);
+                setPreviewCard(topCard);
+              }}>
+                <Tags aria-hidden size={18} /> {topCard.isOfficial ? "Tag this card" : "Tag or edit this card"}
+              </button>}
+              <button type="button" onClick={() => {
+                options.current?.close();
+                setMode("manage");
+              }}>
+                <Library aria-hidden size={18} /> Manage cards
+              </button>
+              {practice && <button type="button" onClick={() => {
+                options.current?.close();
+                setPractice(false);
+                setPractisedIds(new Set());
+                setOpenAnswers(new Set());
+              }}><ArrowLeft aria-hidden size={18} /> Back to today’s review</button>}
+            </div>
+            <button type="button" className="action w-full mt-2" onClick={() => options.current?.close()}>Done</button>
+          </dialog>
         </section>
       )}
 
