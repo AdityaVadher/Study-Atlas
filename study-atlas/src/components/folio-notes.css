@@ -73,10 +73,6 @@
   min-width:0;
   border-radius:7px;
 }
-.folio-notes .folio-note-index li[data-selected=true] {
-  background:var(--highlight-bg);
-  box-shadow:inset 2px 0 var(--highlight);
-}
 .folio-notes .folio-note-index li a {
   flex:1;
   min-width:0;
@@ -90,7 +86,9 @@
   border-radius:7px;
 }
 .folio-notes .folio-note-index li:hover {background:var(--folio-canvas);}
-.folio-notes .folio-note-index li[data-selected=true]:hover {background:var(--highlight-bg);}
+/* The active note stays on the paper. Only its current details control is filled. */
+.folio-notes .folio-note-index li[data-selected=true]:hover {background:transparent;}
+.folio-notes .folio-note-index li[data-selected=true] strong {font-weight:710;}
 .folio-notes.study-notes[data-list=true] .folio-note-index li a > span:last-of-type {display:grid;gap:2px;min-width:0;font-size:14px}
 .folio-notes .folio-note-index li small {font-size:12px;max-width:100%;margin:0;}
 .folio-notes .folio-note-index .file-symbol {width:28px;height:32px;}
@@ -108,6 +106,19 @@
   border-radius:7px;
 }
 .folio-inspect:hover,.folio-inspect[aria-pressed=true] {color:var(--highlight);}
+.folio-inspect[aria-pressed=true]::before {
+  content:"";
+  grid-area:1/1;
+  inline-size:30px;
+  block-size:30px;
+  border:1px solid var(--study-line);
+  border-radius:50%;
+  background:var(--panel-strong);
+}
+.folio-inspect[aria-pressed=true] > svg {
+  grid-area:1/1;
+  position:relative;
+}
 .folio-note-detail {
   min-width:0;
   padding:clamp(20px, 3.5vw, 52px);

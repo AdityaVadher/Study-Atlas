@@ -198,3 +198,29 @@ test("study tools open from the work itself, not a second page bar", async ({ pa
   }
   expect(errors).toEqual([]);
 });
+
+test("the selected note stays on the paper and only its details control has a fill", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/study/notes");
+  await choose(page, "FR").click();
+  const details = title => page.getByRole("button", { name: "Show details for " + title, exact: true });
+  const initial = details("Cash flow examples");
+  const next = details("Lease accounting");
+  const row = button => button.locator("..");
+  const panel = page.getByRole("complementary", { name: "Document details" });
+  await expect(initial).toHaveAttribute("aria-pressed", "true");
+  await expect(panel.getByRole("heading", { name: "Cash flow examples" })).toBeVisible();
+  await expect(row(initial)).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(row(initial)).toHaveCSS("box-shadow", "none");
+  await expect.poll(() => initial.evaluate(el => getComputedStyle(el, "::before").borderRadius)).toBe("50%");
+  await initial.hover();
+  await expect(row(initial)).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  const priorBox = await row(next).boundingBox();
+  await next.press("Enter");
+  await expect(next).toHaveAttribute("aria-pressed", "true");
+  await expect(initial).toHaveAttribute("aria-pressed", "false");
+  await expect(panel.getByRole("heading", { name: "Lease accounting" })).toBeVisible();
+  await expect(row(next)).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  expect((await row(next).boundingBox()).height).toBe(priorBox.height);
+  await expect.poll(() => initial.evaluate(el => getComputedStyle(el, "::before").content)).toBe("none");
+});
