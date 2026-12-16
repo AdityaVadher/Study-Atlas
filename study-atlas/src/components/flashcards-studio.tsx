@@ -80,7 +80,7 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
   const importRef = useRef<HTMLFormElement>(null);
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const longPressOpenedEditor = useRef(false);
-  const [mode, setMode] = useState<"manage" | "study">(data.dueCards.length ? "study" : "manage");
+  const [mode, setMode] = useState<"manage" | "study">(data.allCards.length ? "study" : "manage");
   const [rankFilter, setRankFilter] = useState<CardRank | "all">("all");
   const [studySubject, setStudySubject] = useState("all");
   const [studyDeck, setStudyDeck] = useState("all");
@@ -95,6 +95,7 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
   const [isToolsOpen, setIsToolsOpen] = useState(data.allCards.length === 0);
   const [activeCardId, setActiveCardId] = useState<string | null>(null);
   const [reviewedThisSessionIds, setReviewedThisSessionIds] = useState<Set<string>>(() => new Set());
+  const [practisedIds, setPractisedIds] = useState<Set<string>>(() => new Set());
   const [cardUpdates, setCardUpdates] = useState<Map<string, StudyCardRecord>>(() => new Map());
   const [isPending, startTransition] = useTransition();
   const dragStartX = useRef<number | null>(null);
@@ -122,22 +123,25 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
         .map((card) => [deckKey(card), card.deckTitle] as const),
     ),
   );
-  const filterStudyCards = (cards: StudyCardRecord[], excludeReviewed = false) =>
-    cards.filter((card) => {
-      if (excludeReviewed && reviewedThisSessionIds.has(card.id)) {
-        return false;
-      }
-      const subjectMatches = studySubject === "all" || cardSubject(card) === studySubject;
-      const deckMatches = studyDeck === "all" || deckKey(card) === studyDeck;
-      return subjectMatches && deckMatches;
-    });
-  const filteredDueCards = filterStudyCards(localDueCards, true);
-  const filteredAllCards = filterStudyCards(localAllCards, true);
-  const reviewedFromQueue = localDueCards.filter((card) => reviewedThisSessionIds.has(card.id)).length;
-  const optimisticDueCount = Math.max(data.counts.dueReviews + data.counts.newAvailable - reviewedFromQueue, 0);
-  const optimisticStreak = reviewedThisSessionIds.size > 0 ? Math.max(data.calendar.currentStreak, 1) : data.calendar.currentStreak;
-  // Practice mode lets a student keep going after the queue is empty without touching the schedule.
-  const activeDeck = practice ? filteredAllCards : filteredDueCards;
+  const matchesFilters = (card: StudyCardRecord) =>
+    (studySubject === "all" || cardSubject(card) === studySubject) &&
+    (studyDeck === "all" || deckKey(card) === studyDeck);
+  const hasFilter = studySubject !== "all" || studyDeck !== "all";
+  const remaining = localDueCards.filter(card => !reviewedThisSessionIds.has(card.id));
+  const queue = practice ? localAllCards.filter(card => !practisedIds.has(card.id)) : remaining;
+  const activeDeck = queue.filter(matchesFilters);
+  // The server may return only the first 200 cards. Keep whole-library totals.
+  const completed = data.dueCards.filter(card => reviewedThisSessionIds.has(card.id));
+  const newDone = completed.filter(card => card.state === 0).length;
+  const newCount = Math.max(0, data.counts.newAvailable - newDone);
+  const dueCount = Math.max(0, data.counts.dueReviews - (completed.length - newDone));
+  const filtersHideQueue = hasFilter && !activeDeck.length && queue.length > 0;
+  function clearFilters() {
+    setStudyDeck("all");
+    setStudySubject("all");
+    setRevealed(false);
+    setDragX(0);
+  }
   const topCard = activeDeck[0] ?? null;
   const nextCards = activeDeck.slice(1, 4);
   const filteredCards = useMemo(
@@ -159,14 +163,12 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
       ),
     [localAllCards],
   );
-  const stats = useMemo(
-    () => [
-      ["Due today", optimisticDueCount],
-      ["Cards", localAllCards.length],
-      ["Streak", optimisticStreak],
-    ],
-    [localAllCards.length, optimisticDueCount, optimisticStreak],
-  );
+  const stats = [
+    ["Due", dueCount],
+    ["New today", newCount],
+    ["Cards", localAllCards.length],
+    ["Streak", reviewedThisSessionIds.size ? Math.max(data.calendar.currentStreak, 1) : data.calendar.currentStreak],
+  ] as const;
 
   useEffect(() => {
     return () => {
@@ -393,13 +395,11 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
     setError(null);
     setRevealed(false);
     setDragX(0);
-    setReviewedThisSessionIds((current) => new Set(current).add(card.id));
-
     if (practice) {
-      // Practice doesn't change the schedule; the card just moves to the back of this session.
+      setPractisedIds(current => new Set(current).add(card.id));
       return;
     }
-
+    setReviewedThisSessionIds(current => new Set(current).add(card.id));
     setActiveCardId(card.id);
     const durationMs = elapsedSince(cardShownAt.current);
     startTransition(() => {
@@ -461,7 +461,7 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
 
   return (
     <div className="grid min-w-0 gap-4">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 sm:gap-x-6">
+      <div className="page-heading">
         <h1 className="headline">Flashcards</h1>
         <dl className="flex flex-wrap items-center gap-4 text-sm max-sm:order-last max-sm:w-full">
           {stats.map(([label, value]) => (
@@ -470,8 +470,8 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
             </div>
           ))}
         </dl>
-        <div className="setting-choice ml-auto">
-          {(["manage", "study"] as const).map((option) => (
+        <div className="view-switch" role="group" aria-label="Flashcard views">
+          {(["study", "manage"] as const).map((option) => (
             <button
               key={option}
               type="button"
@@ -486,7 +486,7 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
 
       {mode === "manage" ? (
         <section className="grid min-w-0 gap-4">
-          <section className="no-panel-motion overflow-hidden rounded-[1.25rem] border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] shadow-[0_16px_45px_var(--shadow-color)]">
+          <section className="min-w-0 rounded-xl border border-[var(--border-soft)] bg-[var(--panel-strong)]">
             <button
               type="button"
               onClick={() => setIsToolsOpen((open) => !open)}
@@ -509,8 +509,11 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
               >
                 <h3 className="text-xl font-semibold">{editing ? "Edit Flashcard" : "New card"}</h3>
                 <div className="mt-4 grid gap-3">
-                  <div className="grid gap-3 lg:grid-cols-2">
-                  <select aria-label="Card deck"
+                  <details open={!!editing}>
+                    <summary className="cursor-pointer py-3 text-sm font-medium">Deck and rank (optional)</summary>
+                    <div className="grid gap-3 lg:grid-cols-2">
+                  <label className="grid min-w-0 gap-1 text-sm font-medium">Card deck
+                    <select
                     name="materialId"
                     defaultValue={editing?.materialId ?? ""}
                     className="w-full min-w-0 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] px-4 py-3 text-base"
@@ -522,7 +525,9 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
                       </option>
                     ))}
                   </select>
-                  <select aria-label="Card rank"
+                  </label>
+                  <label className="grid min-w-0 gap-1 text-sm font-medium">Card rank
+                    <select
                     name="rank"
                     defaultValue={editing?.rank ?? "N"}
                     className="w-full min-w-0 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] px-4 py-3 text-base"
@@ -533,15 +538,25 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
                       </option>
                     ))}
                   </select>
+                  </label>
                   </div>
-                  <input aria-label="Topic" name="topic" required defaultValue={editing?.topic ?? ""} placeholder="Topic" className="w-full min-w-0 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] px-4 py-3 text-base" />
-                  <textarea aria-label="Question" name="prompt" required rows={2} defaultValue={editing?.prompt ?? ""} placeholder="Question" className="w-full min-w-0 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] px-4 py-3 text-base" />
-                  <textarea aria-label="Answer" name="answer" required rows={3} defaultValue={editing?.answer ?? ""} placeholder="Answer" className="w-full min-w-0 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] px-4 py-3 text-base leading-6" />
-                  <textarea aria-label="Source" name="sourceExcerpt" required rows={1} defaultValue={editing?.sourceExcerpt ?? ""} placeholder="Source or reference" className="w-full min-w-0 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] px-4 py-3 text-base" />
+                  </details>
+                  <label className="grid min-w-0 gap-1 text-sm font-medium">Topic
+                    <input name="topic" required minLength={2} defaultValue={editing?.topic ?? ""} placeholder="Topic" className="w-full min-w-0 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] px-4 py-3 text-base" />
+                  </label>
+                  <label className="grid min-w-0 gap-1 text-sm font-medium">Question
+                    <textarea name="prompt" required minLength={8} rows={2} defaultValue={editing?.prompt ?? ""} placeholder="Question" className="w-full min-w-0 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] px-4 py-3 text-base" />
+                  </label>
+                  <label className="grid min-w-0 gap-1 text-sm font-medium">Answer
+                    <textarea name="answer" required minLength={2} rows={3} defaultValue={editing?.answer ?? ""} placeholder="Answer" className="w-full min-w-0 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] px-4 py-3 text-base leading-6" />
+                  </label>
+                  <label className="grid min-w-0 gap-1 text-sm font-medium">Source
+                    <textarea name="sourceExcerpt" required minLength={2} rows={1} defaultValue={editing?.sourceExcerpt ?? ""} placeholder="Reference or memory cue" className="w-full min-w-0 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] px-4 py-3 text-base" />
+                  </label>
                 </div>
                 <div className="mt-4 flex flex-wrap gap-2">
-                  <button type="submit" disabled={isPending} className="rounded-full bg-[color:var(--accent)] px-5 py-3 text-sm font-semibold text-[var(--background)]">
-                    {isPending ? "Saving..." : editing ? "Save Changes" : "Create Card"}
+                  <button type="submit" disabled={isPending} className="action">
+                    {isPending ? "Saving..." : editing ? "Save changes" : "Create card"}
                   </button>
                   {editing ? (
                     <button
@@ -581,13 +596,17 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
               >
                 <h3 className="text-xl font-semibold">Import cards</h3>
                 <div className="mt-4 grid gap-3">
-                  <select aria-label="Import deck" name="materialId" defaultValue="" className="w-full min-w-0 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] px-4 py-3 text-base">
+                  <label className="grid min-w-0 gap-1 text-sm font-medium">Import deck
+                    <select name="materialId" defaultValue="" className="w-full min-w-0 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] px-4 py-3 text-base">
                     <option value="">Personal Flashcards</option>
                     {data.materials.map((material) => (
                       <option key={material.id} value={material.id}>{material.title}</option>
                     ))}
                   </select>
-                  <input aria-label="Spreadsheet" name="file" required type="file" accept=".xlsx,.xls,.csv" className="w-full min-w-0 rounded-xl border border-dashed border-[color:var(--border-strong)] bg-[color:var(--panel-strong)] px-4 py-3 text-base file:mr-3 file:rounded-full file:border-0 file:bg-[color:var(--accent)] file:px-4 file:py-2 file:text-sm file:font-medium file:text-[var(--background)]" />
+                  </label>
+                  <label className="grid min-w-0 gap-1 text-sm font-medium">Spreadsheet
+                    <input name="file" required type="file" accept=".xlsx,.xls,.csv" className="w-full min-w-0 rounded-xl border border-dashed border-[color:var(--border-strong)] bg-[color:var(--panel-strong)] px-4 py-3 text-base file:mr-3 file:rounded-full file:border-0 file:bg-[color:var(--accent)] file:px-4 file:py-2 file:text-sm file:font-medium file:text-[var(--background)]" />
+                  </label>
                 </div>
                 <p className="mt-3 text-sm leading-6 text-[color:var(--muted)]">Columns in order — topic, question, answer, source.</p>
                 <button type="submit" disabled={isPending} className="mt-4 rounded-full border border-[color:var(--border-soft)] px-5 py-3 text-sm font-semibold">
@@ -616,7 +635,7 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
             <div className="flex flex-wrap gap-2 py-3">
               <button
                 type="button"
-                onClick={() => setRankFilter("all")}
+                aria-pressed={rankFilter === "all"} onClick={() => setRankFilter("all")}
                 className={`rounded-full border px-4 py-2 text-xs font-semibold ${
                   rankFilter === "all"
                     ? "border-[color:var(--accent)] bg-[color:var(--accent)] text-[var(--background)]"
@@ -629,7 +648,7 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
                 <button
                   key={rank}
                   type="button"
-                  onClick={() => setRankFilter(rank)}
+                  aria-pressed={rankFilter === rank} onClick={() => setRankFilter(rank)}
                   className={`rounded-full border px-4 py-2 text-xs font-semibold ${
                     rankFilter === rank
                       ? "border-[color:var(--accent)] bg-[color:var(--accent)] text-[var(--background)]"
@@ -643,7 +662,7 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
             <div className="max-h-[calc(100dvh-230px)] overflow-auto">
               {localAllCards.length > 0 && filteredCards.length === 0 ? (
                 <p className="rounded-xl border border-dashed border-[color:var(--border-strong)] p-4 text-sm text-[color:var(--muted)]">
-                  No cards in this filter yet.
+                  No cards with this rank. <button type="button" className="tool ghost" onClick={() => setRankFilter("all")}>Clear filter</button>
                 </p>
               ) : null}
               <div className="review-rows">
@@ -696,7 +715,7 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
         <section className="review-session">
           <aside className="surface">
             <h2>{practice ? "Practice" : "Today’s review"}</h2>
-            <div className="grid min-w-0 gap-3 mt-3">
+            {localAllCards.length > 0 && <div className="grid min-w-0 gap-3 mt-3">
               <label className="grid min-w-0 gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--muted)]">
                 Subject
                 <select
@@ -739,12 +758,13 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
               <p className="text-xs leading-5 text-[color:var(--muted)]">
                 {practice
                   ? `Practice mode · ${activeDeck.length} card${activeDeck.length === 1 ? "" : "s"} · ratings here don't change your schedule.`
-                  : `${activeDeck.length} card${activeDeck.length === 1 ? "" : "s"} left today · up to ${data.counts.newPerDay} new cards a day.`}
+                  : `${activeDeck.length} card${activeDeck.length === 1 ? "" : "s"} in this queue · up to ${data.counts.newPerDay} new cards a day.`}
               </p>
-            </div>
+              {hasFilter && <button type="button" className="tool" onClick={clearFilters}>Clear filters</button>}
+            </div>}
           </aside>
           <div className="min-w-0">
-            <div className={topCard ? "relative h-[clamp(280px,46dvh,520px)]" : "relative mt-4 h-52"}>
+            <div className={topCard ? "relative h-[clamp(280px,46dvh,520px)]" : "min-w-0"}>
               {nextCards.map((card, index) => (
                 <div
                   key={card.id}
@@ -757,6 +777,7 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
                   type="button"
                   disabled={isPending && activeCardId === topCard.id}
                   aria-label={revealed ? "Answer shown" : "Reveal card"}
+                  aria-describedby={revealed ? "study-question study-answer" : "study-question"}
                   onClick={() => {
                     if (suppressNextClick.current) {
                       suppressNextClick.current = false;
@@ -792,11 +813,11 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
                     dragStartX.current = null;
                     setDragX(0);
                   }}
-                  className="absolute inset-0 w-full touch-pan-y overflow-y-auto rounded-2xl border border-[var(--border-strong)] bg-[var(--panel-strong)] p-4 text-left sm:p-6"
+                  className="absolute inset-0 w-full touch-pan-y [overflow-wrap:anywhere] overflow-y-auto rounded-2xl border border-[var(--border-strong)] bg-[var(--panel-strong)] p-4 text-left sm:p-6"
                   style={{ transform: `translateX(${dragX}px) rotate(${dragX / 18}deg)` }}
                 >
-                  <div className="flex items-start justify-between gap-4">
-                    <div>
+                  <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div className="min-w-0 flex-auto">
                       <div className="flex flex-wrap gap-2">
                         <span className="rounded-full bg-[color:var(--accent)] px-3 py-1 text-[0.65rem] font-bold uppercase tracking-[0.18em] text-[var(--background)]">
                           {originLabel(topCard)}
@@ -815,11 +836,11 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
                       {topCard.topic ? (
                         <p className="mt-5 text-xs font-semibold uppercase tracking-[0.26em] text-[color:var(--muted)]">{topCard.topic}</p>
                       ) : null}
-                      <h4 className="mt-4 text-2xl font-semibold leading-tight">{topCard.prompt}</h4>
+                      <h4 id="study-question" className="mt-4 text-2xl font-semibold leading-tight">{topCard.prompt}</h4>
                     </div>
                     <span className="rounded-full border border-[color:var(--border-soft)] px-3 py-1 text-xs text-[color:var(--muted)]">{topCard.deckTitle}</span>
                   </div>
-                  {revealed && <div className="mt-4 border-t border-[var(--border-soft)] pt-4">
+                  {revealed && <div id="study-answer" className="mt-4 border-t border-[var(--border-soft)] pt-4">
                       <div className="grid gap-4">
                         <p className="whitespace-pre-line text-sm leading-7 text-[color:var(--foreground-soft)]">{topCard.answer}</p>
                         {topCard.explanation ? (
@@ -834,31 +855,34 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
                   </div>}
                 </button>
               ) : (
-                <div className="absolute inset-0 grid place-items-center rounded-[1.5rem] border border-dashed border-[color:var(--border-strong)] bg-[color:var(--panel)] p-6 text-center text-[color:var(--muted)]">
-                  <div className="grid justify-items-center gap-4">
-                    <p className="text-lg font-semibold text-[color:var(--foreground)]">
-                      {practice ? "Nothing left to practise here." : localAllCards.length === 0 ? "No cards yet." : "All caught up for today."}
-                    </p>
-                    {!practice && localAllCards.length > 0 ? (
-                      <>
-                        <p className="max-w-sm text-sm">Come back tomorrow for your next reviews, or practise now without changing your schedule.</p>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setPractice(true);
-                            setReviewedThisSessionIds(new Set());
-                            setRevealed(false);
-                          }}
-                          className="rounded-full border border-[color:var(--border-soft)] px-5 py-2.5 text-sm font-semibold text-[color:var(--foreground)]"
-                        >
-                          Practise anyway
-                        </button>
-                      </>
-                    ) : null}
-                  </div>
+                <div className="surface grid min-h-52 content-center justify-items-center gap-3 text-center">
+                  <h2 aria-live="polite">
+                    {!localAllCards.length ? "No cards yet" :
+                      filtersHideQueue ? "No cards match these filters" :
+                      practice ? "Practice complete" : "All caught up for now"}
+                  </h2>
+                  {!localAllCards.length ? (
+                    <button type="button" className="action" onClick={() => { setMode("manage"); setIsToolsOpen(true); }}>
+                      Create or import cards
+                    </button>
+                  ) : filtersHideQueue ? (
+                    <p className="subtle">Clear filters to see {queue.length} remaining {queue.length === 1 ? "card" : "cards"}.</p>
+                  ) : !practice && localAllCards.some(matchesFilters) ? (
+                    <>
+                      <p className="subtle">Practice won’t change your review schedule.</p>
+                      <button type="button" className="action" onClick={() => {
+                        setPractice(true);
+                        setPractisedIds(new Set());
+                        setRevealed(false);
+                      }}>Start practice</button>
+                    </>
+                  ) : null}
                 </div>
               )}
             </div>
+            <span className="sr-only" aria-live="polite" aria-atomic="true">
+              {topCard && (revealed ? "Answer: " + topCard.answer : "Question: " + topCard.prompt)}
+            </span>
             {revealed && topCard && references(topCard.id)}
             {practice ? (
               <div className="mt-4 flex justify-center">
@@ -866,12 +890,12 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
                   type="button"
                   onClick={() => {
                     setPractice(false);
-                    setReviewedThisSessionIds(new Set());
+                    setPractisedIds(new Set());
                     setRevealed(false);
                   }}
                   className="text-xs font-semibold text-[color:var(--muted)] underline underline-offset-4"
                 >
-                  Back to today&apos;s stack
+                  Back to today’s review
                 </button>
               </div>
             ) : null}
@@ -896,7 +920,7 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
                   <button
                     type="button"
                     onClick={() => setRevealed(true)}
-                    className="rounded-full bg-[color:var(--accent)] px-6 py-3 text-sm font-semibold text-[var(--background)]"
+                    className="action"
                   >
                     Show answer
                     <span className="ml-2 hidden text-xs opacity-70 sm:inline">Space</span>
@@ -929,7 +953,7 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
 
       {previewCard ? (
         <div
-          role="dialog"
+          role="dialog" aria-label="Card details"
           aria-modal="true"
           className="fixed inset-0 z-50 grid place-items-center bg-white/42 p-4 backdrop-blur-[2px] dark:bg-black/65"
           onClick={() => {
@@ -962,13 +986,13 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
                     {previewCard.topic}
                   </p>
                   {isPreviewEditing ? (
-                    <textarea
+                    <label>Question<textarea
                       name="prompt"
                       required
                       rows={3}
                       defaultValue={previewCard.prompt}
                       className="mt-3 w-full resize-y rounded-[1rem] border border-black/10 bg-[#f7fbfa] px-4 py-3 text-2xl font-semibold leading-tight text-black"
-                    />
+                    /></label>
                   ) : (
                     <h3 className="mt-3 text-2xl font-semibold leading-tight">{previewCard.prompt}</h3>
                   )}
@@ -986,13 +1010,13 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
               </div>
               <div className="mt-6 rounded-xl border border-black/10 bg-[#f7fbfa] p-5">
                 {isPreviewEditing ? (
-                  <textarea
+                  <label>Answer<textarea
                     name="answer"
                     required
                     rows={7}
                     defaultValue={previewCard.answer}
                     className="w-full resize-y bg-transparent text-sm leading-7 text-[#4c5d5a] dark:text-[var(--foreground-soft)] outline-none"
-                  />
+                  /></label>
                 ) : (
                   <p className="whitespace-pre-line text-sm leading-7 text-[#4c5d5a] dark:text-[var(--foreground-soft)]">
                     {previewCard.answer}

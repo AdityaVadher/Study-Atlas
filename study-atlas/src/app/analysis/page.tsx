@@ -33,18 +33,16 @@ export default async function Analysis({
   const activity = params.view === "activity";
   return (
     <AppShell title="Analysis" description="Review and study trends">
-      <header className="flex flex-wrap items-center justify-between gap-3">
+      <header className="page-heading">
         <h1 className="headline">Analysis</h1>
-        <nav aria-label="Analysis views" className="flex gap-2">
+        <nav aria-label="Analysis views" className="view-switch">
           <Link
-            className={activity ? "tool" : "action"}
             aria-current={activity ? undefined : "page"}
             href="/analysis"
           >
             Recall
           </Link>
           <Link
-            className={activity ? "action" : "tool"}
             aria-current={activity ? "page" : undefined}
             href="/analysis?view=activity"
           >
@@ -87,7 +85,7 @@ async function RecallOverview({
   const queue = counts.dueReviews + counts.newAvailable;
   const stats = [
     [
-      "Deck coverage",
+      "Lifetime coverage",
       pct(a.seen, cards.length),
       a.seen + " of " + cards.length + " cards seen",
     ],
@@ -119,14 +117,16 @@ async function RecallOverview({
       ) : (
         <>
           <header className="flex flex-wrap items-center justify-between gap-4">
-            <h2 className="text-xl font-semibold">Recall overview</h2>
-            <div className="flex gap-2">
+            <div>
+              <h2 className="text-xl font-semibold">Recall · last {span} days</h2>
+              <p className="subtle">{a.days[0].date} to {a.days[span-1].date} · IST</p>
+            </div>
+            <div className="view-switch" role="group" aria-label="Recall period">
               {[7, 28].map((n) => (
                 <Link
                   key={n}
                   href={"/analysis?days=" + n}
                   aria-current={span === n ? "page" : undefined}
-                  className={span === n ? "action" : "tool"}
                 >
                   {n} days
                 </Link>
@@ -147,7 +147,7 @@ async function RecallOverview({
               {change === null
                 ? a.total
                   ? "No reviews in the previous period."
-                  : "No reviews in this period."
+                  : "No reviews in this period. Recall needs at least one rating."
                 : `Recall ${change === 0 ? "held steady" : (change > 0 ? "rose" : "fell") + " by " + Math.abs(change) + " percentage " + (Math.abs(change) === 1 ? "point" : "points")} compared with the previous ${span} days.`}
             </p>
             <Link className="tool" href="/study/flashcards">
@@ -168,6 +168,8 @@ async function RecallOverview({
                   {a.days.map((d) => (
                     <div
                       key={d.date}
+                      role="img"
+                      aria-label={`${d.date}: ${d.total} ${d.total === 1 ? "review" : "reviews"}, ${d.miss} Again`}
                       title={
                         d.date +
                         " · " +
@@ -191,9 +193,9 @@ async function RecallOverview({
                     </div>
                   ))}
                 </div>
-                <div className="flex justify-between mt-2 subtle">
+                <div className="flex flex-wrap justify-between gap-2 mt-2 subtle">
                   <span>{a.days[0].date}</span>
-                  <span>Peak · {peak === 1 && !a.total ? 0 : peak}</span>
+                  <span>Peak · {peak}</span>
                   <span>Today</span>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 mt-5 gap-2">
@@ -218,7 +220,7 @@ async function RecallOverview({
                 <article className="surface">
                   <h2>Revisit {next.name}</h2>
                   <p className="mt-2 text-sm">
-                    Rated Again {next.miss} times in {next.reviews} reviews.
+                    Again: {next.miss} of {next.reviews} ratings.
                   </p>
                 </article>
               ) : null}
@@ -244,7 +246,7 @@ async function RecallOverview({
             </div>
           </section>
           <section className="surface">
-            <h2>Learning stages</h2>
+            <h2>Current learning stages</h2>
             <div className="atlas-grid mt-3">
               {["New", "Learning", "Review", "Relearning"].map((s, i) => (
                 <div key={s}>
@@ -272,7 +274,7 @@ async function RecallOverview({
             {a.decks.map((d, i) => (
               <div
                 key={i}
-                className="grid sm:grid-cols-[2fr_1fr_1fr] items-center gap-3 border-t border-[var(--border-soft)] mt-4 pt-4"
+                className="grid [overflow-wrap:anywhere] sm:grid-cols-[2fr_1fr_1fr] items-center gap-3 border-t border-[var(--border-soft)] mt-4 pt-4"
               >
                 <div>
                   <b>{d.name}</b>
@@ -284,7 +286,7 @@ async function RecallOverview({
                 <div>
                   {pct(d.reviews - d.miss, d.reviews)} recall
                   <br />
-                  <small>{d.reviews} reviews</small>
+                  <small>{d.reviews} {d.reviews === 1 ? "review" : "reviews"}</small>
                 </div>
                 <div>
                   {d.miss} Again

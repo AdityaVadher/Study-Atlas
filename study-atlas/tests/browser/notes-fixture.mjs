@@ -54,6 +54,7 @@ if (process.argv[1]?.endsWith("/notes-fixture.mjs")) {
       pomodoro_sessions: [],
       app_settings: [],
       cards: [],
+      card_reviews: [],
     };
     storage.clear();
     storage.set(owner + "/" + pdfId + ".pdf", samplePdf());
@@ -99,6 +100,17 @@ if (process.argv[1]?.endsWith("/notes-fixture.mjs")) {
             prompt:"What is one half as a decimal?", answer:"0.5", rank:"N",
             created_at:new Date().toISOString(), due:new Date().toISOString(),
           });
+          if (url.searchParams.has("scheduled")) {
+            const scheduled = {
+              id: crypto.randomUUID(), is_official: false, material_id: crypto.randomUUID(),
+              material_title: "Geometry", subject_name: "Geometry", topic: "Triangles",
+              prompt: "How many sides does a triangle have?", answer: "Three", rank: "S",
+              state: 2, reps: 1, created_at: new Date().toISOString(),
+              due: new Date(Date.now() + 3 * 86400000).toISOString(),
+            };
+            tables.cards.push(scheduled);
+            tables.card_reviews.push({ user_id: owner, card_id: scheduled.id, rating: 1, reviewed_at: new Date().toISOString() });
+          }
         }
         return json({ ok: true, owner });
       }
@@ -138,8 +150,9 @@ if (process.argv[1]?.endsWith("/notes-fixture.mjs")) {
 
       const table = url.pathname.replace("/rest/v1/", "");
       if (table === "rpc/solved_reader_cards") return json([]);
-      if (table === "rpc/study_card_counts") return json([{total_cards:tables.cards.length,new_available:tables.cards.length}]);
-      if (["rpc/study_card_rows", "rpc/study_due_queue", "rpc/study_visible_cards"].includes(table)) return json(tables.cards);
+      if (table === "rpc/study_card_counts") return json([{total_cards:tables.cards.length,new_available:tables.cards.filter(card=>!card.state).length}]);
+      if (table === "rpc/study_due_queue") return json(tables.cards.filter(card => !card.state));
+      if (["rpc/study_card_rows", "rpc/study_visible_cards"].includes(table)) return json(tables.cards);
       if (table === "rpc/check_rate_limit") {
         return json([{ ok: true, remaining: 19, reset_at: new Date().toISOString(), retry_after_seconds: 1 }]);
       }

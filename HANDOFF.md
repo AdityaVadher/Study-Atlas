@@ -1,9 +1,9 @@
 # Study Atlas · 16 December 2026
 
-Local polish branch only. No deployment or production writes. Home prioritises active focus and the same validated Continue link as Notes. Library separates exam PDFs and study material and preserves search. Back to notes returns to the file’s folder.
+Local polish branch only. No deployment or production writes. Home resumes valid notes and active focus. Library and Calendar preserve context. Focus logs time separately from task completion.
 
-Calendar opens future revision and planning, current progress or past work in a dated dialog. Focus shows planned and elapsed time; the end prompt logs whole minutes. Cancelling restores the prior running or paused state. Notes can pause and resume the same task. Task completion remains separate.
+Flashcards opens the scheduled queue or a finished state for existing collections. Due and new counts are separate. Filtered queues have a reset. Practice uses its own session state, never a review write. Topic and source remain required by the API; deck and rank have defaults. Analysis distinguishes no ratings from zero recall and labels lifetime, weekly, 28-day and monthly values. Historical charts share week or month selection.
 
-Node 24: 24 unit tests, TypeScript and focused ESLint passed. Synthetic Chrome covered keyboard return, direct links, Back, day states, narrow long tasks, sleep, cancel, retry after failure and single logging. Live sign-in and physical tablet behaviour remain unverified. On Galaxy Tab S9 FE+, start a linked task, write with S Pen, rotate, pause/resume in Notes, lock through expiry and verify one log without task completion. Leave generated app AGENTS.md and next-env.d.ts changes unstaged.
+Node 24: 24 unit tests, TypeScript and focused ESLint passed. Synthetic Chrome checks cover empty, filtered, practice and populated queues; narrow and tablet layouts; and Analysis with and without reviews. Live sign-in, assistive technology and physical tablet behaviour remain unverified. Test S Pen, rotation and focus expiry on a real Galaxy Tab. Leave app AGENTS.md and next-env.d.ts generated changes unstaged.
 
-Next action: distinguish new, due and empty queues in Flashcards and label Analysis periods.
+Next action: Course Track and plan, then Ask AI and Account.

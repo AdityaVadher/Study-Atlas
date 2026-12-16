@@ -897,3 +897,56 @@ test("workspace navigation keeps focus visible and shortcuts out of typed search
   await expect(toggle).toBeFocused();
   await expect(search).toBeHidden();
 });
+
+test("Flashcards distinguishes an empty library from an excluded queue", async ({page,context,request,baseURL}) => {
+  await request.post(fixtureURL+"/reset");
+  await signIn(context,baseURL);
+  await page.setViewportSize({width:320,height:740});
+  await page.goto("/study/flashcards");
+  await page.getByRole("button",{name:"Necessary only"}).click();
+  await page.getByRole("button",{name:"Study",exact:true}).click();
+  await expect(page.getByText("No cards yet",{exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"Create or import cards"}).click();
+  await expect(page.getByLabel("Question",{exact:true})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
+  await request.post(fixtureURL+"/reset?cards=1&scheduled=1");
+  await page.reload();
+  await page.getByRole("combobox",{name:"Subject",exact:true}).selectOption("Geometry",{timeout:5000});
+  await expect(page.getByText("No cards match these filters")).toBeVisible();
+  await page.getByRole("button",{name:"Clear filters"}).click();
+  await expect(page.getByRole("button",{name:"Reveal card"})).toHaveAccessibleDescription(/one half/);
+  await page.getByRole("button",{name:"Reveal card"}).press("Space");
+  await expect(page.getByRole("button",{name:"Answer shown"})).toHaveAccessibleDescription(/0\.5/);
+});
+
+test("Flashcards practice leaves the schedule unchanged and Analysis distinguishes 0% from no history",async ({page,context,request,baseURL})=>{
+  await request.post(fixtureURL+"/reset?scheduled=1");
+  await signIn(context,baseURL);
+  const writes=[];
+  page.on("request",req=>{if(req.url().includes("/api/review")) writes.push(req.url());});
+  await page.goto("/study/flashcards");
+  await page.getByRole("button",{name:"Necessary only"}).click();
+  await expect(page.getByText("All caught up for now")).toBeVisible();
+  await page.getByRole("button",{name:"Start practice"}).click();
+  await page.getByRole("button",{name:/Show answer/}).click();
+  await page.keyboard.press("3");
+  await expect(page.getByText("Practice complete")).toBeVisible();
+  await page.getByRole("button",{name:/Back to today/}).click();
+  await expect(page.getByText("All caught up for now")).toBeVisible();
+  expect(writes).toEqual([]);
+  await page.setViewportSize({width:320,height:750});
+  await page.goto("/analysis?days=7");
+  await expect(page.getByRole("link",{name:"7 days"})).toHaveAttribute("aria-current","page");
+  await expect(page.locator(".summary-strip").getByText("0%",{exact:true})).toBeVisible();
+  await expect(page.getByRole("img",{name:/1 review, 1 Again/})).toBeVisible();
+  await expect(page.getByText("No reviews in the previous period.")).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
+  await page.goto("/analysis?view=activity&hours=month&pomodoro=month");
+  await page.getByText("View daily values").click();
+  await expect(page.getByText(/^\d{4}-\d{2}-\d{2}: 0 min · 1 review$/)).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
+  await request.post(fixtureURL+"/reset");
+  await page.reload();
+  await expect(page.getByText(/No focus sessions or reviews recorded in this 28-day window/)).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
+});

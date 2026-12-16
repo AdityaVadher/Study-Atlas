@@ -131,6 +131,9 @@ function ActivityComboChart({
     (point) => point.secondary,
   );
   const tickValues = [0, 0.25, 0.5, 0.75, 1];
+  if (!data.some(point => point.primaryMinutes || (showSecondarySeries && point.secondary))) {
+    return <p className="subtle">No activity recorded for this chart period.</p>;
+  }
 
   return (
     <div className="grid gap-3">
@@ -154,7 +157,7 @@ function ActivityComboChart({
       >
         {tickValues.map((ratio) => {
           const y = chart.padY + (1 - ratio) * plotHeight;
-          const hourLabel = Math.round(maxHours * ratio);
+          const hourLabel = maxHours * ratio;
           const secondaryLabel = Math.round(maxSecondary * ratio);
           return (
             <g key={ratio}>
@@ -344,6 +347,10 @@ function ActivityComboChart({
           </text>
         ) : null}
       </svg>
+      <details className="text-sm">
+        <summary className="cursor-pointer py-3">View chart values</summary>
+        {data.map(point => <p key={point.label}>{point.label}: {point.primaryMinutes} min{showSecondarySeries && " · " + point.secondaryLabel}</p>)}
+      </details>
     </div>
   );
 }
@@ -468,38 +475,6 @@ function parsePeriodMode(value?: string): PeriodMode {
   return value === "month" ? "month" : "week";
 }
 
-const glass = [
-  "inline-flex items-center gap-1 rounded-full p-1",
-  "bg-black/[0.06] border border-black/[0.1]",
-  "shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_1px_3px_rgba(0,0,0,0.07)]",
-].join(" ");
-
-const glassActive = [
-  "bg-white text-[#1c1c1e]",
-  "shadow-[0_1px_4px_rgba(0,0,0,0.12),0_0.5px_1px_rgba(0,0,0,0.08),inset_0_0.5px_0_white]",
-].join(" ");
-
-const glassIdle =
-  "text-[var(--muted)] hover:text-[var(--foreground)] hover:bg-black/[0.06]";
-const glassArrow =
-  "text-[var(--muted)] hover:text-[var(--foreground)] hover:bg-black/[0.06]";
-
-const pill =
-  "grid place-items-center h-[30px] rounded-full px-4 text-xs font-semibold tracking-wide transition-all duration-150";
-
-export function PeriodModePill({
-  active,
-}: {
-  active: "Day" | "Week" | "Month" | "Year";
-  tone?: "light" | "dark";
-}) {
-  return (
-    <div className={glass}>
-      <span className={`${pill} ${glassActive}`}>{active}</span>
-    </div>
-  );
-}
-
 function PeriodModeSwitch({
   active,
   weekHref,
@@ -510,7 +485,7 @@ function PeriodModeSwitch({
   monthHref: string;
 }) {
   return (
-    <div className={glass}>
+    <div className="view-switch" role="group" aria-label="Chart period">
       {[
         { key: "week", label: "Week", href: weekHref },
         { key: "month", label: "Month", href: monthHref },
@@ -520,7 +495,7 @@ function PeriodModeSwitch({
           href={item.href}
           scroll={false}
           prefetch
-          className={`${pill} min-w-[64px] ${active === item.key ? glassActive : glassIdle}`}
+          aria-current={active === item.key ? "page" : undefined}
         >
           {item.label}
         </Link>
@@ -529,45 +504,22 @@ function PeriodModeSwitch({
   );
 }
 
-export function PeriodPager({
-  previousHref,
-  currentHref,
-  nextHref,
-  currentLabel = "Current",
+function PeriodPager({
+  previousHref, currentHref, nextHref, period,
 }: {
   previousHref: string;
   currentHref: string;
   nextHref: string;
-  currentLabel?: string;
-  tone?: "light" | "dark";
+  period: PeriodMode;
 }) {
   return (
-    <div className={glass}>
-      <Link
-        href={previousHref}
-        scroll={false}
-        prefetch
-        aria-label="Previous period"
-        className={`${pill} min-w-11 !px-0 ${glassArrow}`}
-      >
-        <ChevronLeft className="h-4 w-4" strokeWidth={2} />
+    <div className="view-switch" role="group" aria-label={`Change selected ${period}`}>
+      <Link href={previousHref} scroll={false} aria-label={`Previous ${period}`}>
+        <ChevronLeft size={16} />
       </Link>
-      <Link
-        href={currentHref}
-        scroll={false}
-        prefetch
-        className={`${pill} min-w-[72px] ${glassActive}`}
-      >
-        {currentLabel}
-      </Link>
-      <Link
-        href={nextHref}
-        scroll={false}
-        prefetch
-        aria-label="Next period"
-        className={`${pill} min-w-11 !px-0 ${glassArrow}`}
-      >
-        <ChevronRight className="h-4 w-4" strokeWidth={2} />
+      <Link href={currentHref} scroll={false}>This {period}</Link>
+      <Link href={nextHref} scroll={false} aria-label={`Next ${period}`}>
+        <ChevronRight size={16} />
       </Link>
     </div>
   );
@@ -784,48 +736,46 @@ export async function ActivityTrends({
     0,
   );
   const maxMonthlyPomodoroSessions = Math.max(
-    1,
+    0,
     ...monthlyWeekBuckets.map((week) => week.sessions),
   );
   const maxMonthlyComparison = Math.max(
-    1,
+    0,
     ...monthlyWeekBuckets.map((week) => week.focus),
   );
   const monthlyFirstWeek = monthlyWeekBuckets[0]?.focus ?? 0;
   const monthlyLastWeek =
     monthlyWeekBuckets[monthlyWeekBuckets.length - 1]?.focus ?? 0;
-  const monthlyTrend =
-    monthlyFirstWeek === 0
-      ? monthlyLastWeek > 0
-        ? 100
-        : 0
-      : Math.round(
-          ((monthlyLastWeek - monthlyFirstWeek) / monthlyFirstWeek) * 100,
-        );
+  const monthlyTrend = monthlyWeekBuckets.length > 1 && monthlyFirstWeek > 0
+    ? Math.round(((monthlyLastWeek - monthlyFirstWeek) / monthlyFirstWeek) * 100)
+    : null;
   const pomodoroWeeklyChartData = weekDays.map((day) => ({
     label: format(new Date(`${day.date}T00:00:00`), "EEE"),
     primaryMinutes: day.focusMinutes,
     secondary: day.sessions,
-    secondaryLabel: `${day.sessions} sessions`,
+    secondaryLabel: `${day.sessions} ${day.sessions === 1 ? "session" : "sessions"}`,
   }));
   const pomodoroMonthlyChartData = monthlyWeekBuckets.map((week) => ({
     label: week.label,
     primaryMinutes: week.focus,
     secondary: week.sessions,
-    secondaryLabel: `${week.sessions} sessions`,
+    secondaryLabel: `${week.sessions} ${week.sessions === 1 ? "session" : "sessions"}`,
   }));
   const studyWeeklyChartData = weeklyBuckets.map((week) => ({
     label: week.label,
     primaryMinutes: week.focus,
     secondary: week.reviews,
-    secondaryLabel: `${week.reviews} reviews`,
+    secondaryLabel: `${week.reviews} ${week.reviews === 1 ? "review" : "reviews"}`,
   }));
   const studyMonthlyChartData = monthlyWeekBuckets.map((week) => ({
     label: week.label,
     primaryMinutes: week.focus,
     secondary: week.reviews,
-    secondaryLabel: `${week.reviews} reviews`,
+    secondaryLabel: `${week.reviews} ${week.reviews === 1 ? "review" : "reviews"}`,
   }));
+  const historyStart = subDays(today, 369);
+  const weekUnavailable = selectedWeekStart > today || selectedWeekEnd < historyStart;
+  const monthUnavailable = selectedMonthStart > today || endOfMonth(selectedMonthStart) < historyStart;
   const currentMonthStart = startOfMonth(today);
   const currentWeekStart = startOfWeek(today, { weekStartsOn: 1 });
   const monthOnlyPager = (
@@ -845,17 +795,10 @@ export async function ActivityTrends({
         selectedWeekStart,
         { hours: studyHoursMode, pomodoro: pomodoroMode, subject: subjectMode },
       )}
-      currentLabel="Current"
+      period="month"
     />
   );
   const weekPager = (
-    tone: "light" | "dark" = "light",
-    options: { showMode?: boolean } = {},
-  ) => (
-    <div className="flex flex-wrap items-center justify-end gap-1.5">
-      {options.showMode === false ? null : (
-        <PeriodModePill active="Week" tone={tone} />
-      )}
       <PeriodPager
         previousHref={analysisHrefWithState(
           selectedMonthStart,
@@ -884,9 +827,8 @@ export async function ActivityTrends({
             subject: subjectMode,
           },
         )}
-        tone={tone}
+        period="week"
       />
-    </div>
   );
   const studyHoursAction = (
     <div className="flex flex-wrap items-center justify-end gap-1.5">
@@ -905,7 +847,7 @@ export async function ActivityTrends({
       />
       {studyHoursMode === "month"
         ? monthOnlyPager
-        : weekPager("light", { showMode: false })}
+        : weekPager}
     </div>
   );
   const pomodoroAction = (
@@ -925,7 +867,7 @@ export async function ActivityTrends({
       />
       {pomodoroMode === "month"
         ? monthOnlyPager
-        : weekPager("light", { showMode: false })}
+        : weekPager}
     </div>
   );
   const subjectAction = (
@@ -945,16 +887,28 @@ export async function ActivityTrends({
       />
       {subjectMode === "month"
         ? monthOnlyPager
-        : weekPager("light", { showMode: false })}
+        : weekPager}
     </div>
   );
 
   return (
     <>
-      <h2 className="text-xl font-semibold">
-        Week of {format(selectedWeekStart, "d MMM yyyy")}
-      </h2>
-      <section className="summary-strip">
+      <header className="page-heading">
+        <h2 className="text-xl font-semibold">
+          Week of {format(selectedWeekStart, "d MMM yyyy")}
+        </h2>
+        {weekPager}
+      </header>
+      <p className="subtle">
+        Weekly charts share one week. Monthly charts share a separate month.{" "}
+        History runs from {format(historyStart, "d MMM yyyy")} to {format(today, "d MMM yyyy")} (IST).
+      </p>
+      {!selectedWeekFocus && !selectedWeekReviews && (
+        <p>{weekUnavailable
+          ? "This week is outside the available history."
+          : "No focus sessions or reviews recorded this week."}</p>
+      )}
+      {!weekUnavailable && <section className="summary-strip">
         {[
           [
             "Active days",
@@ -974,7 +928,7 @@ export async function ActivityTrends({
           [
             "Current streak",
             String(calendar.currentStreak),
-            "Consecutive days",
+            "As of today",
           ],
         ].map(([label, value, detail]) => (
           <article key={label}>
@@ -983,13 +937,18 @@ export async function ActivityTrends({
             <small>{detail}</small>
           </article>
         ))}
-      </section>
+      </section>}
 
       <Panel
         title="Focus + Review Analysis"
-        eyebrow={`28 days ending ${format(trendEnd, "d MMM")}`}
-        action={weekPager()}
+        eyebrow={`28 days ending ${format(trendEnd, "d MMM yyyy")}`}
       >
+        {trendEnd > today || subDays(trendEnd, 27) < historyStart ? (
+          <p className="subtle">A full 28-day window isn’t available for this week.</p>
+        ) : !trendFocus && !trendReviews ? (
+          <p className="subtle">No focus sessions or reviews recorded in this 28-day window.</p>
+        ) : (
+          <>
         <svg
           viewBox={`0 0 ${trendChart.width} ${trendChart.height}`}
           className="h-56 w-full sm:h-64"
@@ -1058,6 +1017,7 @@ export async function ActivityTrends({
           />
           <path
             d={trendReviewPath}
+            strokeDasharray="7 5"
             fill="none"
             stroke="currentColor"
             strokeLinecap="round"
@@ -1137,15 +1097,19 @@ export async function ActivityTrends({
             Reviews
           </text>
         </svg>
-        <div className="mt-3 flex gap-4 text-xs font-bold text-[color:var(--muted)]">
+        <div className="mt-3 flex flex-wrap gap-4 text-xs font-bold text-[color:var(--muted)]">
           <span className="flex items-center gap-2">
             <span className="h-3 w-3 rounded bg-[color:var(--chart-primary,#18c97b)]" />{" "}
             Focus minutes
           </span>
           <span className="flex items-center gap-2">
-            <span className="h-3 w-3 rounded bg-black dark:bg-white" /> Reviews
+            <span className="h-3 w-3 rounded bg-black dark:bg-white" /> Reviews (dashed)
           </span>
         </div>
+        <details className="text-sm">
+          <summary className="cursor-pointer py-3">View daily values</summary>
+          {trendDays.map(day => <p key={day.date}>{day.date}: {day.focusMinutes} min · {day.reviews} {day.reviews === 1 ? "review" : "reviews"}</p>)}
+        </details>
         <GraphStats
           items={[
             {
@@ -1159,9 +1123,11 @@ export async function ActivityTrends({
             },
           ]}
         />
+          </>
+        )}
       </Panel>
 
-      <section className="grid gap-4 xl:grid-cols-[1.05fr_0.95fr]">
+      <section className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
         <Panel
           title={
             pomodoroMode === "month"
@@ -1173,9 +1139,12 @@ export async function ActivityTrends({
               ? format(selectedMonthStart, "MMMM yyyy")
               : `${format(selectedWeekStart, "d MMM")} - ${format(selectedWeekEnd, "d MMM")}`
           }
+          className="min-w-0 [&>div:first-child]:flex-wrap"
           action={pomodoroAction}
         >
-          {pomodoroMode === "month" ? (
+          {(pomodoroMode === "month" ? monthUnavailable : weekUnavailable) ? (
+            <p className="subtle">Outside the available history.</p>
+          ) : pomodoroMode === "month" ? (
             <div className="grid gap-5">
               <div className="grid gap-3 sm:grid-cols-3">
                 <div className="rounded-[1rem] bg-black/5 p-4 dark:bg-white/10">
@@ -1233,9 +1202,12 @@ export async function ActivityTrends({
               ? format(selectedMonthStart, "MMMM yyyy")
               : `6 weeks ending ${format(selectedWeekEnd, "d MMM")}`
           }
+          className="min-w-0 [&>div:first-child]:flex-wrap"
           action={studyHoursAction}
         >
-          {studyHoursMode === "month" ? (
+          {(studyHoursMode === "month" ? monthUnavailable : weekUnavailable) ? (
+            <p className="subtle">Outside the available history.</p>
+          ) : studyHoursMode === "month" ? (
             <div className="grid gap-5">
               <div className="grid gap-3 sm:grid-cols-3">
                 <div className="rounded-[1rem] bg-black/5 p-4 dark:bg-white/10">
@@ -1243,16 +1215,15 @@ export async function ActivityTrends({
                     Total focus
                   </p>
                   <p className="mt-2 text-3xl font-black tracking-[-0.08em]">
-                    {Math.round(monthlyStudyHours / 60)}h
+                    {formatHoursFromMinutes(monthlyStudyHours)}
                   </p>
                 </div>
                 <div className="rounded-[1rem] bg-black/5 p-4 dark:bg-white/10">
                   <p className="text-xs font-bold uppercase tracking-[0.18em] text-[color:var(--muted)]">
-                    Week trend
+                    First to last week
                   </p>
                   <p className="mt-2 text-3xl font-black tracking-[-0.08em]">
-                    {monthlyTrend >= 0 ? "+" : ""}
-                    {monthlyTrend}%
+                    {monthlyTrend === null ? "—" : (monthlyTrend > 0 ? "+" : "") + monthlyTrend + "%"}
                   </p>
                 </div>
                 <div className="rounded-[1rem] bg-black/5 p-4 dark:bg-white/10">
@@ -1260,10 +1231,11 @@ export async function ActivityTrends({
                     Best week
                   </p>
                   <p className="mt-2 text-3xl font-black tracking-[-0.08em]">
-                    {Math.round(maxMonthlyComparison / 60)}h
+                    {formatHoursFromMinutes(maxMonthlyComparison)}
                   </p>
                 </div>
               </div>
+              <p className="subtle">Weeks can be partial. Change requires two weeks and a nonzero first week.</p>
               <ActivityComboChart
                 data={studyMonthlyChartData}
                 secondaryName="Reviews"
@@ -1276,7 +1248,7 @@ export async function ActivityTrends({
               <ActivityComboChart
                 data={studyWeeklyChartData}
                 secondaryName="Reviews"
-                ariaLabel="Weekly study hours comparison by focus hours and reviews"
+                ariaLabel="Weekly focus hours over six weeks"
                 showSecondarySeries={false}
               />
             </div>
@@ -1292,13 +1264,16 @@ export async function ActivityTrends({
               ? format(selectedMonthStart, "MMMM yyyy")
               : `${format(selectedWeekStart, "d MMM")} - ${format(selectedWeekEnd, "d MMM")}`
           }
+          className="min-w-0 [&>div:first-child]:flex-wrap"
           action={subjectAction}
         >
+          {(subjectMode === "month" ? monthUnavailable : weekUnavailable) ? (
+            <p className="subtle">Outside the available history.</p>
+          ) : <>
           <div className="grid gap-3">
             {subjectTime.length === 0 ? (
               <p className="rounded-xl border border-dashed border-[color:var(--border-strong)] p-4 text-sm font-bold text-[color:var(--muted)]">
-                Add subject names in Pomodoro intentions to compare subject time
-                for this {subjectMode}.
+                No subject time recorded for this {subjectMode}.
               </p>
             ) : null}
             {subjectTime.map((row) => (
@@ -1323,7 +1298,7 @@ export async function ActivityTrends({
             items={[
               {
                 label: "Total",
-                value: `${Math.round((subjectMode === "month" ? selectedMonthFocus : selectedWeekFocus) / 60)}h`,
+                value: `${formatHoursFromMinutes(subjectMode === "month" ? selectedMonthFocus : selectedWeekFocus)}`,
               },
               {
                 label: "Subjects",
@@ -1342,6 +1317,7 @@ export async function ActivityTrends({
               },
             ]}
           />
+          </>}
         </Panel>
       </section>
     </>
