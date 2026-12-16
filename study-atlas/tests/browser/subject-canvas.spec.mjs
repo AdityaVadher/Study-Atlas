@@ -136,7 +136,7 @@ test("other pages have no subject panel; three study pages fit a narrow phone", 
     await page.goto(path);
     await expect(subjectRack(page)).toHaveCount(0);
     await expect(canvas(page)).toHaveCount(0);
-    await expectViewportPaper(page, "rgb(248, 248, 247)");
+    await expectViewportPaper(page, "rgb(238, 240, 250)");
   }
   await page.setViewportSize({ width: 320, height: 700 });
   for (const path of ["/study/flashcards", "/study/focus", "/study/notes"]) {

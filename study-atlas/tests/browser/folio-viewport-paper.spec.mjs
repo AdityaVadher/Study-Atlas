@@ -16,7 +16,7 @@ const paper = page => page.locator(".atlas-desk").evaluate(el => {
     width: parseFloat(layer.width), viewportWidth: document.documentElement.clientWidth,
     left: layer.left, top: layer.top, right: layer.right, bottom: layer.bottom,
     fill: layer.backgroundColor, backing: getComputedStyle(el).backgroundColor,
-    art: layer.backgroundImage, z: layer.zIndex,
+    art: layer.backgroundImage, z: layer.zIndex, opacity: layer.opacity, filter: layer.filter,
     bar: getComputedStyle(bar).backgroundColor, footer: getComputedStyle(legal).backgroundColor
   };
 });
@@ -85,12 +85,14 @@ for (const [label, width, height] of [["desktop", 1440, 900], ["phone", 390, 844
     await nav(page).getByRole("link", { name: "Today", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Today", exact: true })).toBeVisible();
     await expect(rack(page)).toHaveCount(0);
-    await expect.poll(async () => (await paper(page)).fill).toBe("rgb(248, 248, 247)");
+    await expect.poll(async () => (await paper(page)).fill).toBe("rgb(238, 240, 250)");
+    expect(await paper(page)).toMatchObject({opacity: "0.7", filter: "saturate(0.38)"});
     if (label !== "wide") await capture(page, "actual-" + label + "-today");
     await nav(page).getByRole("link", { name: "Calendar", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Calendar", exact: true })).toBeVisible();
     await expect(rack(page)).toHaveCount(0);
-    await expect.poll(async () => (await paper(page)).fill).toBe("rgb(248, 248, 247)");
+    await expect.poll(async () => (await paper(page)).fill).toBe("rgb(238, 240, 250)");
+    expect(await paper(page)).toMatchObject({opacity: "0.7", filter: "saturate(0.38)"});
     if (label === "desktop") await capture(page, "actual-desktop-calendar");
     if (mock) await mock.close();
   });

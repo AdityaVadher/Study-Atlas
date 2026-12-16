@@ -101,6 +101,24 @@ html[data-theme=dark] .note-studio:not([data-paper-palette])::before,
 html[data-theme=dark] dialog.study-paper-surface[data-subject=all]::before {
   opacity: .12;
 }
+/* The rest of the app keeps the same waves in cool grey, with a trace of
+   periwinkle. Study tools without a selection keep the lighter white paper. */
+html:not([data-theme=dark]) .atlas-desk:not(:has(#atlas-main .study-paper-surface)) {
+  --page-bg: #f1f2f7;
+  --study-neutral: #eef0fa;
+}
+html:not([data-theme=dark]) .atlas-desk:not(:has(#atlas-main .study-paper-surface))::before {
+  filter: saturate(.38);
+  opacity: .7;
+}
+html[data-theme=dark] .atlas-desk:not(:has(#atlas-main .study-paper-surface)) {
+  --page-bg: #1d2029;
+  --study-neutral: #282d40;
+}
+html[data-theme=dark] .atlas-desk:not(:has(#atlas-main .study-paper-surface))::before {
+  filter: saturate(.34);
+  opacity: .38;
+}
 .atlas-desk:has(#atlas-main [data-paper-palette]) {
   /* The glass navigation and bottom legal links sit directly on the art.
      A matching solid layer also covers captured content below the viewport. */
