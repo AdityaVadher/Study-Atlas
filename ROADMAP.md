@@ -50,6 +50,8 @@ The first beta is for friends. Keep personal notes, planning and revision useful
 
 - [x] On the local polish branch, replace the decorative Reading Room with the flat Study Desk, responsive navigation rail, one continuous Today agenda and a keyboard-friendly Notes index.
 
+- [x] Local review only: Folio ties the week planner, Quick find, Notes preview, Read/Markup, Focus and review progress together. No production changes.
+
 ## B · Phase 7 · Offline · On hold
 
 - [ ] Installable PWA, downloaded PDFs, offline notes and reviews. Test offline restart, reconnect, duplicate replay, conflicting edits and account switching.

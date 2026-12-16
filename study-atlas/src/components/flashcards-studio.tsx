@@ -1,7 +1,10 @@
 "use client";
 
+import "./folio-session.css";
+
 import { formatDistanceToNow } from "date-fns";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import {
@@ -100,6 +103,10 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
   const [isPending, startTransition] = useTransition();
   const dragStartX = useRef<number | null>(null);
   const suppressNextClick = useRef(false);
+  const restoreReviewFocus = useRef(false);
+  const revealButton = useRef<HTMLButtonElement>(null);
+  const firstRating = useRef<HTMLButtonElement>(null);
+  const completionHeading = useRef<HTMLHeadingElement>(null);
   const cardShownAt = useRef<number>(0);
   const materialsById = useMemo(
     () => new Map(data.materials.map((material) => [material.id, material])),
@@ -143,7 +150,10 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
     setDragX(0);
   }
   const topCard = activeDeck[0] ?? null;
-  const nextCards = activeDeck.slice(1, 4);
+  const done = practice ? practisedIds.size : reviewedThisSessionIds.size;
+  const doneInQueue = practice
+    ? localAllCards.filter(card => practisedIds.has(card.id) && matchesFilters(card)).length
+    : localAllCards.filter(card => reviewedThisSessionIds.has(card.id) && matchesFilters(card)).length;
   const filteredCards = useMemo(
     () =>
       rankFilter === "all"
@@ -391,7 +401,21 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
     });
   }
 
+  function reveal() {
+    restoreReviewFocus.current = true;
+    setRevealed(true);
+  }
+
+  useEffect(() => {
+    if (!restoreReviewFocus.current) return;
+    restoreReviewFocus.current = false;
+    if (!topCard) completionHeading.current?.focus();
+    else if (revealed) firstRating.current?.focus();
+    else revealButton.current?.focus();
+  }, [topCard, revealed]);
+
   function review(card: StudyCardRecord, rating: number) {
+    restoreReviewFocus.current = true;
     setError(null);
     setRevealed(false);
     setDragX(0);
@@ -444,7 +468,7 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
       if (!revealed && (event.key === " " || event.key === "Enter")) {
         if(event.target instanceof Element && event.target.closest("a,summary,button")) return;
         event.preventDefault();
-        setRevealed(true);
+        reveal();
         return;
       }
 
@@ -460,7 +484,7 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
   });
 
   return (
-    <div className="grid min-w-0 gap-4">
+    <div className="folio-flashcards grid min-w-0 gap-4">
       <div className="page-heading">
         <h1 className="headline">Flashcards</h1>
         <dl className="flex flex-wrap items-center gap-4 text-sm max-sm:order-last max-sm:w-full">
@@ -764,14 +788,14 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
             </div>}
           </aside>
           <div className="min-w-0">
-            <div className={topCard ? "relative h-[clamp(280px,46dvh,520px)]" : "min-w-0"}>
-              {nextCards.map((card, index) => (
-                <div
-                  key={card.id}
-                  className="absolute inset-x-4 top-8 rounded-[1.5rem] border border-[color:var(--border-soft)] bg-[color:var(--panel)] p-6 shadow-[0_20px_60px_var(--shadow-color)]"
-                  style={{ transform: `translateY(${(index + 1) * 18}px) scale(${1 - (index + 1) * 0.04})`, opacity: 0.7 - index * 0.18 }}
-                />
-              ))}
+            {topCard && (
+              <div className="folio-review-position">
+                <span>{revealed ? "Rate your recall" : "Recall the answer"}</span>
+                <progress aria-label="Cards reviewed" value={doneInQueue} max={doneInQueue + activeDeck.length} />
+                <span>{doneInQueue + 1} of {doneInQueue + activeDeck.length}</span>
+              </div>
+            )}
+            <div className="folio-review-page">
               {topCard ? (
                 <button
                   type="button"
@@ -813,7 +837,7 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
                     dragStartX.current = null;
                     setDragX(0);
                   }}
-                  className="absolute inset-0 w-full touch-pan-y [overflow-wrap:anywhere] overflow-y-auto rounded-2xl border border-[var(--border-strong)] bg-[var(--panel-strong)] p-4 text-left sm:p-6"
+                  className="folio-review-card touch-pan-y [overflow-wrap:anywhere]"
                   style={{ transform: `translateX(${dragX}px) rotate(${dragX / 18}deg)` }}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-4">
@@ -856,11 +880,14 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
                 </button>
               ) : (
                 <div className="surface grid min-h-52 content-center justify-items-center gap-3 text-center">
-                  <h2 aria-live="polite">
+                  <h2 aria-live="polite" tabIndex={-1} ref={completionHeading}>
                     {!localAllCards.length ? "No cards yet" :
                       filtersHideQueue ? "No cards match these filters" :
                       practice ? "Practice complete" : "All caught up for now"}
                   </h2>
+                  {done > 0 && !filtersHideQueue && (
+                    <p className="subtle">{done} {done === 1 ? "card" : "cards"} {practice ? "practised" : "reviewed"} this visit.</p>
+                  )}
                   {!localAllCards.length ? (
                     <button type="button" className="action" onClick={() => { setMode("manage"); setIsToolsOpen(true); }}>
                       Create or import cards
@@ -870,6 +897,7 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
                   ) : !practice && localAllCards.some(matchesFilters) ? (
                     <>
                       <p className="subtle">Practice won’t change your review schedule.</p>
+                      <Link href="/study/notes" className="tool">Back to notes</Link>
                       <button type="button" className="action" onClick={() => {
                         setPractice(true);
                         setPractisedIds(new Set());
@@ -906,6 +934,7 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
                     {reviewRatings.map((option) => (
                       <button
                         key={option.value}
+                        ref={option.key === "1" ? firstRating : undefined}
                         type="button"
                         disabled={isPending && activeCardId === topCard.id}
                         onClick={() => review(topCard, option.value)}
@@ -919,7 +948,8 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
                 ) : (
                   <button
                     type="button"
-                    onClick={() => setRevealed(true)}
+                    onClick={reveal}
+                    ref={revealButton}
                     className="action"
                   >
                     Show answer

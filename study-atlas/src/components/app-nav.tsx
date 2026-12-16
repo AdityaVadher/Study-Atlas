@@ -27,13 +27,13 @@ export type NavItem = {
 
 export const navItems: NavItem[] = [
   { id: "home", href: "/", label: "Home", icon: House },
-  { id: "flashcards", href: "/study/flashcards", label: "Flashcards", icon: Brain },
-  { id: "notes", href: "/study/notes", label: "Notes", icon: NotebookTabs },
-  { id: "focus", href: "/study/focus", label: "Focus", icon: TimerReset },
-  { id: "library", href: "/study/files", label: "Library", icon: FolderOpen },
   { id: "calendar", href: "/calendar", label: "Calendar", icon: CalendarRange },
-  { id: "analysis", href: "/analysis", label: "Analysis", icon: ChartColumn },
+  { id: "notes", href: "/study/notes", label: "Notes", icon: NotebookTabs },
+  { id: "library", href: "/study/files", label: "Library", icon: FolderOpen },
+  { id: "flashcards", href: "/study/flashcards", label: "Flashcards", icon: Brain },
+  { id: "focus", href: "/study/focus", label: "Focus", icon: TimerReset },
   { id: "course-track", href: "/course-track", label: "Course Track", icon: GraduationCap },
+  { id: "analysis", href: "/analysis", label: "Analysis", icon: ChartColumn },
   { id: "ai-studio", href: "/ai-studio", label: "Ask AI", icon: WandSparkles },
 ];
 
@@ -137,7 +137,7 @@ export function AppNav() {
         onClick={() => scroll(-1)}><ChevronLeft size={18}/></button>
       <div ref={strip} className="atlas-links">
         {items.map(({ id, href, label, icon: Icon }) => (
-          <Link key={id} href={href} aria-current={active?.id === id ? "page" : undefined}
+          <Link key={id} data-page={id} href={href} aria-current={active?.id === id ? "page" : undefined}
             onFocus={(event) => {
               if (strip.current && event.currentTarget.matches(":focus-visible")) {
                 revealDestination(strip.current, event.currentTarget);

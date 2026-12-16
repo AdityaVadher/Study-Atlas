@@ -3,17 +3,32 @@
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { selectFocusTask } from "./focus-sync";
-import { Timer, ChevronDown, Star, Trash2 } from "lucide-react";
+import {
+  Timer,
+  ChevronDown,
+  Star,
+  Trash2,
+  Pencil,
+  Check,
+  X,
+  Plus,
+} from "lucide-react";
 import type { StudyDayRecord, StudyTaskRecord } from "@/lib/types";
 
 type Day = StudyDayRecord & { openIds?: string[] };
 export function DayPlanner({
+  initialDraft = "",
+  onDraft,
+  heading,
   owner,
   date,
   days,
   sessions,
   today,
 }: {
+  initialDraft?: string;
+  onDraft?: (value: string) => void;
+  heading?: string;
   owner: string;
   date: string;
   days: Day[];
@@ -21,10 +36,15 @@ export function DayPlanner({
   today: string;
 }) {
   const router = useRouter();
-  const [text, setText] = useState("");
+  const [text, setValue] = useState(initialDraft);
+  function setText(value: string) {
+    onDraft?.(value);
+    setValue(value);
+  }
   const [saving, setSaving] = useState(false);
   const [pending, transition] = useTransition();
   const [error, setError] = useState("");
+  const [edit, setEdit] = useState<{ key: string; value: string }>();
   const [remove, setRemove] = useState("");
   const [expanded, setExpanded] = useState(false);
   const busy = saving || pending;
@@ -89,6 +109,7 @@ export function DayPlanner({
       }
       if (adding) setText("");
       setRemove("");
+      setEdit(undefined);
       transition(() => router.refresh());
     } catch {
       setError("Could not save. Check your connection and try again.");
@@ -112,10 +133,42 @@ export function DayPlanner({
       0,
     );
     const important = task.priority === "important";
+    if (edit?.key === key)
+      return (
+        <form
+          key={key}
+          className="edit-task"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (edit.value.trim()) void change({ text: edit.value.trim() });
+          }}
+        >
+          <input
+            autoFocus
+            aria-label="Edit task"
+            maxLength={500}
+            value={edit.value}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") setEdit(undefined);
+            }}
+            onChange={(e) => setEdit({ key, value: e.target.value })}
+          />
+          <button aria-label="Save task" disabled={!edit.value.trim()}>
+            <Check size={18} />
+          </button>
+          <button
+            aria-label="Cancel edit"
+            type="button"
+            onClick={() => setEdit(undefined)}
+          >
+            <X size={18} />
+          </button>
+        </form>
+      );
     return (
       <div
         key={key}
-        className="flex min-w-0 flex-wrap items-center gap-1 border-b border-current/10 py-1"
+        className="task-row flex min-w-0 flex-wrap items-center gap-1"
       >
         <label className="flex items-center gap-2 min-w-[min(100%,8rem)] flex-1 min-h-11 cursor-pointer">
           <input
@@ -137,7 +190,9 @@ export function DayPlanner({
               {task.text}
             </span>
             {minutes > 0 && (
-              <small className="block">{minutes} min focused on this task</small>
+              <small className="block">
+                {minutes} min focused on this task
+              </small>
             )}
             {carried && (
               <small className="block">
@@ -151,7 +206,9 @@ export function DayPlanner({
             <button
               disabled={busy}
               aria-label={"Focus on " + task.text}
-              title={date === today ? "Focus on this task" : "Focus now on this task"}
+              title={
+                date === today ? "Focus on this task" : "Focus now on this task"
+              }
               className="size-11 shrink-0 grid place-items-center"
               onClick={() => {
                 if (
@@ -172,6 +229,18 @@ export function DayPlanner({
             </button>
           )}
           <button
+            aria-label={"Edit " + task.text}
+            title="Edit task"
+            className="task-secondary size-11 grid place-items-center"
+            onClick={() => {
+              setRemove("");
+              setEdit({ key, value: task.text });
+            }}
+          >
+            <Pencil size={15} />
+          </button>
+          <button
+            title="Important"
             aria-label={"Prioritise " + task.text}
             aria-pressed={important}
             className="size-11 shrink-0 grid place-items-center"
@@ -201,6 +270,7 @@ export function DayPlanner({
           ) : (
             <button
               className="size-11 shrink-0 grid place-items-center"
+              title="Remove task"
               aria-label={"Remove " + task.text}
               onClick={() => setRemove(key)}
             >
@@ -214,7 +284,7 @@ export function DayPlanner({
 
   const addTask = (
     <form
-      className="flex min-w-0 gap-2"
+      className="task-composer flex min-w-0 gap-2"
       onSubmit={(event) => {
         event.preventDefault();
         if (!text.trim()) return;
@@ -234,6 +304,7 @@ export function DayPlanner({
         );
       }}
     >
+      <Plus aria-hidden size={17} />
       <input
         aria-label="Study task"
         maxLength={500}
@@ -252,10 +323,15 @@ export function DayPlanner({
   );
 
   return (
-    <section className="grid min-w-0 gap-3">
+    <section className="task-plan grid min-w-0 gap-3">
       <div className="flex flex-wrap justify-between gap-2 items-center">
         <h2 className="font-semibold">
-          {date === today ? "Today’s plan" : past ? "Task history" : "Study plan"}
+          {heading ??
+            (date === today
+              ? "Today’s plan"
+              : past
+                ? "Task history"
+                : "Study plan")}
         </h2>
         <small role="status">
           {busy
@@ -266,9 +342,10 @@ export function DayPlanner({
         </small>
       </div>
       <fieldset disabled={busy} className="grid min-w-0 gap-2">
-        {!past && addTask}
         {date !== today && rows.some(({ task }) => !task.completed) && (
-          <p className="subtle text-sm">Focus time counts on the day the session ends.</p>
+          <p className="subtle text-sm">
+            Focus time counts on the day the session ends.
+          </p>
         )}
         {scheduled.map(renderTask)}
         {carried.length > 0 && (
@@ -292,7 +369,7 @@ export function DayPlanner({
             {expanded && carried.map(renderTask)}
           </>
         )}
-        {past && addTask}
+        {addTask}
       </fieldset>
       {error && <p role="alert">{error}</p>}
     </section>

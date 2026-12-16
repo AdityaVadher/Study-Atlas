@@ -17,6 +17,7 @@
     "test:responsive": "playwright test responsive",
     "test:security": "playwright test security",
     "test:production": "node scripts/production-smoke.mjs",
+    "preview:folio": "playwright test -c playwright.review.config.mjs --headed",
     "test:local": "playwright test"
   },
   "dependencies": {

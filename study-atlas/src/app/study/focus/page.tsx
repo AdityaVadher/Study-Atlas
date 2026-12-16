@@ -1,4 +1,5 @@
 import { format, subDays } from "date-fns";
+import { getNoteResume } from "@/lib/notes-resume";
 import { studyDate } from "@/lib/study-date";
 import { plannerDays } from "@/lib/planner";
 import {
@@ -25,16 +26,18 @@ export const metadata: Metadata = {
 export default async function PomodoroPage() {
   const user = await getCurrentAccountUser();
   const today = todayInIndia();
-  const [settings, days] = user
+  const [settings, days, recent] = user
     ? await Promise.all([
         getSupabaseAppSettings(user.id),
+        // Keep the last reading location linked to this study session.
         listSupabaseStudyDays(
           user.id,
           format(subDays(studyDate(), 370), "yyyy-MM-dd"),
           today,
         ),
+        getNoteResume(user.id),
       ])
-    : [null, []];
+    : [null, [], null];
   const plan = settings?.studyPlan;
   const tasks = plannerDays(days, today, today).flatMap((day) =>
     day.tasks
@@ -53,6 +56,7 @@ export default async function PomodoroPage() {
     >
       <PomodoroTimer
         tasks={tasks}
+        recent={recent}
         subjects={plan?.subjects}
         subject={subject}
         key={user?.id}

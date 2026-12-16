@@ -101,7 +101,8 @@ export function KeyboardShortcuts({ onSearch }: { onSearch: () => void }) {
         <dl>
           {[
             ["Show shortcuts", "?"],
-            ["Search Library", "Ctrl K or /"],
+            ["Quick find", "Ctrl K or /"],
+            ["Choose a result, then open", "↑ ↓ Enter"],
             ...destinations.map(([name], i) => [name, "Alt " + (i + 1)]),
             ["Reveal flashcard", "Space or Enter"],
             ["Again, Hard, Good, Easy", "1 2 3 4"],

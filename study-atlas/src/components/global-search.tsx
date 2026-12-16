@@ -1,61 +1,170 @@
 "use client";
 
-import { Search } from "lucide-react";
+import {
+  ArrowRight,
+  FileText,
+  Folder,
+  Search,
+  CornerDownLeft,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
-
+import { useRef, useState, useTransition } from "react";
+import { navItems } from "./app-nav";
 import { trackStudyAtlasEvent } from "@/lib/client-analytics";
+
+type Entry = { title: string; href: string; kind: string };
 
 export function GlobalSearch({ initialQuery = "" }: { initialQuery?: string }) {
   const router = useRouter();
   const [query, setQuery] = useState(initialQuery);
-  const [isPending, startTransition] = useTransition();
+  const [pending, startTransition] = useTransition();
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const [index, setIndex] = useState<Entry[]>([]);
+  const request = useRef<AbortController | null>(null);
+  const term = query.trim().toLowerCase();
+  const matches = (entry: Entry) => entry.title.toLowerCase().includes(term);
+  const destinations = navItems
+    .map(({ label, href }) => ({ title: label, href, kind: "Go to" }))
+    .filter(matches);
+  const results = [
+    {
+      title: term
+        ? "Search Library for “" + query.trim() + "”"
+        : "Browse Library",
+      kind: "",
+      href: term
+        ? "/study/files?search=" + encodeURIComponent(query.trim())
+        : "/study/files",
+    },
+    ...index.filter(matches).slice(0, term ? 6 : 3),
+    ...destinations
+      .filter((item) => term || item.href !== "/study/files")
+      .slice(0, term ? 5 : 4),
+  ];
 
-  function submit(formData: FormData) {
-    const nextQuery = String(formData.get("search") ?? "").trim();
-    const href = nextQuery ? `/study/files?search=${encodeURIComponent(nextQuery)}` : "/study/files";
+  function show() {
+    setOpen(true);
+    setActive(0);
+    const controller = new AbortController();
+    request.current = controller;
+    fetch("/api/quick-find", { cache: "no-store", signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : []))
+      .then((data) => {
+        if (!controller.signal.aborted) {
+          setIndex(data);
+          setActive(0);
+        }
+      })
+      .catch(() => {}); // Full Library search still works if the optional index fails.
+  }
 
+  function close() {
+    request.current?.abort();
+    setOpen(false);
+    setIndex([]);
+    setActive(0);
+  }
+
+  function navigate(entry: Entry) {
     trackStudyAtlasEvent("global_search", {
-      hasQuery: Boolean(nextQuery),
-      queryLength: nextQuery.length,
+      hasQuery: Boolean(term),
+      queryLength: term.length,
     });
-
-    setQuery(nextQuery);
-    startTransition(() => {
-      router.push(href);
-    });
+    close();
+    if (document.activeElement instanceof HTMLInputElement)
+      document.activeElement.blur();
+    startTransition(() => router.push(entry.href));
   }
 
   return (
     <form
-      action={submit}
-      id="library-search" role="search"
+      id="library-search"
+      role="search"
       aria-label="Library search"
-      aria-busy={isPending}
-      className="flex min-h-12 min-w-0 items-center gap-2 rounded-full bg-[color:var(--nav-bg)] pl-4 pr-1 text-[color:var(--foreground)] ring-1 ring-[color:var(--border-soft)] backdrop-blur"
+      aria-busy={pending}
+      className="flex min-w-0 items-center gap-2"
+      data-open={open}
+      onSubmit={(e) => {
+        e.preventDefault();
+        navigate(results[active] ?? results[0]);
+      }}
     >
+      <Search size={15} aria-hidden />
       <input
-        name="search" aria-keyshortcuts="Control+k Meta+k /"
+        name="search"
         type="search"
+        autoComplete="off"
         value={query}
-        onChange={(event) => setQuery(event.target.value)}
-        placeholder="Search Library"
-        aria-describedby="library-search-scope"
-        className="min-h-11 min-w-0 flex-1 bg-transparent py-2 text-sm font-semibold placeholder:text-[color:var(--muted)]"
+        onFocus={show}
+        onBlur={close}
+        onChange={(event) => {
+          setQuery(event.target.value);
+          setActive(0);
+        }}
+        onKeyDown={(e) => {
+          if (
+            e.nativeEvent.isComposing ||
+            !["ArrowDown", "ArrowUp"].includes(e.key)
+          )
+            return;
+          e.preventDefault();
+          const next =
+            (active + (e.key === "ArrowDown" ? 1 : -1) + results.length) %
+            results.length;
+          setActive(next);
+          document
+            .getElementById("quick-result-" + next)
+            ?.scrollIntoView({ block: "nearest" });
+        }}
+        placeholder="Quick find"
+        className="min-w-0 flex-1 bg-transparent"
+        aria-keyshortcuts="Control+k Meta+k /"
         aria-label="Search study materials"
+        aria-controls={open ? "quick-results" : undefined}
+        aria-activedescendant={open ? "quick-result-" + active : undefined}
+        aria-autocomplete="list"
+        aria-describedby="library-search-scope"
       />
       <span className="sr-only" id="library-search-scope">
-        Searches materials in Library. To filter notes and folders, use Notes.
+        Enter searches Library. Use arrows to select a document, folder or
+        workspace.
       </span>
       <button
         type="submit"
-        disabled={isPending}
+        disabled={pending}
+        onMouseDown={(e) => e.preventDefault()}
         aria-label="Search"
-        className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-[color:var(--foreground-soft)] hover:bg-[color:var(--nav-active-bg)] disabled:opacity-50"
       >
-        <Search className="size-5" strokeWidth={2.25} aria-hidden="true" />
+        {open || query ? <ArrowRight size={16} /> : <kbd>/</kbd>}
       </button>
-      <span role="status" className="sr-only">{isPending ? "Searching study materials…" : ""}</span>
+      {open && (
+        <ul id="quick-results" role="listbox" aria-label="Quick find">
+          {results.map((entry, i) => {
+            const Icon = !i
+              ? Search
+              : entry.kind === "Folder"
+                ? Folder
+                : (navItems.find((n) => n.href === entry.href)?.icon ??
+                  FileText);
+            return (
+              <li
+                key={entry.href + i}
+                id={"quick-result-" + i}
+                role="option"
+                aria-selected={active === i}
+                onPointerDown={(e) => e.preventDefault()}
+                onClick={() => navigate(entry)}
+              >
+                <Icon size={16} />
+                <span>{entry.title}</span>
+                <small>{entry.kind}</small>
+                {active === i && <CornerDownLeft size={14} />}
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </form>
   );
 }

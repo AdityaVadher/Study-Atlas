@@ -6,13 +6,35 @@ export const legacyId = "50d6084d-7db3-4cae-8401-a27eaf48f11e";
 export const otherFolder = "22a30a62-8ed8-493f-96dc-cf00cf45ae14";
 export const fixtureURL = "http://127.0.0.1:3277";
 
-export function samplePdf() {
+export function samplePdf(lesson = false) {
+  const headings = [
+    [10, 770, "AUDIT  /  STUDY NOTES"],
+    [31, 734, "Audit sampling"],
+    [12, 700, "Chapter 04  |  Evidence and test design"],
+    [16, 664, "Start with the assertion"],
+    [12, 640, "Sampling begins with what an auditor needs to conclude, not how"],
+    [12, 620, "many items to inspect. Link the procedure to the assertion at risk."],
+    [12, 600, "A completeness test and an existence test sample different populations."],
+    [16, 551, "Work from the population"],
+    [12, 527, "Define the population and the unit of selection before choosing the"],
+    [12, 507, "sample. Check that the population is complete for the period."],
+    [16, 458, "Example: sales cut-off"],
+    [12, 434, "Select dispatch records just before and just after the reporting date."],
+    [12, 414, "Compare the dispatch date with the invoice and the ledger posting."],
+    [12, 394, "Investigate exceptions before drawing a conclusion about the population."],
+    [16, 345, "Questions to review"],
+    [12, 321, "1. Which direction of testing addresses completeness?"],
+    [12, 301, "2. When should you stratify a population?"],
+  ];
+  const stream = lesson ? "0.12 0.16 0.23 rg\n" + headings.map(([size,y,label]) =>
+    `BT /F1 ${size} Tf 64 ${y} Td (${label}) Tj ET`).join("\n") : "q Q";
   const objects = [
     "<< /Type /Catalog /Pages 2 0 R >>",
     "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>",
-    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << >> /Contents 5 0 R >>",
-    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << >> /Contents 5 0 R >>",
-    "<< /Length 3 >>\nstream\nq Q\nendstream",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 6 0 R >> >> /Contents 5 0 R >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 6 0 R >> >> /Contents 5 0 R >>",
+    `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
   ];
   let source = "%PDF-1.4\n";
   const offsets = objects.map((object, index) => {
@@ -21,9 +43,9 @@ export function samplePdf() {
     return offset;
   });
   const xref = source.length;
-  source += `xref\n0 6\n0000000000 65535 f \n`;
+  source += `xref\n0 7\n0000000000 65535 f \n`;
   source += offsets.map((offset) => String(offset).padStart(10, "0") + " 00000 n \n").join("");
-  source += `trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  source += `trailer\n<< /Size 7 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
   return Buffer.from(source);
 }
 
@@ -100,6 +122,27 @@ if (process.argv[1]?.endsWith("/notes-fixture.mjs")) {
             prompt:"What is one half as a decimal?", answer:"0.5", rank:"N",
             created_at:new Date().toISOString(), due:new Date().toISOString(),
           });
+          if (url.searchParams.has("folio")) {
+            tables.reader_documents[0].title = "Audit sampling";
+            tables.materials[0].title = "Lease accounting";
+            tables.lecture_notes[0].title = "Valuation formulas";
+            storage.set(owner + "/" + pdfId + ".pdf", samplePdf(true));
+            for (const name of ["Revision notes", "Practice sets"]) {
+              tables.folders.push({id: crypto.randomUUID(), user_id: owner, name});
+            }
+            if (tables.cards.length) Object.assign(tables.cards[0], {
+              topic: "Audit evidence", prompt: "What is sampling risk?",
+              answer: "The risk that a sample leads to a different conclusion than testing the entire population.",
+            });
+            tables.study_days.push({
+              user_id: owner, date: new Date(Date.now()+330*60000).toISOString().slice(0,10),
+              updated_at: new Date().toISOString(), completed: false, target: "", studied: "",
+              tasks: ["Review sampling risk and sampling methods", "Finish 3 lease accounting questions",
+                "Check audit evidence flashcards", "Read the valuation chapter"].map((text, i) => ({
+                id: crypto.randomUUID(), text, priority: i === 0 ? "important" : "normal", completed: false, carriedFromDate: null,
+              })),
+            });
+          }
           if (url.searchParams.has("scheduled")) {
             const scheduled = {
               id: crypto.randomUUID(), is_official: false, material_id: crypto.randomUUID(),

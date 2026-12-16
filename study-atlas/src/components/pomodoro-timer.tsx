@@ -1,6 +1,9 @@
 "use client";
 
-import { Maximize2, Pause, Play, X } from "lucide-react";
+import "./folio-session.css";
+import Link from "next/link";
+import type { NoteResume } from "@/lib/notes-resume";
+import { ArrowRight, BookOpen, Maximize2, Pause, Play, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { reset, stateLabel, type TaskRef } from "@/lib/focus-clock";
@@ -17,9 +20,11 @@ export function PomodoroTimer({
   tasks,
   subject,
   subjects = [],
+  recent,
 }: {
   tasks: (TaskRef & { text: string })[];
   subjects?: string[];
+  recent?: NoteResume | null;
   owner: string;
   subject?: string | null;
 }) {
@@ -229,6 +234,9 @@ export function PomodoroTimer({
           <div>
             <div className="focus-clock" role="timer" aria-label="Time remaining">{time}</div>
             {active && mode === "focus" && (
+              <progress className="folio-focus-progress" aria-label="Focus session elapsed" value={Math.max(0, focusMinutes * 60 - secondsLeft)} max={focusMinutes * 60} />
+            )}
+            {active && mode === "focus" && (
               <p className="text-sm tabular-nums">
                 {minutes}:{String(elapsedSeconds).padStart(2, "0")} elapsed · {focusMinutes} min planned
               </p>
@@ -297,8 +305,9 @@ export function PomodoroTimer({
   );
 
   return (
-    <section className="focus-room min-w-0 w-full">
-      <div className="flex justify-end">
+    <section className="focus-room folio-focus min-w-0 w-full">
+      <div className="folio-focus-header">
+        <span>Focus</span>
         <button
           className="tool"
           onClick={() => {
@@ -327,6 +336,13 @@ export function PomodoroTimer({
         {full && session}
       </dialog>
       {!full && session}
+      {!full && !ending && recent && (
+        <Link href={recent.href} prefetch={false} className="folio-focus-resume">
+          <BookOpen size={18} aria-hidden />
+          <span><small>Continue reading{recent.page ? ` · Page ${recent.page}` : ""}</small>{recent.title}</span>
+          <ArrowRight size={16} aria-hidden />
+        </Link>
+      )}
       {!result && (
         <div className="focus-setup">
           <p className="text-sm font-medium">

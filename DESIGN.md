@@ -2,20 +2,21 @@
 
 **Start with the task a student came to do.** On an empty account that means creating a card, adding a subject or starting a timer. On a returning account it means resuming the right page or review session. Keep a single bar, a readable canvas and a visible way out.
 
-## Visual system: Study Desk
+## Folio · local review branch
 
-The earlier Reading Room direction was too box-heavy and decorative. This replaces it with a neutral canvas, one native sans family, blue for selected destinations and actions, and rules to separate work. The installed display font, warm green/brass palette, bookmark ornament and card-grid default are gone.
+The starting point for comparison is Study Desk at `3fee763`, not production. Its Today rows split file, task and timer choices into separate trips. Its Notes list could open a PDF but could not show whether this was the page the student needed. The design goal is to keep the current task, document and review position accessible without treating any of them as evidence that another has finished.
 
-| Borrowed from | What Study Atlas uses |
+| Reference inspected | Interaction and layout decision |
 |---|---|
-| [Things](https://culturedcode.com/things/support/articles/4001304/) | A continuous Today agenda. The active task takes precedence; otherwise the saved note is the clearest action. Review, tasks and progress read as one sequence without changing task or card states. |
-| [Linear](https://linear.app/docs/search) | A stable desktop rail with persistent Library search and page-local controls. Below 1100 CSS px the rail becomes the top navigation; the reader retains its own toolbar and does not show the rail. Navigation order, key bindings and focus restoration remain intact. |
-| [Bear](https://bear.app/faq/how-to-search-notes-in-bear/) | A list-first notes index with title and kind, optional grid, contextual folder navigation, and a separate scoped filter. Escape clears the filter; Enter opens a single result, without guessing when there are multiple matches. |
-| [Apple Books](https://support.apple.com/en-us/guide/books/ibks5f526382/mac) | Resume returns directly to the exact valid page, not an intermediate dashboard. Use the real title and page, no speculative covers or preview-image fetches. |
+| [Things](https://culturedcode.com/things/) | The Today heading and date share a baseline. The next seven days sit over a compact checklist. Add from the bottom, edit in place, and see secondary commands on hover, focus or touch. The narrower column holds active work and the next reading or review action. |
+| [Linear](https://linear.app/now/how-we-redesigned-the-linear-ui) | A 206 px desktop rail groups 35 px links, enlarged for touch. Quick find opens in place with Ctrl/Cmd+K or /. Arrow keys and Enter open an individual match, while plain Enter runs the broader Library search. Escape returns focus. |
+| [Bear](https://bear.app/) | Selection has its own detail pane. At tablet widths the navigation moves above the list and detail; phones stack them. A title opens directly. A separate control inspects the document. A PDF preview, including saved ink, is opt-in to avoid silently downloading large documents. |
+| [Apple Books](https://support.apple.com/guide/ipad/ipadc8494b6b/ipados) | Read mode for Notes removes writing tools and folder navigation. A page picker or bookmark jump offers a return to the starting page. Markup restores the chosen tool. This is fixed-layout paper, not reflowable text. |
 
-Keep one task-specific surface where needed (PDF, current flashcard, modal). Calendar only shades actual activity; the current date remains underlined and search/review states are labelled. Comfortable and compact remain responsive, and no canvas, saved coordinates, auth, scheduler or storage semantics change.
+Implementation sequence: establish the shared search and planner, connect Notes selection to an on-demand preview, protect ink and reading modes, then connect the timer and keyboard-driven review. Check the screens together using synthetic accounts. Keep signed URLs, PDFs and user data out of Git.
 
-## Direction for the polish branch: one session, many views
+## Earlier polish branch: one session, many views
+
 
 The product should remember the student's place. A timer, a task and an open document may describe the same session, but finishing one must never silently finish the others. “Continue” returns to a real position; “Start focus” starts the clock. A new student can add material before choosing a course.
 
@@ -28,7 +29,7 @@ The product should remember the student's place. A timer, a task and an open doc
 5. **Flashcards → Analysis:** distinguish new from due, as in [Anki](https://docs.ankiweb.net/manual/studying). Explain a finished queue, no matches and an empty collection differently. Name the selected reporting period.
 6. **Course Track → plan:** show the next chapter before optional setup and detailed progress. **Ask AI → Account:** identify sources, scope, preferences and saves. Preserve privacy and permission boundaries.
 
-Use one wrapping `.page-heading` with an h1 `.headline`. Give a decision one filled green `.action`; use `.tool` or `.tool.ghost` for alternatives. Use `.view-switch` for labelled groups of pressed buttons or current links. Keep status text inert. Use near-white, ink, dark, blue highlight and density tokens with 44 px touch targets. Prefer rules and quiet links over cards and filled controls. Test keyboard, reduced motion, 320 px through desktop and dark compact mode with fixtures. An emulated tablet cannot verify a physical S Pen.
+Use one wrapping `.page-heading` with an h1 `.headline`. Give a decision one filled blue `.action`; use `.tool` or `.tool.ghost` for alternatives. Use `.view-switch` for labelled groups of pressed buttons or current links. Keep status text inert. Use near-white, ink, dark, blue highlight and density tokens with 44 px touch targets. Prefer rules and quiet links over cards and filled controls. Test keyboard, reduced motion, 320 px through desktop and dark compact mode with fixtures. An emulated tablet cannot verify a physical S Pen.
 
 ## Earlier workspace changes
 

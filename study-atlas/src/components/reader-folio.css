@@ -1,0 +1,47 @@
+[data-reader-mode] .note-tools {
+  padding-block: 3px;
+  gap: 3px;
+}
+[data-reader-mode] .note-tools > button.tool.folio-reader-mode,
+[data-reader-mode] .note-tools > button.tool.folio-reader-origin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: auto;
+  min-height: 44px;
+  padding-inline: 10px;
+  margin-inline-end: 4px;
+  font-weight: 600;
+}
+[data-reader-mode] .note-tools > button.tool.folio-reader-mode {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+[data-reader-mode] .note-desk {
+  background: color-mix(in srgb, var(--panel-strong), var(--muted) 8%);
+}
+[data-reader-mode="read"] .note-desk {
+  background: var(--panel-strong);
+  padding-block: clamp(16px, 5vh, 44px) 48px;
+}
+[data-reader-mode="read"] .note-desk > div {
+  box-shadow: 0 0 0 1px var(--border-soft);
+}
+[data-reader-mode="read"] .note-tools [data-saved="true"] {
+  visibility: hidden;
+}
+@media (max-width: 520px) {
+  [data-reader-mode] .note-tools .folio-reader-mode span {
+    display: none;
+  }
+}
+/* The active document, escape route and live timer stay in place. */
+.note-studio:has([data-reader-mode="read"]) :is(
+  #notes-folders,
+  .note-strip [aria-label="Folders"],
+  .note-strip .note-add,
+  .note-tab:not([data-active="true"])
+) {
+  display: none;
+}

@@ -1,5 +1,6 @@
 "use client";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import "./reader-folio.css";
+import { CornerUpLeft as BackToOrigin, BookOpen, Pencil, ChevronLeft, ChevronRight } from "lucide-react";
 import { penButton } from "@/lib/pen-button";
 import { useInkNavigation } from "./use-ink-navigation";
 import { useLasso, pagePoint } from "./use-lasso";
@@ -48,6 +49,19 @@ export function Reader({ owner, id, pages, start, question, top, fullHeight, han
   const [pdf, setPdf] = useState<PDFDocumentProxy>();
   const [error, setError] = useState("");
   const [page, setPage] = useState(start);
+  const [reading, setReading] = useState(false);
+  const [returnPage, setReturnPage] = useState<number>();
+  // Sequential page turns never overwrite the spot where a jump began.
+  function jumpTo(next: number) {
+    if (next === page) return;
+    setReturnPage((origin) => origin ?? page);
+    setPage(next);
+  }
+  function returnToOrigin() {
+    if (returnPage === undefined) return;
+    setPage(returnPage);
+    setReturnPage(undefined);
+  }
   const [eraserMode, setEraserMode] = useState<EraserMode>("Stroke");
   const [tool, setTool] = useState<Tool>("Pen");
   const [styles, updateStyles] = useState<Toolbox>(defaults);
@@ -130,7 +144,12 @@ export function Reader({ owner, id, pages, start, question, top, fullHeight, han
         page,
         pages,
         setPage,
-        tool,
+        jumpTo,
+        returnPage,
+        returnToOrigin,
+        reading,
+        setReading,
+        tool: reading ? "Scroll" : tool,
         setTool,
         eraserMode,
         setEraserMode,
@@ -154,6 +173,11 @@ function Page({
   page,
   pages,
   setPage,
+  jumpTo,
+  returnPage,
+  returnToOrigin,
+  reading,
+  setReading,
   tool,
   setTool,
   eraserMode,
@@ -173,6 +197,11 @@ function Page({
   page: number;
   pages: number;
   setPage: (n: number) => void;
+  jumpTo: (n: number) => void;
+  returnPage?: number;
+  returnToOrigin: () => void;
+  reading: boolean;
+  setReading: (reading: boolean) => void;
   tool: Tool;
   styles: Toolbox;
   setStyles: (next: Toolbox) => void;
@@ -509,7 +538,7 @@ function Page({
         return;
       if (e.ctrlKey || e.metaKey) {
         const key = e.key.toLowerCase();
-        if ((key === "z" || key === "y") && !saving) {
+        if ((key === "z" || key === "y") && !saving && !reading) {
           e.preventDefault();
           restore(key === "y" || e.shiftKey);
         }
@@ -538,12 +567,13 @@ function Page({
     setPage,
     conflict,
     restore,
+    reading,
   ]);
   // A barrel click may arrive during hover, without a tip touching the page.
   const hoverPointer = useRef<number | null>(null);
   const barrelPointer = useRef<number | null>(null);
   function cyclePen() {
-    if (!ready || conflict || drawing || writing.current || erasing.current || pan.current) return;
+    if (reading || !ready || conflict || drawing || writing.current || erasing.current || pan.current) return;
     select([]);
     setShape("Freehand");
     const colour = tool === "Pen" ? styles.Pen.colour + 1 : 0;
@@ -555,6 +585,7 @@ function Page({
     }
   }
   function barrelClick(e: PointerEvent<SVGSVGElement>) {
+    if (reading) return false;
     const pressed = penButton(e, hoverPointer);
     const held = barrelPointer.current === e.pointerId;
     if (pressed && !held) cyclePen();
@@ -659,8 +690,18 @@ function Page({
     record([...latest.current, active.stroke]);
   }
   return (
-    <section data-ink-busy={dirty || drawing} className={fullHeight ? "flex min-h-0 min-w-0 flex-1 flex-col" : "min-w-0"}>
+    <section data-reader-mode={fullHeight ? reading ? "read" : "markup" : undefined} data-ink-busy={dirty || drawing} className={fullHeight ? "flex min-h-0 min-w-0 flex-1 flex-col" : "min-w-0"}>
       <div className={fullHeight ? "note-tools" : "surface sticky top-0 z-20 shrink-0 flex flex-wrap items-center gap-1 !p-2 backdrop-blur-xl [&>button[aria-label]]:!px-0 [&>button[aria-label]]:size-11 [&>select]:!px-2"}>
+        {fullHeight && (
+          <button className="tool folio-reader-mode" type="button"
+            aria-label={reading ? "Show markup tools" : "Enter reading mode"}
+            title={reading ? "Show markup tools" : "Enter reading mode"}
+            disabled={drawing || dirty || Boolean(conflict)}
+            onClick={() => setReading(!reading)}>
+            {reading ? <Pencil size={17} /> : <BookOpen size={17} />}
+            <span>{reading ? "Markup" : "Read"}</span>
+          </button>
+        )}
         <button
           hidden={fullHeight && pages === 1}
           aria-label="Previous"
@@ -677,7 +718,7 @@ function Page({
           title={`Page ${page} of ${pages}`}
           disabled={dirty || drawing}
           value={page}
-          onChange={(e) => setPage(Number(e.target.value))}
+          onChange={(e) => jumpTo(Number(e.target.value))}
         >
           {Array.from({ length: pages }, (_, i) => (
             <option key={i} value={i + 1}>
@@ -697,12 +738,22 @@ function Page({
         </button>
         {ready && (
           <PageMarks
-            {...{ owner, id, pages, page, setPage }}
+            {...{ owner, id, pages, page }}
+            setPage={jumpTo}
             locked={dirty || drawing}
             trackNote={Boolean(fullHeight)}
           />
         )}
+        {returnPage !== undefined && returnPage !== page && (
+          <button type="button" className="tool folio-reader-origin"
+            disabled={dirty || drawing} onClick={returnToOrigin}
+            aria-label={`Return to page ${returnPage}`} title={`Return to page ${returnPage}`}>
+            <BackToOrigin size={16} aria-hidden />
+            <span>{returnPage}</span>
+          </button>
+        )}
         <select
+          hidden={reading}
           aria-label="Zoom"
           title="Zoom level"
           disabled={drawing}
@@ -715,7 +766,7 @@ function Page({
             </option>
           ))}
         </select>
-        {!pdf && (
+        {!pdf && !reading && (
           <select aria-label="Page background" value={initialBackground} disabled={backgroundBusy || backgroundRefreshing || drawing}
             onChange={(event) => void changeBackground(event.target.value as NoteBackground)}>
             {noteBackgrounds.map((option) => (
@@ -733,7 +784,7 @@ function Page({
             ? "Another device edited this page. Your edits are shown."
             : message}
         </small>
-        <InkBar
+        {!reading && <InkBar
           cyclePen={ready && !conflict ? cyclePen : undefined}
           shape={shape} setShape={setShape}
           selectionControls={lasso.controls}
@@ -749,7 +800,7 @@ function Page({
               ? undefined
               : () => restore(true)
           }
-        />
+        />}
         {!backedUp && (
           <small role="alert">
             Device backup unavailable. Keep this page open until saved.
@@ -812,7 +863,7 @@ function Page({
         ref={viewportRef}
         className={`overflow-auto rounded-xl bg-slate-500/15 ${fullHeight ? "note-desk min-h-0 flex-1" : "mt-3 max-h-[75dvh]"}`}
       >
-        <div className="relative mx-auto" style={{ width: fullHeight ? `min(${zoom}%, ${zoom * 9}px)` : zoom + "%" }}>
+        <div className="relative mx-auto" style={{ width: fullHeight ? `min(${zoom}%, ${zoom * (reading ? 7.4 : 9)}px)` : zoom + "%" }}>
           {pdf
             ? <canvas ref={canvas} className="block w-full" />
             : <div className="note-paper aspect-[1/1.414] w-full" data-background={initialBackground} />

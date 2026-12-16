@@ -1,0 +1,22 @@
+import { expect, test } from "@playwright/test";
+import { fixtureURL } from "../browser/notes-fixture.mjs";
+
+// Interactive review only. The normal test suite does not run this file.
+test("Study Atlas • Close the Chrome window to end your local review", async ({ page, context, request, baseURL, headless }) => {
+  expect(baseURL).toBe("http://127.0.0.1:3276");
+  expect(fixtureURL).toBe("http://127.0.0.1:3277");
+  const seeded = await request.post(fixtureURL + "/reset?resume=reader&cards=1&course=1&folio=1");
+  expect(seeded.ok()).toBeTruthy();
+  await context.addCookies([{name:"study_atlas_supabase_access", value:"student-fixture", url:baseURL}]);
+  await page.addInitScript(() => localStorage.setItem("study-atlas-cookie-consent", "necessary"));
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: /Continue studying.*Audit sampling/ })).toBeVisible();
+  if (headless) {
+    await page.goto("/study/notes");
+    await page.getByRole("button", { name: "Preview page 2" }).click();
+    await expect(page.getByRole("img", { name: "PDF preview, page 2" })).toBeVisible({timeout:30000});
+    return;
+  }
+  console.log("Local sample account. Use synthetic data only. Closing the preview discards all changes.");
+  await page.waitForEvent("close", { timeout: 0 });
+});
