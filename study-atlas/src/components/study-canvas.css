@@ -11,7 +11,12 @@
   font-display: swap;
 }
 
-/* The paper-and-ink vocabulary extends across the workspace, not the subject state. */
+/* One sheet of paper for the whole viewport, with the chrome above the art. */
+:is(.atlas-desk, .note-studio) {
+  isolation: isolate;
+  --study-art: url(/recall/book-open.webp);
+  --study-neutral: #f8f8f7;
+}
 .atlas-desk {
   --font-space-grotesk: RecallSans, system-ui, sans-serif;
   --font-atlas-display: RecallSerif, Georgia, serif;
@@ -37,18 +42,74 @@ html:not([data-theme=dark]) .atlas-desk {
   --on-action: #fffefa;
 }
 .atlas-desk .atlas-top .atlas-nav a[data-page] svg { color: currentColor; }
-.atlas-desk > #atlas-main { position: relative; isolation: isolate; }
-.atlas-desk > #atlas-main::before {
-  position: absolute;
+.note-studio[data-paper-palette] .note-desk { background: transparent; }
+.note-studio[data-paper-palette] > .note-strip {
+  background: color-mix(in srgb, var(--study-wash) 57%, var(--panel-strong));
+  --note-accent: var(--foreground);
+  --note-tint: var(--panel-strong);
+}
+
+/* Use the same six art/ink pairs as the original study canvas. The active
+   tool owns its data key; :has projects that choice to the shell on first
+   paint and on switches without keeping a second copy of app state. */
+:is([data-paper-palette="chart-line-up"], .atlas-desk:has(#atlas-main [data-paper-palette="chart-line-up"])) {
+  --study-wash: #ffe6b7;
+  --study-art: url(/recall/chart-line-up.webp);
+}
+:is([data-paper-palette="book-open"], .atlas-desk:has(#atlas-main [data-paper-palette="book-open"])) {
+  --study-wash: #ccddff;
+  --study-art: url(/recall/book-open.webp);
+}
+:is([data-paper-palette="magnifying-glass"], .atlas-desk:has(#atlas-main [data-paper-palette="magnifying-glass"])) {
+  --study-wash: #eedbfd;
+  --study-art: url(/recall/magnifying-glass.webp);
+}
+:is([data-paper-palette="scales"], .atlas-desk:has(#atlas-main [data-paper-palette="scales"])) {
+  --study-wash: #d9efcc;
+  --study-art: url(/recall/scales.webp);
+}
+:is([data-paper-palette="receipt"], .atlas-desk:has(#atlas-main [data-paper-palette="receipt"])) {
+  --study-wash: #ffe4df;
+  --study-art: url(/recall/receipt.webp);
+}
+:is([data-paper-palette="briefcase"], .atlas-desk:has(#atlas-main [data-paper-palette="briefcase"])) {
+  --study-wash: #fff6cb;
+  --study-art: url(/recall/briefcase.webp);
+}
+:is(.atlas-desk, .note-studio, dialog.study-paper-surface)::before {
+  position: fixed;
   inset: 0;
   z-index: -1;
   content: "";
   pointer-events: none;
-  background: url("/recall/book-open.webp") center bottom / 100% 100% no-repeat;
-  filter: grayscale(1);
-  opacity: .075;
+  background-color: var(--study-wash, var(--study-neutral));
+  background-image: linear-gradient(180deg, #ffffff12 0%, transparent 34%), var(--study-art);
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  background-blend-mode: normal, multiply;
 }
-html[data-theme=dark] .atlas-desk > #atlas-main::before { opacity: .026; }
+.atlas-desk:not(:has(#atlas-main [data-paper-palette]))::before,
+.note-studio:not([data-paper-palette])::before,
+dialog.study-paper-surface[data-subject=all]::before {
+  filter: grayscale(1);
+  opacity: .25;
+}
+html[data-theme=dark] :is(.atlas-desk, .note-studio) { --study-neutral: #232527; }
+html[data-theme=dark] .atlas-desk:not(:has(#atlas-main [data-paper-palette]))::before,
+html[data-theme=dark] .note-studio:not([data-paper-palette])::before,
+html[data-theme=dark] dialog.study-paper-surface[data-subject=all]::before {
+  opacity: .12;
+}
+.atlas-desk:has(#atlas-main [data-paper-palette]) {
+  /* The glass navigation and bottom legal links sit directly on the art. */
+  --folio-bar-glass: #ffffff76;
+  --folio-bar-line: #ffffff80;
+  --foreground: #191719;
+  --foreground-soft: #35303a;
+  --muted: #3b3c48;
+  --panel-strong: #fffdf8;
+}
+.atlas-desk .atlas-footer > div { padding-block: 10px 14px; }
 .atlas-desk #atlas-main .page-heading > .headline {
   font-family: RecallSerif, Georgia, serif;
   letter-spacing: -.043em;
@@ -69,33 +130,16 @@ html[data-theme=dark] .atlas-desk > #atlas-main::before { opacity: .026; }
   position: relative;
   isolation: isolate;
   font-family: RecallSans, system-ui, sans-serif;
-  background: var(--study-wash, var(--study-neutral));
-  border: 1px solid var(--study-line);
-  border-radius: clamp(23px, 3vw, 38px);
+  background: transparent;
   color: #191717;
   -webkit-tap-highlight-color: transparent;
 }
-.study-paper-surface::before {
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  content: "";
-  border-radius: inherit;
-  background: var(--study-art, url("/recall/book-open.webp")) center bottom / 100% 100% no-repeat;
-  mix-blend-mode: multiply;
-  pointer-events: none;
-}
-.study-paper-surface[data-subject=all]::before { filter: grayscale(1); opacity: .26; }
 html[data-theme=dark] .study-paper-surface[data-subject=all] {
   --study-neutral: #232527;
   --study-glass: #ffffff14;
   --study-line: #ffffff29;
   --study-sheet: #292b2d;
   color: #f5f3ef;
-}
-html[data-theme=dark] .study-paper-surface[data-subject=all]::before {
-  mix-blend-mode: screen;
-  opacity: .1;
 }
 .study-paper-surface:not([data-subject=all]) {
   color-scheme: light;
@@ -194,6 +238,6 @@ html[data-theme=dark] .study-paper-surface[data-subject=all] .recall-subjects im
 .folio-notes.study-paper-surface .subject-bottom-dock {
   border: 1px solid var(--study-line);
   border-radius: 999px;
-  background: color-mix(in srgb, var(--study-wash) 79%, transparent);
+  background: var(--study-glass);
   backdrop-filter: blur(13px);
 }

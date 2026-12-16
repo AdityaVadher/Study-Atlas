@@ -2,7 +2,7 @@
 
 import "./folio-session.css";
 import "./review-paper.css";
-import { ReviewSubjects, SubjectReset, studyPaperStyle } from "./review-subjects";
+import { ReviewSubjects, SubjectReset } from "./review-subjects";
 import { allStudySubjects, studySubjectKey, studySubjectOptions } from "@/lib/study-subjects";
 import { SlidersHorizontal, Tags } from "lucide-react";
 
@@ -788,7 +788,7 @@ export function FlashcardsStudio({ data, links, configuredSubjects }: {
             ref={reviewSurface}
             className="recall-paper study-paper-surface"
             data-subject={studySubject}
-            style={studyPaperStyle(selectedPaper)}
+            data-paper-palette={selectedPaper?.icon}
           >
             <div className="recall-strip study-strip">
               <strong>{practice ? "Practice" : "Today’s review"}</strong>
@@ -810,111 +810,113 @@ export function FlashcardsStudio({ data, links, configuredSubjects }: {
                 </button>}
               </div>
             </div>
-            <div className="recall-scroll" key={topCard?.id ?? "complete"}>
-              {topCard ? (
-                <button
-                  type="button"
-                  disabled={isPending && activeCardId === topCard.id}
-                  aria-label={revealed ? "Answer shown" : "Reveal card"}
-                  aria-describedby={revealed ? "study-question study-answer" : "study-question"}
-                  onClick={() => {
-                    if (suppressNextClick.current) {
-                      suppressNextClick.current = false;
-                      return;
-                    }
-                    reveal();
-                  }}
-                  onPointerDown={(event) => {
-                    dragStartX.current = event.clientX;
-                    suppressNextClick.current = false;
-                    setDragX(0);
-                    if (revealed) {
-                      event.currentTarget.setPointerCapture(event.pointerId);
-                    }
-                  }}
-                  onPointerMove={(event) => {
-                    if (!revealed || dragStartX.current === null || event.buttons !== 1) {
-                      return;
-                    }
-                    const offset = event.clientX - dragStartX.current;
-                    if (Math.abs(offset) > 6) {
-                      suppressNextClick.current = true;
-                    }
-                    setDragX(Math.max(-170, Math.min(170, offset)));
-                  }}
-                  onPointerUp={() => {
-                    dragStartX.current = null;
-                    if (revealed && dragX <= -SWIPE_THRESHOLD) review(topCard, swipeRatings.left);
-                    else if (revealed && dragX >= SWIPE_THRESHOLD) review(topCard, swipeRatings.right);
-                    setDragX(0);
-                  }}
-                  onPointerCancel={() => {
-                    dragStartX.current = null;
-                    setDragX(0);
-                  }}
-                  className="recall-content touch-pan-y [overflow-wrap:anywhere]"
-                  style={{ transform: `translateX(${dragX}px) rotate(${dragX / 18}deg)` }}
-                >
-                  <span className="recall-topic">{currentSubject}{topCard.topic && topCard.topic !== currentSubject ? " · " + topCard.topic : ""}</span>
-                  <span id="study-question">{topCard.prompt}</span>
-                  {revealed && (
-                    <span id="study-answer" ref={answer}>
-                      <span>{topCard.answer}</span>
-                      {topCard.explanation && <span>{topCard.explanation}</span>}
-                      {sourceLine(topCard) && <small>Source: {sourceLine(topCard)}</small>}
-                    </span>
-                  )}
-                </button>
-              ) : (
-                <div className="recall-empty grid min-h-52 content-center justify-items-center gap-3 text-center">
-                  <h2 aria-live="polite" tabIndex={-1} ref={completionHeading}>
-                    {!localAllCards.length ? "No cards yet" :
-                      !cardsInScope ? "No cards for this subject" :
-                      filtersHideQueue && doneInQueue ? "This queue is complete" :
-                      filtersHideQueue ? "No cards match these filters" :
-                      practice ? "Practice complete" : "All caught up for now"}
-                  </h2>
-                  {done > 0 && !filtersHideQueue && (
-                    <p className="recall-meta">{done} {done === 1 ? "card" : "cards"} {practice ? "practised" : "reviewed"} this visit.</p>
-                  )}
-                  {!localAllCards.length ? (
-                    <button type="button" className="action" onClick={() => { setMode("manage"); setIsToolsOpen(true); }}>
-                      Create or import cards
-                    </button>
-                  ) : !cardsInScope ? (
-                    <p className="recall-meta">Choose another subject or show all cards.</p>
-                  ) : filtersHideQueue ? (
-                    <p className="recall-meta">{subjects.length > 1 ? "Switch subjects or clear filters" : "Clear filters"} to see {queue.length} remaining {queue.length === 1 ? "card" : "cards"}.</p>
-                  ) : !practice && localAllCards.some(matchesFilters) ? (
-                    <>
-                      <p className="recall-meta">Practice won’t change your review schedule.</p>
-                      <Link href="/study/notes" className="tool">Back to notes</Link>
-                      <button type="button" className="action" onClick={() => {
-                        setPractice(true);
-                        setPractisedIds(new Set());
-                        setOpenAnswers(new Set());
-                      }}>Start practice</button>
-                    </>
-                  ) : null}
-                </div>
-
-              )}
-              {revealed && topCard && references(topCard.id)}
-            </div>
-            <div className="recall-actions">
-              {topCard && (revealed ? (
-                reviewRatings.map(option => (
-                  <button type="button" key={option.value} ref={option.value === 1 ? firstRating : undefined}
-                    className={option.value === 3 ? "primary" : ""}
-                    aria-keyshortcuts={option.key} title={option.label + " (" + option.key + ")"}
+            <div className="recall-stage">
+              <div className="recall-scroll" key={topCard?.id ?? "complete"}>
+                {topCard ? (
+                  <button
+                    type="button"
                     disabled={isPending && activeCardId === topCard.id}
-                    onClick={() => review(topCard, option.value)}>{option.label}</button>
-                ))
-              ) : (
-                <button type="button" onClick={reveal} ref={revealButton} className="primary" aria-keyshortcuts="Space">
-                  Show answer
-                </button>
-              ))}
+                    aria-label={revealed ? "Answer shown" : "Reveal card"}
+                    aria-describedby={revealed ? "study-question study-answer" : "study-question"}
+                    onClick={() => {
+                      if (suppressNextClick.current) {
+                        suppressNextClick.current = false;
+                        return;
+                      }
+                      reveal();
+                    }}
+                    onPointerDown={(event) => {
+                      dragStartX.current = event.clientX;
+                      suppressNextClick.current = false;
+                      setDragX(0);
+                      if (revealed) {
+                        event.currentTarget.setPointerCapture(event.pointerId);
+                      }
+                    }}
+                    onPointerMove={(event) => {
+                      if (!revealed || dragStartX.current === null || event.buttons !== 1) {
+                        return;
+                      }
+                      const offset = event.clientX - dragStartX.current;
+                      if (Math.abs(offset) > 6) {
+                        suppressNextClick.current = true;
+                      }
+                      setDragX(Math.max(-170, Math.min(170, offset)));
+                    }}
+                    onPointerUp={() => {
+                      dragStartX.current = null;
+                      if (revealed && dragX <= -SWIPE_THRESHOLD) review(topCard, swipeRatings.left);
+                      else if (revealed && dragX >= SWIPE_THRESHOLD) review(topCard, swipeRatings.right);
+                      setDragX(0);
+                    }}
+                    onPointerCancel={() => {
+                      dragStartX.current = null;
+                      setDragX(0);
+                    }}
+                    className="recall-content touch-pan-y [overflow-wrap:anywhere]"
+                    style={{ transform: `translateX(${dragX}px) rotate(${dragX / 18}deg)` }}
+                  >
+                    <span className="recall-topic">{currentSubject}{topCard.topic && topCard.topic !== currentSubject ? " · " + topCard.topic : ""}</span>
+                    <span id="study-question">{topCard.prompt}</span>
+                    {revealed && (
+                      <span id="study-answer" ref={answer}>
+                        <span>{topCard.answer}</span>
+                        {topCard.explanation && <span>{topCard.explanation}</span>}
+                        {sourceLine(topCard) && <small>Source: {sourceLine(topCard)}</small>}
+                      </span>
+                    )}
+                  </button>
+                ) : (
+                  <div className="recall-empty grid min-h-52 content-center justify-items-center gap-3 text-center">
+                    <h2 aria-live="polite" tabIndex={-1} ref={completionHeading}>
+                      {!localAllCards.length ? "No cards yet" :
+                        !cardsInScope ? "No cards for this subject" :
+                        filtersHideQueue && doneInQueue ? "This queue is complete" :
+                        filtersHideQueue ? "No cards match these filters" :
+                        practice ? "Practice complete" : "All caught up for now"}
+                    </h2>
+                    {done > 0 && !filtersHideQueue && (
+                      <p className="recall-meta">{done} {done === 1 ? "card" : "cards"} {practice ? "practised" : "reviewed"} this visit.</p>
+                    )}
+                    {!localAllCards.length ? (
+                      <button type="button" className="action" onClick={() => { setMode("manage"); setIsToolsOpen(true); }}>
+                        Create or import cards
+                      </button>
+                    ) : !cardsInScope ? (
+                      <p className="recall-meta">Choose another subject or show all cards.</p>
+                    ) : filtersHideQueue ? (
+                      <p className="recall-meta">{subjects.length > 1 ? "Switch subjects or clear filters" : "Clear filters"} to see {queue.length} remaining {queue.length === 1 ? "card" : "cards"}.</p>
+                    ) : !practice && localAllCards.some(matchesFilters) ? (
+                      <>
+                        <p className="recall-meta">Practice won’t change your review schedule.</p>
+                        <Link href="/study/notes" className="tool">Back to notes</Link>
+                        <button type="button" className="action" onClick={() => {
+                          setPractice(true);
+                          setPractisedIds(new Set());
+                          setOpenAnswers(new Set());
+                        }}>Start practice</button>
+                      </>
+                    ) : null}
+                  </div>
+
+                )}
+                {revealed && topCard && references(topCard.id)}
+              </div>
+              <div className="recall-actions">
+                {topCard && (revealed ? (
+                  reviewRatings.map(option => (
+                    <button type="button" key={option.value} ref={option.value === 1 ? firstRating : undefined}
+                      className={option.value === 3 ? "primary" : ""}
+                      aria-keyshortcuts={option.key} title={option.label + " (" + option.key + ")"}
+                      disabled={isPending && activeCardId === topCard.id}
+                      onClick={() => review(topCard, option.value)}>{option.label}</button>
+                  ))
+                ) : (
+                  <button type="button" onClick={reveal} ref={revealButton} className="primary" aria-keyshortcuts="Space">
+                    Show answer
+                  </button>
+                ))}
+              </div>
             </div>
             <ReviewSubjects subjects={dockSubjects} selected={studySubject} onSelect={switchPaper} />
             <span className="sr-only" aria-live="polite" aria-atomic="true">

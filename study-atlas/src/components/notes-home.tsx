@@ -20,7 +20,7 @@ import type { NoteResume } from "@/lib/notes-resume";
 import type { FolderRecord } from "@/lib/types";
 import type { NoteFile } from "./notes-library";
 import { NoteInspector } from "./note-inspector";
-import { ReviewSubjects, SubjectReset, studyPaperStyle } from "./review-subjects";
+import { ReviewSubjects, SubjectReset } from "./review-subjects";
 import { allStudySubjects, explicitStudySubject, noteSubjectHref, studySubjectKey, type StudySubject } from "@/lib/study-subjects";
 import "./folio-notes.css";
 import { ReaderUpload, requestReader } from "./reader-controls";
@@ -132,7 +132,7 @@ export function NotesHome({
   }
   return (
     <div className="notes-home study-notes folio-notes study-paper-surface" data-list={list}
-      data-subject={scope} style={studyPaperStyle(selectedPaper)}>
+      data-subject={scope} data-paper-palette={selectedPaper?.icon}>
       <header className="page-heading study-strip">
         <h1 className="headline">Notes</h1>
         <SubjectReset selected={selectedPaper} clear={() => selectSubject(allStudySubjects)} />

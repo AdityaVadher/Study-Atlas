@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { reset, stateLabel, type TaskRef } from "@/lib/focus-clock";
 import { useFocusClock } from "./focus-sync";
-import { ReviewSubjects, SubjectReset, studyPaperStyle } from "./review-subjects";
+import { ReviewSubjects, SubjectReset } from "./review-subjects";
 import { allStudySubjects, explicitStudySubject, noteSubjectHref, studySubjectKey, studySubjectOptions } from "@/lib/study-subjects";
 
 const presets = [
@@ -322,7 +322,7 @@ export function PomodoroTimer({
 
   return (
     <section className="focus-room folio-focus study-focus-paper study-paper-surface min-w-0 w-full"
-      data-subject={scope} style={studyPaperStyle(selectedPaper)}>
+      data-subject={scope} data-paper-palette={selectedPaper?.icon}>
       <div className="folio-focus-header study-strip">
         <span>Focus</span>
         {subjectOptions.length > 0 && <SubjectReset selected={selectedPaper} clear={() => switchSubject(allStudySubjects)} disabled={scopeLocked} />}
@@ -340,7 +340,7 @@ export function PomodoroTimer({
       <dialog
         ref={dialog}
         aria-label="Full focus"
-        className="study-paper-surface" data-subject={scope} style={studyPaperStyle(selectedPaper)}
+        className="study-paper-surface" data-subject={scope} data-paper-palette={selectedPaper?.icon}
         onClose={() => setFull(false)}
       >
         <div className="flex justify-end">

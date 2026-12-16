@@ -151,14 +151,14 @@
  .folio-notes.notes-home {min-height:0}
 }
 
-/* The whole Notes workspace takes the paper treatment; PDF pixels do not. */
+/* Controls sit over the full study canvas; the document stays on its own paper. */
 .atlas-desk:has(.folio-notes.study-paper-surface) > #atlas-main {
   padding: clamp(7px, 1.75vw, 24px);
 }
 .folio-notes.notes-home.study-paper-surface {
   --folio-canvas: var(--study-glass);
   --folio-index: transparent;
-  background: var(--study-wash, var(--study-neutral));
+  background: transparent;
   min-height: min(72svh, 920px);
   padding: clamp(7px, 1.15vw, 14px);
 }
@@ -177,11 +177,10 @@
 .notes-subject-dock { padding-top: 7px; }
 .folio-notes.study-paper-surface .folio-notes-workspace {
   min-height: min(52svh, 650px);
-  border: 1px solid var(--study-line);
-  border-radius: clamp(13px, 2vw, 23px);
-  background: var(--study-glass);
+  width: min(100%, 1220px);
+  margin-inline: auto;
+  background: transparent;
 }
-.folio-notes.study-paper-surface:not([data-subject=all]) .folio-notes-workspace { background: #ffffff51; }
 .folio-notes.study-paper-surface .folio-note-index {
   border-color: var(--study-line);
   border-radius: inherit;
@@ -196,11 +195,6 @@
 }
 .folio-notes.study-paper-surface .folio-preview-note,
 .folio-notes.study-paper-surface .folio-return-note { border-radius: 999px; }
-.note-studio[data-note-subject]:not([data-note-subject=all]) > .note-strip {
-  background: color-mix(in srgb, var(--study-wash) 57%, var(--panel-strong));
-  --note-accent: var(--foreground);
-  --note-tint: var(--panel-strong);
-}
 @media (max-width:720px) {
   .folio-notes.study-paper-surface .page-heading { border-radius: 20px; }
   .folio-notes.study-paper-surface .page-heading .study-clear { margin-inline-start: auto; }

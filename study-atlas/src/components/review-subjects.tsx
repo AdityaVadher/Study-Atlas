@@ -1,13 +1,5 @@
 import Image from "next/image";
-import type { CSSProperties } from "react";
 import { allStudySubjects, type StudySubject } from "@/lib/study-subjects";
-
-export function studyPaperStyle(subject?: StudySubject): CSSProperties {
-  return {
-    "--study-wash": subject?.wash ?? "var(--study-neutral)",
-    "--study-art": `url(/recall/${subject?.icon ?? "book-open"}.webp)`,
-  } as CSSProperties;
-}
 
 export function SubjectReset({ selected, clear, disabled = false }: { selected?: StudySubject; clear: () => void; disabled?: boolean }) {
   return selected

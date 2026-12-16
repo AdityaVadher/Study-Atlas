@@ -11,7 +11,6 @@ import type { FolderRecord } from "@/lib/types";
 import { rememberNote } from "./reading-position";
 import { ReaderUpload, requestReader } from "./reader-controls";
 import { allStudySubjects, noteSubjectHref, type StudySubject } from "@/lib/study-subjects";
-import { studyPaperStyle } from "./review-subjects";
 
 export type NoteFile = {
   id: string;
@@ -237,7 +236,7 @@ export function NotesLibrary({ owner, admin, files, folders, subjects, children 
   }
 
   return (
-    <div className="note-studio" data-note-subject={activeSubject?.key ?? allStudySubjects} style={studyPaperStyle(activeSubject)}>
+    <div className="note-studio" data-note-subject={activeSubject?.key ?? allStudySubjects} data-paper-palette={activeSubject?.icon}>
       <div className="note-strip">
         <Link className="note-exit" href={scopeHref(folderUrl(current?.folderId))} prefetch={false}
           aria-label="Back to notes" aria-description={folderPath(current?.folderId ?? null).reverse().map((f) => f.name).join(" / ") || "My folders"}

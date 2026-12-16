@@ -2,7 +2,7 @@
 .atlas-header.folio-header {
   position: relative;
   z-index: 42;
-  padding: clamp(7px, 1.4vw, 16px) clamp(8px, 2.4vw, 34px) 0;
+  padding: clamp(7px, 1.4vw, 16px) clamp(6px, 1vw, 16px) 0;
   border: 0;
   background: transparent;
 }
@@ -18,13 +18,12 @@
   grid-template: "brand pages tools" auto / minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   gap: 6px;
-  max-width: 1380px;
   min-width: 0;
   min-height: 59px;
   padding: 4px 9px 4px clamp(10px, 1.8vw, 22px);
-  border: 1px solid var(--border-soft);
+  border: 1px solid var(--folio-bar-line, var(--border-soft));
   border-radius: 999px;
-  background: color-mix(in srgb, var(--panel) 84%, transparent);
+  background: var(--folio-bar-glass, color-mix(in srgb, var(--panel) 84%, transparent));
   box-shadow: 0 8px 24px -21px #221f1b52;
   font-family: RecallSans, system-ui, sans-serif;
   backdrop-filter: blur(12px);

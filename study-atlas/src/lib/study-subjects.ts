@@ -1,15 +1,15 @@
 /** Presentation and matching only. Unknown notes/tasks stay in All subjects. */
 const papers = [
-  { key: "afm", code: "AFM", name: "Advanced Financial Management", icon: "chart-line-up", wash: "#ffe6b7", aliases: ["afm", "advanced financial management"] },
-  { key: "fr", code: "FR", name: "Financial Reporting", icon: "book-open", wash: "#ccddff", aliases: ["fr", "financial reporting"] },
-  { key: "audit", code: "Audit", name: "Advanced Auditing, Assurance and Professional Ethics", icon: "magnifying-glass", wash: "#eedbfd", aliases: ["audit", "auditing", "advanced auditing", "advanced auditing, assurance and professional ethics"] },
-  { key: "dt", code: "DT", name: "Direct Tax Laws and International Taxation", icon: "scales", wash: "#d9efcc", aliases: ["dt", "direct tax", "direct tax laws", "direct tax laws and international taxation"] },
-  { key: "idt", code: "IDT", name: "Indirect Tax Laws", icon: "receipt", wash: "#ffe4df", aliases: ["idt", "indirect tax", "indirect tax laws"] },
-  { key: "ibs", code: "IBS", name: "Integrated Business Solutions", icon: "briefcase", wash: "#fff6cb", aliases: ["ibs", "integrated business solutions"] },
+  { key: "afm", code: "AFM", name: "Advanced Financial Management", icon: "chart-line-up", aliases: ["afm", "advanced financial management"] },
+  { key: "fr", code: "FR", name: "Financial Reporting", icon: "book-open", aliases: ["fr", "financial reporting"] },
+  { key: "audit", code: "Audit", name: "Advanced Auditing, Assurance and Professional Ethics", icon: "magnifying-glass", aliases: ["audit", "auditing", "advanced auditing", "advanced auditing, assurance and professional ethics"] },
+  { key: "dt", code: "DT", name: "Direct Tax Laws and International Taxation", icon: "scales", aliases: ["dt", "direct tax", "direct tax laws", "direct tax laws and international taxation"] },
+  { key: "idt", code: "IDT", name: "Indirect Tax Laws", icon: "receipt", aliases: ["idt", "indirect tax", "indirect tax laws"] },
+  { key: "ibs", code: "IBS", name: "Integrated Business Solutions", icon: "briefcase", aliases: ["ibs", "integrated business solutions"] },
 ] as const;
 
 export const allStudySubjects = "all";
-export type StudySubject = { key: string; code: string; name: string; icon: string; wash: string };
+export type StudySubject = { key: string; code: string; name: string; icon: string };
 const clean = (value: string) => value.trim().replace(/\s+/g, " ").toLowerCase();
 
 export function studySubjectKey(label: string) {

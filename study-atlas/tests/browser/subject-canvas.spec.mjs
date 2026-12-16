@@ -9,6 +9,21 @@ const subjectRack = page => page.getByRole("group", { name: "Switch subject" });
 const subject = (page, name) => subjectRack(page).getByRole("button", { name: new RegExp("^" + name) });
 const clear = page => page.getByRole("button", { name: "Show all subjects" });
 const canvas = page => page.locator("#atlas-main .study-paper-surface").first();
+const viewportPaper = (page, target = ".atlas-desk") => page.locator(target).evaluate(el => {
+  const paper = getComputedStyle(el, "::before");
+  return {
+    fill: paper.backgroundColor, image: paper.backgroundImage, position: paper.position,
+    insets: [paper.top, paper.right, paper.bottom, paper.left],
+    width: parseFloat(paper.width), pageWidth: document.documentElement.clientWidth,
+    height: parseFloat(paper.height), pageHeight: window.innerHeight
+  };
+});
+async function expectViewportPaper(page, fill, art = "book-open", target) {
+  await expect.poll(async () => {
+    const p = await viewportPaper(page, target);
+    return [p.fill, p.image.includes(art + ".webp"), p.position, ...p.insets, p.width >= p.pageWidth, p.height >= p.pageHeight];
+  }).toEqual([fill, true, "fixed", "0px", "0px", "0px", "0px", true, true]);
+}
 
 async function capture(page, name) {
   const dir = process.env.ATLAS_SUBJECT_CAPTURES;
@@ -36,18 +51,19 @@ test("Flashcards opens neutral, then subject art and the real queue change toget
   await page.goto("/study/flashcards");
   await expect(canvas(page)).toHaveAttribute("data-subject", "all");
   await expect(subjectRack(page).getByRole("button", { pressed: true })).toHaveCount(0);
-  await expect(canvas(page)).toHaveCSS("background-color", "rgb(244, 244, 242)");
+  await expectViewportPaper(page, "rgb(248, 248, 247)");
   await capture(page, "01-flashcards-neutral");
   await subject(page, "FR").click();
-  await expect(canvas(page)).toHaveCSS("background-color", "rgb(204, 221, 255)");
+  await expectViewportPaper(page, "rgb(204, 221, 255)");
+  await expect(canvas(page)).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expect(page.locator("#study-question")).toContainText("recoverable amount");
   await capture(page, "02-flashcards-fr");
   await subject(page, "Audit").click();
-  await expect(canvas(page)).toHaveCSS("background-color", "rgb(238, 219, 253)");
+  await expectViewportPaper(page, "rgb(238, 219, 253)", "magnifying-glass");
   await expect(page.locator("#study-question")).toContainText("test of controls");
   await clear(page).click();
   await expect(canvas(page)).toHaveAttribute("data-subject", "all");
-  await expect(canvas(page)).toHaveCSS("background-color", "rgb(244, 244, 242)");
+  await expectViewportPaper(page, "rgb(248, 248, 247)");
 });
 
 test("Notes uses actual material/folder labels; untagged notes stay visible in All", async ({ page }) => {
@@ -72,6 +88,8 @@ test("Notes uses actual material/folder labels; untagged notes stay visible in A
   await page.getByRole("link", { name: "Audit sampling", exact: true }).click();
   await expect(page).toHaveURL(/\?page=2&subject=audit$/);
   await expect(page.locator(".note-studio")).toHaveAttribute("data-note-subject", "audit");
+  await expectViewportPaper(page, "rgb(238, 219, 253)", "magnifying-glass", ".note-studio");
+  await expect(subjectRack(page)).toHaveCount(0);
   await page.getByRole("link", { name: "Back to notes", exact: true }).click();
   await expect(canvas(page)).toHaveAttribute("data-subject", "audit");
   await clear(page).click();
@@ -86,7 +104,8 @@ test("Focus scopes the task picker and leaves a running or paused clock on its t
   await capture(page, "05-focus-neutral");
   await subject(page, "FR").click();
   await expect(page.getByRole("heading", { name: "Financial Reporting", exact: true })).toBeVisible();
-  await expect(canvas(page)).toHaveCSS("background-color", "rgb(204, 221, 255)");
+  await expectViewportPaper(page, "rgb(204, 221, 255)");
+  await expect(canvas(page)).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await capture(page, "06-focus-fr");
   await page.getByRole("button", { name: "Change task" }).click();
   await expect(page.getByRole("button", { name: /FR: finish/ })).toBeVisible();
@@ -117,6 +136,7 @@ test("other pages have no subject panel; three study pages fit a narrow phone", 
     await page.goto(path);
     await expect(subjectRack(page)).toHaveCount(0);
     await expect(canvas(page)).toHaveCount(0);
+    await expectViewportPaper(page, "rgb(248, 248, 247)");
   }
   await page.setViewportSize({ width: 320, height: 700 });
   for (const path of ["/study/flashcards", "/study/focus", "/study/notes"]) {
@@ -127,6 +147,7 @@ test("other pages have no subject panel; three study pages fit a narrow phone", 
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
     await subject(page, "FR").click();
     await expect(canvas(page)).toHaveAttribute("data-subject", "fr");
+    await expectViewportPaper(page, "rgb(204, 221, 255)");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
     if (path.endsWith("/notes")) await capture(page, "07-notes-phone");
   }
