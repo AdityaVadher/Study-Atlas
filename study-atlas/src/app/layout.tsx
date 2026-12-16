@@ -9,6 +9,7 @@ import { AppAnalytics } from "@/components/app-analytics";
 import { CookieConsent } from "@/components/cookie-consent";
 import { WebVitalsReporter } from "@/components/web-vitals-reporter";
 import { absoluteUrl, siteUrl } from "@/lib/site";
+import { isFolioPreview } from "@/lib/folio-preview";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
@@ -89,10 +90,12 @@ export default async function RootLayout({
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
         />
         {children}
-        <FocusSync />
-        <AppAnalytics />
-        <WebVitalsReporter />
-        <CookieConsent />
+        {!isFolioPreview() && <>
+          <FocusSync />
+          <AppAnalytics />
+          <WebVitalsReporter />
+          <CookieConsent />
+        </>}
       </body>
     </html>
   );

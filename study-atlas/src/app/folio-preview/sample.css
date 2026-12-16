@@ -1,0 +1,25 @@
+.folio-sample .folio-top { grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); }
+.folio-sample .sample-destination { display:inline-flex; align-items:center; justify-content:center; min-height:44px; padding:0 clamp(9px,1.15vw,16px); border-radius:999px; font:625 clamp(13px,1.16vw,15px)/1 RecallSans,sans-serif; }
+.folio-sample .sample-destination[aria-current=page] { background: var(--panel-strong); }
+.sample-label { grid-area:tools; justify-self:end; padding-inline:12px; font:600 12px RecallSans,sans-serif; }
+.sample-today,.sample-month { width:min(100%,820px); margin-inline:auto; }
+.sample-today { margin-top:20px; }
+.sample-agenda { max-width:33rem; }
+.sample-agenda button { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:14px; width:100%; text-align:left; padding:16px 9px; border-bottom:1px solid var(--border-soft); }
+.sample-agenda button small,.sample-agenda button strong { display:block; }
+.sample-agenda button small { color:var(--muted); }
+.sample-agenda button:hover { background:var(--panel-strong); }
+.sample-month h2 { font:530 1.4rem RecallSerif,Georgia,serif; margin:14px 0; }
+.sample-month-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px; text-align:center; }
+.sample-month-grid button { min-height:44px; border-radius:999px; }
+.sample-month-grid button[aria-pressed=true] { background:var(--panel-strong); }
+.sample-month > p { margin-top:12px; }
+.sample-add { flex:none; width:44px; height:44px; border-radius:50%; color:#fff; background:#1b1919; font-size:22px; }
+.sample-document { margin-top:24px; padding:28px 20px; background:var(--panel-strong); border:1px solid var(--study-line); border-radius:8px; }
+.sample-document h3 { font:530 1.6rem RecallSerif, Georgia, serif; margin-block:8px; }
+.sample-footer { padding-inline:24px; }
+.sample-full { width:min(38rem, calc(100% - 28px)); }
+@media (max-width:660px) {
+  .folio-sample .folio-top { grid-template: "brand tools" auto "pages pages" auto / minmax(0,1fr) auto; }
+  .folio-sample .sample-destination { flex:1 0 auto; padding-inline:5px; font-size:clamp(11px,3.25vw,14px); }
+}
