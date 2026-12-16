@@ -362,11 +362,6 @@ export function PomodoroTimer({
           <ArrowRight size={16} aria-hidden />
         </Link>
       )}
-      {subjectOptions.length > 0 && (
-        <div className="focus-subject-dock" title={scopeLocked ? "Finish this session to change subjects" : undefined}>
-          <ReviewSubjects subjects={subjectOptions} selected={scope} onSelect={switchSubject} disabled={scopeLocked} />
-        </div>
-      )}
       {!result && (
         <div className="focus-setup">
           <p className="text-sm font-medium">
@@ -439,6 +434,11 @@ export function PomodoroTimer({
               <button className="tool">Apply duration</button>
             </form>
           )}
+        </div>
+      )}
+      {subjectOptions.length > 0 && (
+        <div className="focus-subject-dock subject-bottom-dock" title={scopeLocked ? "Finish this session to change subjects" : undefined}>
+          <ReviewSubjects subjects={subjectOptions} selected={scope} onSelect={switchSubject} disabled={scopeLocked} />
         </div>
       )}
     </section>

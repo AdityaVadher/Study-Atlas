@@ -181,3 +181,19 @@ html[data-theme=dark] .study-paper-surface[data-subject=all] .recall-subjects im
   .recall-paper.study-paper-surface .recall-subjects { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-self: stretch; align-content: center; padding: 0; }
   .recall-paper.study-paper-surface .recall-subjects button { max-width: none; }
 }
+
+.study-paper-surface .subject-bottom-dock {
+  width: min(100%, 565px);
+  margin-inline: auto;
+  margin-block-start: 9px;
+  padding: 1px 4px 2px;
+}
+.study-paper-surface .subject-bottom-dock .recall-subjects { padding-bottom: 3px; }
+.study-focus-paper { display: flex; flex-direction: column; }
+.study-focus-paper .subject-bottom-dock { margin-block-start: auto; }
+.folio-notes.study-paper-surface .subject-bottom-dock {
+  border: 1px solid var(--study-line);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--study-wash) 79%, transparent);
+  backdrop-filter: blur(13px);
+}

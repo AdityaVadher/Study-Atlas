@@ -566,26 +566,27 @@ test("central navigation exposes Home without competing with Back to notes", asy
     await page.setViewportSize({width,height:840});
     await expect(exit).toBeInViewport({ratio:1});
     await page.getByRole("button",{name:"Study Atlas navigation"}).click();
-    await expect(nav.getByRole("link")).toHaveCount(9);
+    await expect(nav.getByRole("link")).toHaveCount(5);
     await expect(nav.getByRole("link").first()).toHaveText("Calendar");
     await expect(nav.locator("[aria-current]")).toHaveText("Notes");
     await expect(nav.locator("[aria-current]")).toBeInViewport();
     await expect(page.getByRole("navigation",{name:"Section navigation"})).toHaveCount(0);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
-    if (width >= 800) await expect(nav.getByRole("button",{name:"Later destinations"})).toBeHidden();
-    if (width === 390) {
-      await nav.getByRole("button",{name:"Later destinations"}).click();
-      await expect.poll(()=>nav.locator(".atlas-links").evaluate(n=>n.scrollLeft)).toBeGreaterThan(100);
-    }
+    await nav.getByRole("button", { name: "More destinations" }).click();
+    await expect(nav.getByRole("link")).toHaveCount(9);
+    await expect(nav.getByRole("link", { name: "Today", exact: true })).toBeInViewport();
+    await page.keyboard.press("Escape");
+    await expect(nav.getByRole("button", { name: "More destinations" })).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(nav).toBeHidden();
   }
   await page.getByRole("button",{name:"Study Atlas navigation"}).click();
-  await nav.getByRole("link", { name: "Home", exact: true }).click();
+  await nav.getByRole("button", { name: "More destinations" }).click();
+  await nav.getByRole("link", { name: "Today", exact: true }).click();
   await expect(page).toHaveURL(baseURL + "/", {timeout:15000});
-  await expect(nav.locator("[aria-current]")).toHaveText("Home");
-  await nav.getByRole("link",{name:"Flashcards"}).click();
-  await expect(nav.locator("[aria-current]")).toHaveText("Flashcards",{timeout:15000});
+  await expect(nav.getByRole("button", { name: /More destinations, current page: Home/ })).toBeVisible();
+  await nav.getByRole("link",{name:"Cards",exact:true}).click();
+  await expect(nav.locator("[aria-current]")).toHaveText("Cards",{timeout:15000});
   await expect(page.getByRole("navigation",{name:"Section navigation"})).toHaveCount(0);
   await expect(nav.getByRole("link",{name:"Past Year Mapping"})).toHaveCount(0);
   for (const route of ["/course-track/mapping", "/study/past-papers"]) {
@@ -616,8 +617,10 @@ test("Profile settings save targets and device preferences and apply them in Not
   await expect(page.getByRole("spinbutton",{name:/Daily focus/})).toHaveValue("75");
   await expect(page.getByRole("switch",{name:"Show idle focus timer"})).not.toBeChecked();
   const nav = page.getByRole("navigation",{name:"Primary navigation"});
-  await expect(nav.getByRole("link").nth(1)).toHaveText("Notes");
+  await expect(nav.getByRole("link").first()).toHaveText("Notes");
+  await nav.getByRole("button", { name: "More destinations" }).click();
   await expect(nav.getByRole("link")).toHaveCount(9);
+  await page.keyboard.press("Escape");
   await button("Ivory").click();
   await expect(page.locator("html")).not.toHaveAttribute("data-theme","dark");
   await page.goto("/study/notes/"+pdfId);
@@ -756,7 +759,7 @@ test("Short pages anchor the footer and Library search has no focus box", async 
     Math.abs(element.getBoundingClientRect().bottom - window.innerHeight) <= 1);
   await expect.poll(atBottom).toBe(true);
   const search = page.getByRole("searchbox",{name:"Search study materials"});
-  await search.click();
+  await page.getByRole("button", { name: "Open Library search" }).click();
   await expect(search).toBeFocused();
   await expect(search).toHaveCSS("outline-style","none");
   await expect.poll(atBottom).toBe(true);
@@ -889,7 +892,16 @@ test("workspace navigation keeps focus visible and shortcuts out of typed search
     await expect(link).toBeFocused();
     await expect(link).toBeInViewport({ratio:1});
   }
+  await expect(links.last()).toHaveText("Cards");
+  await page.keyboard.press("Tab");
+  const more = nav.getByRole("button", { name: "More destinations" });
+  await expect(more).toBeFocused();
+  await page.keyboard.press("Enter");
   await expect(links.last()).toHaveText("Ask AI");
+  await page.keyboard.press("Tab");
+  await expect(nav.getByRole("link", { name: "Library", exact: true })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(more).toBeFocused();
   const toggle = page.getByRole("button",{name:"Open Library search"});
   await toggle.click();
   await expect(search).toBeFocused();

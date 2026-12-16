@@ -12,9 +12,12 @@ test("Study Atlas • Close the Chrome window to end your local review", async (
   await page.goto("/");
   await expect(page.getByRole("link", { name: /Continue studying.*Audit sampling/ })).toBeVisible();
   if (headless) {
-    await page.getByRole("link", { name: "Flashcards", exact: true }).first().click({ timeout: 8000 });
+    await page.getByRole("link", { name: "Cards", exact: true }).first().click({ timeout: 8000 });
     const subjects = page.getByRole("group", { name: "Switch subject" });
     await expect(subjects.getByRole("button")).toHaveCount(6);
+    await page.getByRole("button", { name: "More destinations" }).click();
+    await expect(page.getByRole("link", { name: "Course Track", exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
     await expect(page.locator(".recall-paper")).toHaveAttribute("data-subject", "all");
     await subjects.getByRole("button", { name: /^AFM/ }).click();
     const deck = page.getByRole("combobox", { name: "Chapter / deck" });

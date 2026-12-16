@@ -217,9 +217,6 @@ export function NotesHome({
           notes
         />
       </header>
-      <div className="notes-subject-dock">
-        <ReviewSubjects subjects={subjects} selected={scope} onSelect={selectSubject} />
-      </div>
       {creating && (
         <form
           className="flex flex-wrap gap-2"
@@ -466,6 +463,9 @@ export function NotesHome({
               </Link>
             )}
         </aside>
+      </div>
+      <div className="notes-subject-dock subject-bottom-dock">
+        <ReviewSubjects subjects={subjects} selected={scope} onSelect={selectSubject} />
       </div>
     </div>
   );

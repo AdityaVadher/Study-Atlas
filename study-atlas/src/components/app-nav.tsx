@@ -7,7 +7,7 @@ import {
   ArrowUp,
   CalendarRange, GraduationCap,
   House, ChartColumn,
-  Brain, NotebookTabs, TimerReset, FolderOpen, ChevronLeft, ChevronRight,
+  Brain, NotebookTabs, TimerReset, FolderOpen, ChevronDown,
   WandSparkles,
   type LucideIcon,
 } from "lucide-react";
@@ -37,8 +37,11 @@ export const navItems: NavItem[] = [
   { id: "ai-studio", href: "/ai-studio", label: "Ask AI", icon: WandSparkles },
 ];
 
+const topCount = 5;
+const defaultNavOrder = ["home", "notes", "calendar", "focus", "flashcards", "library", "course-track", "analysis", "ai-studio"];
+
 function readNavOrder() {
-  if (typeof window === "undefined") return navItems.map((item) => item.id);
+  if (typeof window === "undefined") return defaultNavOrder;
 
   try {
     const parsed = JSON.parse(window.localStorage.getItem(NAV_ORDER_KEY) ?? "[]") as string[];
@@ -50,10 +53,10 @@ function readNavOrder() {
       return [id];
     });
     const saved = [...new Set(expanded.filter(id => known.has(id)))];
-    const missing = navItems.map((item) => item.id).filter((id) => !saved.includes(id));
+    const missing = defaultNavOrder.filter((id) => !saved.includes(id));
     return [...saved, ...missing];
   } catch {
-    return navItems.map((item) => item.id);
+    return defaultNavOrder;
   }
 }
 
@@ -65,7 +68,7 @@ export function saveNavOrder(order: string[]) {
 }
 
 export function useOrderedNavItems() {
-  const [order, setOrder] = useState(() => navItems.map((item) => item.id));
+  const [order, setOrder] = useState(defaultNavOrder);
 
   useEffect(() => {
     const sync = () => setOrder(readNavOrder());
@@ -90,68 +93,64 @@ function isActivePath(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-// Leave room for the edge fades and focus ring without scrolling the page.
-function revealDestination(row: HTMLElement, link: HTMLElement) {
-  const left = link.offsetLeft - row.scrollLeft;
-  if (row.clientWidth && (left < 20 || left + link.offsetWidth > row.clientWidth - 20)) {
-    row.scrollLeft = link.offsetLeft + (link.offsetWidth - row.clientWidth) / 2;
-  }
-}
-
 export function AppNav() {
   const pathname = usePathname();
   const items = useOrderedNavItems();
-  const strip = useRef<HTMLDivElement>(null);
-  const [edges, setEdges] = useState({ left: false, right: false });
+  const disclosure = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  const primary = items.slice(0, topCount);
+  const secondary = items.slice(topCount);
   const active = items.filter(item => isActivePath(pathname, item.href))
-    .sort((a,b) => b.href.length - a.href.length)[0];
+    .sort((a, b) => b.href.length - a.href.length)[0];
+  const fromMore = active && secondary.some(item => item.id === active.id);
 
   useEffect(() => {
-    const row = strip.current!;
-    function measure() {
-      setEdges({ left: row.scrollLeft > 1, right: row.scrollWidth - row.clientWidth - row.scrollLeft > 1 });
+    if (!open) return;
+    function closeOutside(event: PointerEvent) {
+      if (event.target instanceof Node && !disclosure.current?.contains(event.target)) setOpen(false);
     }
-    function reveal() {
-      const link = row.querySelector<HTMLElement>("a:focus-visible") ??
-        row.querySelector<HTMLElement>("a[aria-current]");
-      if (link) revealDestination(row, link);
-      measure();
-    }
-    const resize = new ResizeObserver(reveal);
-    resize.observe(row);
-    row.addEventListener("scroll", measure);
-    reveal();
-    return () => {
-      resize.disconnect();
-      row.removeEventListener("scroll", measure);
-    };
-  }, [active, items]);
+    document.addEventListener("pointerdown", closeOutside);
+    return () => document.removeEventListener("pointerdown", closeOutside);
+  }, [open]);
 
-  function scroll(direction: number) {
-    const row = strip.current!;
-    row.scrollBy({ left: direction * row.clientWidth * .8 });
+  function link({ id, href, label, icon: Icon }: NavItem, extra = false) {
+    const text = id === "home" ? "Today" : id === "flashcards" && !extra ? "Cards" : label;
+    return <Link key={id} data-page={id} href={href} title={id === "home" ? "Today’s study plan" : label}
+      aria-current={active?.id === id ? "page" : undefined}
+      className="no-control-motion"
+      onClick={() => {
+        setOpen(false);
+        trackStudyAtlasEvent("navigation_click", { section: id, variant: extra ? "more" : "top" });
+      }}>
+      {extra && <Icon size={17} aria-hidden />}
+      <span>{text}</span>
+    </Link>;
   }
   return (
     <nav className="atlas-nav" aria-label="Primary navigation">
-      <button type="button" aria-label="Earlier destinations" disabled={!edges.left}
-        onClick={() => scroll(-1)}><ChevronLeft size={18}/></button>
-      <div ref={strip} className="atlas-links">
-        {items.map(({ id, href, label, icon: Icon }) => (
-          <Link key={id} data-page={id} href={href} aria-current={active?.id === id ? "page" : undefined}
-            onFocus={(event) => {
-              if (strip.current && event.currentTarget.matches(":focus-visible")) {
-                revealDestination(strip.current, event.currentTarget);
-              }
-            }}
-            onClick={() => trackStudyAtlasEvent("navigation_click", { section: id, variant: "top" })}
-            className="no-control-motion flex min-h-11 shrink-0 items-center justify-center gap-2 px-3 text-sm font-semibold transition-colors">
-            <Icon size={17} aria-hidden />
-            {label}
-          </Link>
-        ))}
+      <div className="atlas-links">{primary.map(item => link(item))}</div>
+      <div className="folio-more" ref={disclosure}
+        onBlur={event => {
+          if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+        }}
+        onKeyDown={event => {
+          if (!open || event.key !== "Escape") return;
+          event.preventDefault();
+          event.stopPropagation();
+          setOpen(false);
+          trigger.current?.focus();
+        }}>
+        <button type="button" className="folio-more-trigger" ref={trigger}
+          aria-label={fromMore ? "More destinations, current page: " + active.label : "More destinations"}
+          aria-expanded={open} aria-controls="folio-more-destinations" data-active={Boolean(fromMore)}
+          onClick={() => setOpen(value => !value)}>
+          More <ChevronDown size={13} aria-hidden />
+        </button>
+        <div id="folio-more-destinations" className="folio-more-panel" hidden={!open}>
+          {secondary.map(item => link(item, true))}
+        </div>
       </div>
-      <button type="button" aria-label="Later destinations" disabled={!edges.right}
-        onClick={() => scroll(1)}><ChevronRight size={18}/></button>
     </nav>
   );
 }
@@ -170,11 +169,12 @@ export function NavOrderManager() {
   }
 
   function reset() {
-    saveNavOrder(navItems.map((item) => item.id));
+    saveNavOrder(defaultNavOrder);
   }
 
   return (
     <div className="order-list">
+      <p className="subtle">The first five destinations are in the top bar. The rest are under More.</p>
       {orderedItems.map((item, index) => {
         const Icon = item.icon;
         return (

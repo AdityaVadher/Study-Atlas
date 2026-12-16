@@ -4,7 +4,7 @@ import { mkdir } from "node:fs/promises";
 
 const captures = process.env.ATLAS_EDITORIAL_CAPTURES;
 
-test("Study Desk adapts its rail, agenda, and Notes index across viewports", async ({ page, context, request, baseURL }) => {
+test("Study Atlas keeps the page bar over the agenda and Notes index across viewports", async ({ page, context, request, baseURL }) => {
   await request.post(fixtureURL + "/reset?resume=reader&cards=1&course=1");
   await context.addCookies([{ name: "study_atlas_supabase_access", value: "student-fixture", url: baseURL }]);
   await page.setViewportSize({ width: 1366, height: 900 });
@@ -37,8 +37,10 @@ test("Study Desk adapts its rail, agenda, and Notes index across viewports", asy
   await page.keyboard.press("Tab");
   await expect(actions.getByRole("link", { name: /Review 1 card/ })).toBeFocused();
   await expect(page.getByText("Page 2", { exact: true })).toBeVisible();
-  await expect(page.getByRole("banner")).toHaveCSS("position", "sticky");
-  await expect(page.getByRole("main")).toHaveCSS("grid-column-start", "2");
+  const bar = await page.getByRole("banner").boundingBox();
+  const main = await page.getByRole("main").boundingBox();
+  expect(bar.y + bar.height).toBeLessThanOrEqual(main.y + 1);
+  await expect(page.getByRole("navigation", { name: "Primary navigation" }).getByRole("link", { name: "Today" })).toBeVisible();
   await visit("/study/notes", "Notes");
   await expect(page.getByRole("button", { name: "List view" })).toHaveAttribute("aria-pressed", "true");
   await capture("2-study-atlas-notes");

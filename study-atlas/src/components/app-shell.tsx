@@ -25,6 +25,8 @@ export function AppShell(props: {
 }) {
   const pathname = usePathname();
   const fullHeight = props.fullHeight && pathname !== "/study/notes";
+  const showGlobalTimer = !props.signedOut && !fullHeight && pathname !== "/study/focus" && pathname !== "/";
+  const timerAboveStudy = pathname === "/study/notes" || pathname === "/study/flashcards";
   const [searchOpen, setSearchOpen] = useState(false);
   const header = useRef<HTMLElement>(null);
   const searchToggle = useRef<HTMLButtonElement>(null);
@@ -65,13 +67,13 @@ export function AppShell(props: {
               e.currentTarget.querySelector<HTMLElement>("a[href='/']");
           (source?.getClientRects().length ? source : fallback)?.focus();
         }}
-        className={`atlas-header shrink-0 px-4 py-3 sm:px-6 lg:px-8 ${fullHeight ? "!py-1.5" : ""}`}
+        className={`atlas-header shrink-0 px-4 py-3 sm:px-6 lg:px-8 ${!props.signedOut ? "folio-header" : ""} ${fullHeight ? "!py-1.5" : ""}`}
       >
-        <div className={props.signedOut ? "mx-auto flex max-w-[1140px] items-center justify-between" : "mx-auto atlas-top max-w-[1800px]"}>
+        <div className={props.signedOut ? "mx-auto flex max-w-[1140px] items-center justify-between" : "mx-auto atlas-top folio-top"}>
           <Link
             href="/"
             prefetch
-            className="no-control-motion flex min-h-12 items-center gap-3"
+            className="folio-brand no-control-motion flex min-h-12 items-center gap-3"
           >
             <span
               aria-hidden="true"
@@ -89,14 +91,9 @@ export function AppShell(props: {
             </div>
           ) : (
             <>
-              <div className="min-w-0 max-w-full justify-self-center">
+              <div className="folio-pages">
                 <AppNav />
               </div>
-
-              <GlobalSearch
-                key={props.searchQuery ?? ""}
-                initialQuery={props.searchQuery}
-              />
 
               <div className="atlas-actions flex items-center gap-2">
                 <button
@@ -104,7 +101,7 @@ export function AppShell(props: {
                   ref={searchToggle}
                   aria-expanded={searchOpen}
                   aria-controls="library-search"
-                  className="mobile-search size-11 place-items-center rounded-full bg-white/48 dark:bg-white/8"
+                  className="folio-search-toggle size-11 place-items-center rounded-full"
                   aria-label={searchOpen ? "Hide Library search" : "Open Library search"}
                   onClick={() => (searchOpen ? setSearchOpen(false) : openSearch())}
                 >
@@ -122,10 +119,19 @@ export function AppShell(props: {
                   <UserCircle className="h-5 w-5" strokeWidth={2.35} />
                 </Link>
               </div>
+              <div className="folio-search-layer" hidden={!searchOpen}
+                onBlur={event => {
+                  if (event.relatedTarget !== searchToggle.current && !event.currentTarget.contains(event.relatedTarget)) {
+                    setSearchOpen(false);
+                  }
+                }}>
+                <GlobalSearch key={props.searchQuery ?? ""} initialQuery={props.searchQuery} />
+              </div>
             </>
           )}
         </div>
       </header>
+      {showGlobalTimer && timerAboveStudy && <MiniFocus hideIdle={pathname === "/study/flashcards"} />}
 
       {fullHeight ? (
         <main className="flex w-full min-h-0 flex-1 flex-col !pt-0">
@@ -144,7 +150,7 @@ export function AppShell(props: {
           <LegalFooter />
         </>
       )}
-      {!props.signedOut && !fullHeight && pathname !== "/study/focus" && pathname !== "/" && <MiniFocus hideIdle={pathname === "/account" || pathname === "/study/flashcards"} />}
+      {showGlobalTimer && !timerAboveStudy && <MiniFocus hideIdle={pathname === "/account"} />}
     </div>
   );
 }
