@@ -185,7 +185,7 @@ for (const [device, width, height, dark] of [
         : route.continue());
       await draw(page, mobile);
       await expect(page.locator("[data-ink-busy]").getByRole("status")).toHaveText(/Save pending/);
-      await page.getByRole("link", {name: "Exit Notes"}).click();
+      await page.getByRole("link", {name: "Back to notes"}).click();
       await expect(page.getByRole("heading", {name: "Ink sample", exact:true})).toBeVisible();
       const pdfTab = tabBar.getByRole("link", { name: "Existing PDF", exact: true });
       await expect(pdfTab).toBeVisible();
@@ -551,7 +551,7 @@ test("two fingers navigate without ink and a pen takes priority over palm contac
   await expect(strokes(page)).toHaveCount(2);
 });
 
-test("central navigation exposes every destination and Exit Notes opens Home", async ({page,context,request,baseURL}) => {
+test("central navigation exposes Home without competing with Back to notes", async ({page,context,request,baseURL}) => {
   await request.post(fixtureURL + "/reset");
   await signIn(context, baseURL);
   await page.addInitScript(() => {
@@ -560,7 +560,7 @@ test("central navigation exposes every destination and Exit Notes opens Home", a
   await page.goto("/study/notes/" + pdfId);
   await page.getByRole("button", { name: "Necessary only" }).click();
   await saved(page);
-  const exit = page.getByRole("link", {name:"Exit Notes"});
+  const exit = page.getByRole("link", {name:"Back to notes"});
   const nav = page.getByRole("navigation", {name:"Primary navigation"});
   for (const width of [360,390,800,1366,1728]) {
     await page.setViewportSize({width,height:840});
@@ -580,7 +580,8 @@ test("central navigation exposes every destination and Exit Notes opens Home", a
     await page.keyboard.press("Escape");
     await expect(nav).toBeHidden();
   }
-  await exit.click();
+  await page.getByRole("button",{name:"Study Atlas navigation"}).click();
+  await nav.getByRole("link", { name: "Home", exact: true }).click();
   await expect(page).toHaveURL(baseURL + "/", {timeout:15000});
   await expect(nav.locator("[aria-current]")).toHaveText("Home");
   await nav.getByRole("link",{name:"Flashcards"}).click();

@@ -664,7 +664,7 @@ function Page({
         <button
           hidden={fullHeight && pages === 1}
           aria-label="Previous"
-          title="Previous"
+          title="Previous page"
           className="tool"
           disabled={page === 1 || dirty || drawing}
           onClick={() => setPage(page - 1)}
@@ -674,6 +674,7 @@ function Page({
         <select
           hidden={fullHeight && pages === 1}
           aria-label="Page"
+          title={`Page ${page} of ${pages}`}
           disabled={dirty || drawing}
           value={page}
           onChange={(e) => setPage(Number(e.target.value))}
@@ -687,7 +688,7 @@ function Page({
         <button
           hidden={fullHeight && pages === 1}
           aria-label="Next"
-          title="Next"
+          title="Next page"
           className="tool"
           disabled={page === pages || dirty || drawing}
           onClick={() => setPage(page + 1)}
@@ -703,6 +704,7 @@ function Page({
         )}
         <select
           aria-label="Zoom"
+          title="Zoom level"
           disabled={drawing}
           value={zoom}
           onChange={(e) => setZoom(Number(e.target.value))}

@@ -97,9 +97,11 @@ export function PageMarks({
   if (failed) return <small>Device bookmarks unavailable</small>;
   return (
     <>
+      <span hidden id={"bookmark-scope-" + id}>Saved only on this device</span>
       <button
         className="tool"
-        title="Bookmark on this device"
+        title={marked ? "Remove bookmark from this device" : "Bookmark on this device"}
+        aria-describedby={"bookmark-scope-" + id}
         aria-label="Bookmark page"
         aria-pressed={marked}
         onClick={toggle}
@@ -109,6 +111,8 @@ export function PageMarks({
       {list.length > 0 && (
         <select
           aria-label="Bookmarks"
+          title="Bookmarks on this device"
+          aria-describedby={"bookmark-scope-" + id}
           className="tool"
           disabled={locked}
           value=""

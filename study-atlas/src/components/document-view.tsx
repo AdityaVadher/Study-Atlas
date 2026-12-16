@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 import { redirect, notFound } from "next/navigation";
 import { getCurrentAccountUser } from "@/lib/auth";
 import { visibleDocuments, paperProgress } from "@/lib/reader";
@@ -8,7 +10,7 @@ import { isNoteDocument, type Question } from "@/lib/reader-types";
 
 export type DocumentPageProps = {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ question?: string; page?: string }>;
+  searchParams: Promise<{ question?: string; page?: string; search?: string }>;
 };
 
 export async function DocumentView({
@@ -25,6 +27,7 @@ export async function DocumentView({
   if (error || !doc) notFound();
   const query = await searchParams;
   const q = doc.questions.find((q: Question) => q.label === query.question);
+  const search = typeof query.search === "string" ? query.search.trim() : "";
   const page = Number(query.page);
   const start =
     q?.page ??
@@ -33,8 +36,14 @@ export async function DocumentView({
   const done = paper && (await paperProgress(user.id, [doc])).done.has(id);
   const content = (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className={workspace ? "sr-only" : "headline break-words"}>{doc.title}</h1>
+      {!workspace && (
+        <Link className="tool ghost justify-self-start" prefetch={false}
+          href={search ? "/study/files?search=" + encodeURIComponent(search) : "/study/files"}>
+          <ArrowLeft size={17} /> {search ? "Back to results" : "Back to Library"}
+        </Link>
+      )}
+      <div className={workspace ? "flex flex-wrap items-center justify-between gap-2" : "page-heading"}>
+        <h1 className={workspace ? "sr-only" : "headline"}>{doc.title}</h1>
         {paper && <Completion id={id} done={done} />}
       </div>
       <Reader
@@ -54,7 +63,7 @@ export async function DocumentView({
   if (workspace) return content;
 
   return (
-    <AppShell title={doc.title} description="PDF reader">
+    <AppShell title={doc.title} description="PDF reader" searchQuery={search}>
       {content}
     </AppShell>
   );

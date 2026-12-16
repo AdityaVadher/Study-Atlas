@@ -182,7 +182,7 @@ export function NotesLibrary({ owner, admin, files, folders, children }: {
   function library() {
     return (
       <div className="note-tree grid content-start gap-2 p-3 text-sm">
-        <input type="search" aria-label="Search notes" placeholder="Search notes" value={search}
+        <input type="search" aria-label="Filter notes and folders" placeholder="Filter notes and folders" value={search}
           className="min-h-11 w-full rounded-lg border border-[color:var(--border-soft)] px-2"
           onChange={(event) => setSearch(event.target.value)} />
         <button type="button" aria-pressed={folderId === null} className="note-file font-semibold"
@@ -232,14 +232,13 @@ export function NotesLibrary({ owner, admin, files, folders, children }: {
   return (
     <div className="note-studio">
       <div className="note-strip">
-        <Link className="note-exit" href="/" aria-label="Exit Notes" title="Exit Notes and open Home">
+        <Link className="note-exit" href={folderUrl(current?.folderId)} prefetch={false}
+          aria-label="Back to notes" aria-description={folderPath(current?.folderId ?? null).reverse().map((f) => f.name).join(" / ") || "My folders"}
+          title={current?.folderId ? "Back to " + (folderById.get(current.folderId)?.name ?? "notes") : "Back to notes"}>
           <ArrowLeft size={17} aria-hidden />
-          <span>Exit<span className="max-sm:hidden"> Notes</span></span>
+          <span className="max-sm:hidden">Back to notes</span><span className="sm:hidden">Notes</span>
         </Link>
-        <Link className="note-icon note-home-link" prefetch={false} href={folderUrl(current?.folderId)} aria-label="Back to notes" title="Back to notes">
-          <Folder size={19} /><span className="max-lg:hidden">My notes</span>
-        </Link>
-        <button type="button" className="note-icon md:!hidden" aria-label="Folders"
+        <button type="button" className="note-icon md:!hidden" aria-label="Folders" title="Open folders"
           aria-haspopup="dialog" onClick={() => drawer.current?.showModal()}>
           <PanelLeft size={20} />
         </button>
@@ -265,10 +264,10 @@ export function NotesLibrary({ owner, admin, files, folders, children }: {
                     </Link>
                     {active ? (
                       <Link href={tabs[index - 1]?.path ?? tabs[index + 1]?.path ?? folderUrl(current?.folderId)}
-                        data-note-switch aria-label={closeLabel} className="grid size-11 place-items-center"
+                        data-note-switch aria-label={closeLabel} title={closeLabel} className="grid size-11 place-items-center"
                         onNavigate={close}><X size={16} /></Link>
                     ) : (
-                      <button type="button" aria-label={closeLabel} className="grid size-11 place-items-center"
+                      <button type="button" aria-label={closeLabel} title={closeLabel} className="grid size-11 place-items-center"
                         onClick={close}><X size={16} /></button>
                     )}
                   </div>
@@ -281,7 +280,7 @@ export function NotesLibrary({ owner, admin, files, folders, children }: {
         <MiniFocus inline />
         <ThemeToggle compact />
         <button type="button" className="note-icon" aria-label="Study Atlas navigation"
-          title="Study Atlas navigation" popoverTarget="atlas-navigation">
+          title="Home and other sections" popoverTarget="atlas-navigation">
           <Menu size={20} />
         </button>
       </div>
@@ -289,7 +288,7 @@ export function NotesLibrary({ owner, admin, files, folders, children }: {
         className="fixed inset-y-0 left-0 m-0 h-dvh max-h-none w-[min(22rem,90vw)] max-w-none border-r border-[color:var(--border-soft)] bg-[color:var(--panel)] text-[color:var(--foreground)] backdrop:bg-black/40">
         <div className="sticky top-0 z-10 flex items-center justify-between bg-[color:var(--panel)] px-2 pt-2">
           <h2 className="font-semibold">Folders</h2>
-          <button type="button" className="tool" aria-label="Close folders" onClick={() => drawer.current?.close()}><X size={17} /></button>
+          <button type="button" className="tool" aria-label="Close folders" title="Close folders" onClick={() => drawer.current?.close()}><X size={17} /></button>
         </div>
         {library()}
       </dialog>

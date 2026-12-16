@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
-export function LibraryActions({ materialId }: { materialId: string }) {
+export function LibraryActions({ materialId, title }: { materialId: string; title: string }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [isGeneratingNotes, setIsGeneratingNotes] = useState(false);
@@ -30,13 +30,13 @@ export function LibraryActions({ materialId }: { materialId: string }) {
   }
 
   function handleDelete() {
-    if (!window.confirm("Delete this material? Flashcards you filed under it will stay, unfiled.")) {
+    if (!window.confirm(`Delete “${title}”? Flashcards you filed under it will stay, unfiled.`)) {
       return;
     }
 
     setError(null);
-    startDeleting(() => {
-      void fetch(`/api/materials/${materialId}`, { method: "DELETE" })
+    startDeleting(async () => {
+      await fetch(`/api/materials/${materialId}`, { method: "DELETE" })
         .then(async (response) => {
           if (!response.ok) {
             const payload = (await response.json().catch(() => null)) as { error?: string } | null;
@@ -55,27 +55,29 @@ export function LibraryActions({ materialId }: { materialId: string }) {
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
-          disabled={isGenerating || isGeneratingNotes}
+          disabled={isGenerating || isGeneratingNotes || isDeleting}
           onClick={handleGenerateNotes}
-          className="rounded-full border border-[color:var(--border-soft)] px-4 py-2 text-xs font-semibold transition hover:border-[color:var(--accent)]"
+          aria-describedby={"material-" + materialId}
+          className="tool"
         >
-          {isGeneratingNotes ? "Generating notes..." : "Generate AI Notes"}
+          {isGeneratingNotes ? "Updating notes…" : "Regenerate AI notes"}
         </button>
         <button
           type="button"
-          disabled={isDeleting}
+          disabled={isGenerating || isGeneratingNotes || isDeleting}
           onClick={handleDelete}
-          className="rounded-full border border-rose-400/30 px-4 py-2 text-xs font-semibold text-rose-500 transition hover:bg-rose-500/10"
+          aria-describedby={"material-" + materialId}
+          className="tool ghost"
         >
-          {isDeleting ? "Deleting..." : "Delete Textbook"}
+          {isDeleting ? "Deleting…" : "Delete material"}
         </button>
       </div>
       {isGeneratingNotes ? (
         <p className="rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] px-3 py-2 text-xs text-[color:var(--muted)]">
-          Your connected LLM provider is building notes. They will appear in Notes and Summaries after generation finishes.
+          Updating your notebook in Notes.
         </p>
       ) : null}
-      {error ? <p className="text-xs leading-5 text-rose-500">{error}</p> : null}
+      {error ? <p role="alert" className="text-xs leading-5 text-rose-500">{error}</p> : null}
     </div>
   );
 }

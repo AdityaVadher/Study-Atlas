@@ -1,11 +1,14 @@
-import {Bookshelf} from "@/components/bookshelf";
-import {isAdminUser} from "@/lib/admin";
+import { Bookshelf } from "@/components/bookshelf";
+import { isAdminUser } from "@/lib/admin";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { AppShell } from "@/components/app-shell";
 import { LibraryActions } from "@/components/library-actions";
+import { ReaderUpload } from "@/components/reader-controls";
+import { documents } from "@/lib/reader";
+import { isNoteDocument } from "@/lib/reader-types";
 import { UploadForm } from "@/components/upload-form";
 import { getCurrentAccountUser } from "@/lib/auth";
 import { timed } from "@/lib/perf";
@@ -33,15 +36,19 @@ export default async function LibraryPage({
   }
 
   const { getCachedLibraryPageDataForUser } = await import("@/lib/materials");
-  const [data] = await Promise.all([
+  const [data, docs] = await Promise.all([
     timed("page.library.totalData", () => getCachedLibraryPageDataForUser(user.id)),
-
+    documents(user.id),
   ]);
-  const activeProvider =
-    data.llm.providers.find((provider) => provider.provider === data.llm.provider)?.label ?? "LLM";
   const search = (await searchParams)?.search;
   const query = (Array.isArray(search) ? search[0] : search)?.trim() ?? "";
   const searchQuery = query.toLowerCase();
+  const matches = searchQuery
+    ? docs.filter((doc) => [doc.title, doc.kind, ...doc.questions.map((q) => q.label)]
+        .join(" ").toLowerCase().includes(searchQuery))
+    : docs;
+  const papers = matches.filter((doc) => !isNoteDocument(doc.kind));
+  const notes = searchQuery ? matches.filter((doc) => isNoteDocument(doc.kind)) : [];
   const visibleMaterials = searchQuery
     ? data.materials.filter((material) =>
         [
@@ -66,56 +73,61 @@ export default async function LibraryPage({
     groupedMaterials.set(folderName, materials);
   }
 
+  const total = papers.length + notes.length + visibleMaterials.length;
   return (
-    <AppShell
-      title="Book database and exam intelligence."
-      description="Keep your source material in one place and let the app surface which topics deserve a second look."
-      searchQuery={query}
-      badge={data.llm.connected ? `${activeProvider} ready · ${data.llm.model}` : "Local mode"}
-    >
-      <Bookshelf userId={user.id} admin={isAdminUser(user)} query={query} />
-      <section className="min-w-0">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-xl font-semibold">{searchQuery ? "Search results" : "Study materials"} <small>{visibleMaterials.length}</small></h2>
-          {searchQuery ? (
-            <Link
-              href="/study/files"
-              className="no-control-motion inline-flex min-h-11 items-center rounded-full border border-[color:var(--border-strong)] px-4 py-2 text-sm font-bold"
-            >
-              Clear search
-            </Link>
-          ) : null}
+    <AppShell title="Library" description="Exam papers and study materials" searchQuery={query}>
+      <header className="page-heading">
+        <h1 className="headline">Library</h1>
+        {query && <Link href="/study/files" className="tool">Clear search</Link>}
+      </header>
+      {query ? (
+        <p role="status" className="text-sm [overflow-wrap:anywhere]">
+          {total ? `${total} ${total === 1 ? "result" : "results"} for “${query}”` :
+            `No results for “${query}”. Try a title, subject or question label.`}
+        </p>
+      ) : (
+        <div className="grid items-start gap-3 md:grid-cols-2">
+          <ReaderUpload admin={isAdminUser(user)} notes={false} owner={user.id} />
+          <details className="surface min-w-0" id="add-material">
+            <summary className="min-h-11 cursor-pointer font-semibold">
+              <span>Add material</span>
+              <small className="subtle block font-normal">Turn a file or pasted text into a notebook by subject.</small>
+            </summary>
+            <div className="mt-4"><UploadForm /></div>
+          </details>
         </div>
-        {!searchQuery && <details className="surface mt-3" id="add-material">
-          <summary className="font-semibold">Add material</summary>
-          <div className="mt-4"><UploadForm /></div>
-        </details>}
-        <div className="mt-5 grid grid-cols-1 gap-6">
-          {visibleMaterials.length === 0 ? (
-            <p className="rounded-[1.5rem] border border-dashed border-[color:var(--border-strong)] bg-[color:var(--panel)] p-4 text-sm text-[color:var(--muted)]">
-              {query
-                ? "No study materials match. Try a different title, subject, or keyword."
-                : "Add a textbook or question bank above."}
-            </p>
-          ) : null}
-          {Array.from(groupedMaterials).map(([folderName, materials]) => (
-            <div key={folderName} className="material-list">
-              <h3 className="mb-2 text-sm font-semibold">{folderName} · {materials.length}</h3>
-              {materials.map(material => (
-                <article key={material.id}>
-                  <div className="min-w-0">
-                    <strong>{material.title}</strong>
-                    <small className="block">{material.category} · {material.wordCount} words</small>
-                    {material.preview && <details className="mt-2 text-sm"><summary>Preview</summary><p>{material.preview}</p></details>}
-                  </div>
-                  <LibraryActions materialId={material.id}/>
-                </article>
-              ))}
-            </div>
-          ))}
-        </div>
-      </section>
-
+      )}
+      {!!papers.length && <Bookshelf userId={user.id} docs={papers} query={query} papers />}
+      {!!notes.length && <Bookshelf userId={user.id} docs={notes} query={query} />}
+      {!query && !papers.length && (
+        <p className="subtle">No exam papers yet. Add an exam PDF to read and mark up its pages.</p>
+      )}
+      {(!query || visibleMaterials.length > 0) && (
+        <section className="min-w-0" aria-labelledby="material-heading">
+          <h2 id="material-heading" className="text-xl font-semibold">Study materials <small>{visibleMaterials.length}</small></h2>
+          <div className="mt-3 grid grid-cols-1 gap-6">
+            {!visibleMaterials.length && <p className="subtle">No study materials yet. Add a chapter or a question bank to create your first notebook.</p>}
+            {Array.from(groupedMaterials).map(([folderName, materials]) => (
+              <div key={folderName} className="material-list [overflow-wrap:anywhere]">
+                <h3 className="mb-2 text-sm font-semibold">{folderName} · {materials.length}</h3>
+                {materials.map(material => (
+                  <article key={material.id}>
+                    <div className="min-w-0">
+                      <strong id={"material-" + material.id}>{material.title}</strong>
+                      <small className="block">
+                        {material.category.replaceAll("-", " ")}
+                        {material.wordCount > 0 && " · " + material.wordCount.toLocaleString("en-IN") + " words"}
+                      </small>
+                      {material.preview && <details className="mt-2 text-sm"><summary>Preview</summary><p>{material.preview}</p></details>}
+                    </div>
+                    <LibraryActions materialId={material.id} title={material.title} />
+                  </article>
+                ))}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
     </AppShell>
   );
 }

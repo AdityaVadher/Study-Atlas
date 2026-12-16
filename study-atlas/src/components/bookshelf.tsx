@@ -1,98 +1,89 @@
 import { ResumeNote } from "./reading-position";
 import Link from "next/link";
-import { documents, paperProgress, questionHref } from "@/lib/reader";
-import { isNoteDocument, solvedQuestion } from "@/lib/reader-types";
-import { Completion, ReaderUpload } from "./reader-controls";
+import { paperProgress, questionHref } from "@/lib/reader";
+import { type DocumentInfo, solvedQuestion } from "@/lib/reader-types";
+import { Completion } from "./reader-controls";
 
 export async function Bookshelf({
   userId,
-  admin,
-  query = "",
+  docs,
+  papers = false,
+  query,
 }: {
   userId: string;
-  admin: boolean;
-  query?: string;
+  docs: DocumentInfo[];
+  papers?: boolean;
+  query: string;
 }) {
-  const docs = (await documents(userId)).filter(
-    (doc) =>
-      (!isNoteDocument(doc.kind) || !!query) &&
-      [doc.title, doc.kind, ...doc.questions.map((q) => q.label)]
-        .join(" ")
-        .toLowerCase()
-        .includes(query.toLowerCase()),
-  );
-  const { done, solved } = await paperProgress(userId, docs);
+  const { done, solved } = await paperProgress(userId, papers ? docs : []);
+  const indexed = papers && docs.some((doc) => doc.questions.some((q) => q.cards.length));
+  const search = papers && query ? "search=" + encodeURIComponent(query) : "";
+  const heading = papers ? "paper-heading" : "notes-heading";
   return (
-    <>
-      <div>
-        <h1 className="headline">Library</h1>
-        {docs.length > 0 && <small className="subtle">A question counts after all linked cards earn Good or Easy.</small>}
+    <section className="min-w-0 grid gap-3" aria-labelledby={heading}>
+      <h2 id={heading} className="text-xl font-semibold">
+        {papers ? "Exam papers" : "Notes"} <small>{docs.length}</small>
+      </h2>
+      {indexed && <small className="subtle">A question counts as solved when all its linked cards earn Good or Easy.</small>}
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+        {docs.map((d) => {
+          const n = d.questions.filter((q) =>
+            solvedQuestion(q, solved),
+          ).length;
+          return (
+            <article key={d.id} className="surface grid min-w-0 grid-cols-1 content-start gap-3 [overflow-wrap:anywhere]">
+              <small>
+                {d.kind} · {d.pages} {d.pages === 1 ? "page" : "pages"} ·{" "}
+                {d.published ? "Official" : "Private"}
+              </small>
+              <h3>
+                <Link
+                  className="flex min-h-11 items-center"
+                  href={"/study/" + (papers ? "files" : "notes") + "/" + d.id + (search ? "?" + search : "")}
+                >
+                  {d.title} ↗
+                </Link>
+              </h3>
+              {!papers && (
+                <ResumeNote owner={userId} id={d.id} pages={d.pages} />
+              )}
+              {papers && (
+                <>
+                  {d.questions.length ? (
+                    <div>
+                      <progress
+                        aria-label="Questions solved"
+                        value={n}
+                        max={d.questions.length}
+                      />
+                      <small>
+                        {n} / {d.questions.length} indexed questions solved
+                        via cards
+                      </small>
+                      <details>
+                        <summary className="py-3">Question index</summary>
+                        {d.questions.map((q) => (
+                          <Link
+                            className="flex min-h-11 items-center text-accent"
+                            key={q.label}
+                            href={questionHref(d.id, q) + (search ? "&" + search : "")}
+                          >
+                            {solvedQuestion(q, solved) ? "✓ " : ""}
+                            {q.label} · p. {q.page} · {q.cards.length} {q.cards.length === 1 ? "card" : "cards"}
+                          </Link>
+                        ))}
+                      </details>
+                    </div>
+                  ) : (
+                    <small>No question map yet</small>
+                  )}
+                  <Completion id={d.id} done={done.has(d.id)} />
+                </>
+              )}
+            </article>
+          );
+        })}
       </div>
-      {!query && <ReaderUpload admin={admin} notes={false} />}
-      {!docs.length ? (
-        query && <p className="subtle">No matching PDFs.</p>
-      ) : (
-        <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {docs.map((d) => {
-            const paper = !isNoteDocument(d.kind);
-            const n = d.questions.filter((q) =>
-              solvedQuestion(q, solved),
-            ).length;
-            return (
-              <article key={d.id} className="surface grid content-start gap-3">
-                <small>
-                  {d.kind} · {d.pages} pages ·{" "}
-                  {d.published ? "Official" : "Private"}
-                </small>
-                <h2>
-                  <Link
-                    className="flex min-h-11 items-center"
-                    href={"/study/" + (paper ? "files" : "notes") + "/" + d.id}
-                  >
-                    {d.title} ↗
-                  </Link>
-                </h2>
-                {!paper && (
-                  <ResumeNote owner={userId} id={d.id} pages={d.pages} />
-                )}
-                {paper && (
-                  <>
-                    {d.questions.length ? (
-                      <div>
-                        <progress
-                          aria-label="Questions solved"
-                          value={n}
-                          max={d.questions.length}
-                        />
-                        <small>
-                          {n} / {d.questions.length} indexed questions solved
-                          via cards
-                        </small>
-                        <details>
-                          <summary className="py-3">Question index</summary>
-                          {d.questions.map((q) => (
-                            <Link
-                              className="flex items-center text-accent"
-                              key={q.label}
-                              href={questionHref(d.id, q)}
-                            >
-                              {solvedQuestion(q, solved) ? "✓ " : ""}
-                              {q.label} · p. {q.page} · {q.cards.length} cards
-                            </Link>
-                          ))}
-                        </details>
-                      </div>
-                    ) : (
-                      <small>No question map yet</small>
-                    )}
-                    <Completion id={d.id} done={done.has(d.id)} />
-                  </>
-                )}
-              </article>
-            );
-          })}
-        </section>
-      )}
-    </>
+    </section>
   );
 }

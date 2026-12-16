@@ -110,7 +110,7 @@ export function ReaderUpload({
 
   const upload = (
       <form
-        className="grid gap-3 pb-3 pt-2"
+        className="grid min-w-0 grid-cols-1 gap-3 pb-3 pt-2 [&>input]:min-w-0 [&>input]:max-w-full"
         onSubmit={async (event) => {
           event.preventDefault();
           const form = event.currentTarget,
@@ -139,7 +139,7 @@ export function ReaderUpload({
               folderId,
             }, owner);
             form.reset();
-            setStatus("PDF added.");
+            setStatus(notes ? "PDF added." : "Added to Exam papers.");
             router.refresh();
           } catch (error) {
             setStatus(error instanceof Error ? error.message : "Try again.");
@@ -207,8 +207,11 @@ export function ReaderUpload({
   );
 
   if (!notes) return (
-    <details className="surface !py-1">
-      <summary className="flex min-h-11 cursor-pointer items-center font-semibold">Add paper PDF</summary>
+    <details className="surface min-w-0" id="add-paper">
+      <summary className="min-h-11 cursor-pointer font-semibold">
+        <span>Add exam paper PDF</span>
+        <small className="subtle block font-normal">Keep the original pages, annotate them and mark the paper done.</small>
+      </summary>
       {upload}
     </details>
   );

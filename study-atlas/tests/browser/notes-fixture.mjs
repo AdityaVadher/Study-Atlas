@@ -75,7 +75,10 @@ if (process.argv[1]?.endsWith("/notes-fixture.mjs")) {
           if (resume) {
             const doc = tables.reader_documents[0];
             if (resume === "long") doc.title = "Notes".repeat(36);
-            if (resume === "paper") doc.kind = "Past paper";
+            if (resume === "paper") {
+              doc.kind = "Past paper";
+              doc.questions.push({ label: "Q1(a)", page: 2, top: 0.25, cards: [crypto.randomUUID()] });
+            }
             if (resume === "foreign") doc.owner_id = otherOwner;
             if (resume === "deleted") tables.reader_documents = [];
             const existing = resume === "file" || resume === "guide";
@@ -134,6 +137,7 @@ if (process.argv[1]?.endsWith("/notes-fixture.mjs")) {
       }
 
       const table = url.pathname.replace("/rest/v1/", "");
+      if (table === "rpc/solved_reader_cards") return json([]);
       if (table === "rpc/study_card_counts") return json([{total_cards:tables.cards.length,new_available:tables.cards.length}]);
       if (["rpc/study_card_rows", "rpc/study_due_queue", "rpc/study_visible_cards"].includes(table)) return json(tables.cards);
       if (table === "rpc/check_rate_limit") {

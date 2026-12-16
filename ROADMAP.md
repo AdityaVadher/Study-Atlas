@@ -44,6 +44,8 @@ The first beta is for friends. Keep personal notes, planning and revision useful
 
 - [x] On the local polish branch, prioritise active focus and share exact-page Continue between Home and Notes. Distinguish the all-folder filter from Library search.
 
+- [x] Separate exam PDFs and material uploads, scope Library results and return from the reader to the file’s folder or paper search.
+
 ## B · Phase 7 · Offline · On hold
 
 - [ ] Installable PWA, downloaded PDFs, offline notes and reviews. Test offline restart, reconnect, duplicate replay, conflicting edits and account switching.
