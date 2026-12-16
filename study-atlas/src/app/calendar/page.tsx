@@ -110,6 +110,7 @@ export default async function CalendarPage({
     daysBetween(todayKey, selectedDayKey) >= -370 &&
     daysBetween(todayKey, selectedDayKey) <= 365 ? (
       <DayPlanner
+        sessions={calendar.pomodoro.sessions}
         key={user.id + selectedDayKey}
         owner={user.id}
         today={todayKey}

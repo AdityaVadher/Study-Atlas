@@ -4,6 +4,9 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   advance,
+  finish,
+  reset,
+  TaskRef,
   initialClock,
   remaining,
   type Clock,
@@ -78,11 +81,7 @@ async function flush(owner: string) {
 
 function tick(owner: string) {
   const clock = read(owner);
-  const next = advance(
-    clock,
-    Date.now(),
-    !document.hidden && location.pathname === "/study/focus",
-  );
+  const next = advance(clock, Date.now());
   if (next !== clock) {
     store(owner, owner === "guest" ? { ...next, pending: [] } : next);
     void flush(owner);
@@ -112,7 +111,12 @@ export function FocusSync() {
       }
     }
     function refreshProgress() {
-      if (location.pathname === "/" || location.pathname === "/calendar" || location.pathname === "/analysis") router.refresh();
+      if (
+        location.pathname === "/" ||
+        location.pathname === "/calendar" ||
+        location.pathname === "/analysis"
+      )
+        router.refresh();
     }
     retry();
     const interval = window.setInterval(check, 1000);
@@ -131,6 +135,18 @@ export function FocusSync() {
     };
   }, [router]);
   return null;
+}
+
+export function selectFocusTask(
+  owner: string,
+  task: TaskRef,
+  intention: string,
+) {
+  const clock = read(owner);
+  if (clock.sessionId || clock.deadline !== null || clock.mode === "break")
+    return false;
+  store(owner, { ...reset(clock), task, intention });
+  return true;
 }
 
 export function useFocusClock(owner: string) {
@@ -189,6 +205,7 @@ export function useFocusClock(owner: string) {
   }
   function toggle() {
     const clock = read(owner);
+    if (clock.result || clock.ending) return;
     if (clock.deadline !== null) {
       if (clock.deadline <= Date.now()) return tick(owner);
       change({ secondsLeft: remaining(clock, Date.now()), deadline: null });
@@ -199,5 +216,19 @@ export function useFocusClock(owner: string) {
       });
     }
   }
-  return { ...view, change, toggle, sync: () => flush(owner) };
+  function requestEnd() {
+    const clock = read(owner);
+    if (!clock.sessionId || clock.mode !== "focus") return;
+    const now = Date.now();
+    if (clock.deadline !== null && clock.deadline <= now) return tick(owner);
+    change({ending:true, deadline:null, secondsLeft:remaining(clock,now)});
+  }
+  function end() {
+    const clock = read(owner);
+    if (!clock.ending) return;
+    const next = finish(clock, Date.now());
+    store(owner, owner === "guest" ? { ...next, pending: [] } : next);
+    void flush(owner);
+  }
+  return { ...view, change, toggle, requestEnd, end, sync: () => flush(owner) };
 }

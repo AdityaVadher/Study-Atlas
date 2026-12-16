@@ -51,6 +51,7 @@ if (process.argv[1]?.endsWith("/notes-fixture.mjs")) {
       }],
       notes_position: [],
       study_days: [],
+      pomodoro_sessions: [],
       app_settings: [],
       cards: [],
     };

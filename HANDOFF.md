@@ -1,13 +1,9 @@
 # Study Atlas · 16 December 2026
 
-Local redesign on top of release `07da297`. Phases 7 and 8 remain on hold.
+Home, Calendar, Analysis, Notes browser and profile redesign shipped in a73823a. Phases 7 and 8 remain on hold.
 
-Home at / is the landing page after sign-in and Exit Notes. It shares today’s editable tasks with Calendar and shows scheduled revision, reviews, focus progress and Notes. The logo opens Home. Alt+1 opens Home and Alt+9 opens Analysis.
+Focus now follows a planner task across Notes, reload and Full focus. A completed session waits for a break decision. Early stops save whole minutes only. Task completion is explicit. Linked sessions use versioned intention text without a schema migration. Preset changes during a session apply to the next one.
 
-Calendar shows plans, dates and targets. Analysis has Recall and Study activity views, with period comparisons, deck breakdowns and focus charts. Monthly totals exclude neighbouring dates. The current 28-day trend ends today.
+Node 24 passed 23 unit tests, lint, production build and 28 Chrome tests. Isolated data verified the Calendar → Notes → Focus round trip, simulated tab freeze and reload, 25 minutes on the unchecked task and in Analysis, early saving, explicit completion and skipping a break. Full focus controls fit 1363×936, landscape and portrait tablet, and phone. Physical Android suspension remains unverified.
 
-The folder browser, profile settings, footer and search changes remain included. No migration. The local preview uses isolated sample data at http://127.0.0.1:3378/.
-
-Node 24 unit tests (22), lint, build and five focused Chrome tests passed. Verified planner sharing, navigation, phone and tablet layout, settings and card study. Physical tablet testing remains pending.
-
-Next action — Review Home and Analysis with the student before publishing.
+Next action — Test a linked session across screen lock and unlock on the Galaxy Tab S9 FE+.

@@ -1,10 +1,14 @@
 "use client";
+import { stateLabel } from "@/lib/focus-clock";
 import Link from "next/link";
 import { Pause, Play, Timer, ChevronDown } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useFocusClock } from "./focus-sync";
 
-export function MiniFocus({ inline = false, hideIdle = false }: { inline?: boolean; hideIdle?: boolean } = {}) {
+export function MiniFocus({
+  inline = false,
+  hideIdle = false,
+}: { inline?: boolean; hideIdle?: boolean } = {}) {
   const [owner, setOwner] = useState("");
   useEffect(() => {
     const controller = new AbortController();
@@ -14,24 +18,71 @@ export function MiniFocus({ inline = false, hideIdle = false }: { inline?: boole
       .catch(() => {});
     return () => controller.abort();
   }, []);
-  return owner ? <Controls key={owner} owner={owner} inline={inline} hideIdle={hideIdle} /> : null;
+  return owner ? (
+    <Controls key={owner} owner={owner} inline={inline} hideIdle={hideIdle} />
+  ) : null;
 }
-function Controls({ owner, inline, hideIdle }: { owner: string; inline: boolean; hideIdle: boolean }) {
+function Controls({
+  owner,
+  inline,
+  hideIdle,
+}: {
+  owner: string;
+  inline: boolean;
+  hideIdle: boolean;
+}) {
   const { clock, secondsLeft, toggle, retry, sync } = useFocusClock(owner);
   const [compact, setCompact] = useState(
     () => window.matchMedia("(max-width: 1023px)").matches,
   );
   const running = clock.deadline !== null;
-  const idle = !running && !retry && clock.secondsLeft === (clock.mode === "focus" ? clock.focusMinutes : clock.breakMinutes) * 60;
+  const idle =
+    !clock.result &&
+    !clock.sessionId &&
+    clock.mode === "focus" &&
+    !running &&
+    !retry &&
+    clock.secondsLeft ===
+      (clock.mode === "focus" ? clock.focusMinutes : clock.breakMinutes) * 60;
   if (hideIdle && idle) return null;
   const time =
     Math.floor(secondsLeft / 60) +
     ":" +
     String(secondsLeft % 60).padStart(2, "0");
+  if (!idle)
+    return (
+      <aside
+        aria-label="Quick focus"
+        className={
+          inline
+            ? "note-timer active-timer"
+            : "fixed bottom-3 right-3 z-30 rounded-xl bg-[var(--panel-strong)] shadow-lg"
+        }
+      >
+        <Link
+          href="/study/focus"
+          className="flex items-center gap-2 min-h-11 px-3 text-sm tabular-nums"
+        >
+          <Timer size={16} />
+          <span className="truncate max-w-[min(34vw,15rem)]">
+            {clock.intention || "Untitled session"}
+          </span>
+          <span>
+            {stateLabel(clock)}
+            {!clock.result && " · " + time + " remaining"}
+          </span>
+        </Link>
+      </aside>
+    );
   return (
     <aside
-      aria-label="Quick focus" data-floating={!inline && idle}
-      className={inline ? "note-timer" : "fixed z-30 bottom-[calc(.75rem+env(safe-area-inset-bottom))] right-3 flex items-center rounded-full border border-current/10 bg-[var(--panel-strong)] shadow-lg backdrop-blur-xl"}
+      aria-label="Quick focus"
+      data-floating={!inline && idle}
+      className={
+        inline
+          ? "note-timer"
+          : "fixed z-30 bottom-[calc(.75rem+env(safe-area-inset-bottom))] right-3 flex items-center rounded-full border border-current/10 bg-[var(--panel-strong)] shadow-lg backdrop-blur-xl"
+      }
     >
       {compact ? (
         <button

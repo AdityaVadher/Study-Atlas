@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { initialClock, remaining, advance } from "../src/lib/focus-clock.ts";
+import { initialClock, remaining, advance, finish, reset } from "../src/lib/focus-clock.ts";
 import { combineInk } from "../src/lib/ink-draft.ts";
 
 const deadline = Date.parse("2026-12-14T18:29:59Z");
@@ -15,14 +15,21 @@ test("sleep across IST midnight preserves one completion and the original date",
   assert.equal(advance(restored, deadline + 7200000, true), restored);
 });
 
-test("break catches up without counting another session", () => {
-  const pause = advance(running, deadline + 10000, true);
-  assert.equal(remaining(pause, deadline + 10000), 290);
-  assert.equal(advance(pause, pause.deadline, false).deadline, null);
-  const next = advance(pause, pause.deadline, true);
-  assert.notEqual(next.sessionId, running.sessionId);
-  assert.equal(next.pending.length, 1);
-  assert.equal(next.mode, "focus");
+test("completion waits for an explicit break and keeps the next preset separate", () => {
+  const done = advance({...running,next:{focusMinutes:50,breakMinutes:10}},deadline+10000);
+  assert.equal(done.result.focusMinutes,25);
+  assert.equal(done.deadline,null);
+  assert.equal(reset(done).secondsLeft,3000);
+  const paused = {...running,mode:"break",deadline:deadline+300000};
+  assert.equal(advance(paused,deadline+300001).deadline,null);
+});
+test("early stop saves only whole minutes to the linked task",()=>{
+ const task={id:"a",date:"2026-12-14"};
+ assert.equal(finish({...running,task},deadline-1441000).pending.length,0);
+ const done=finish({...running,task},deadline-1439000);
+ assert.equal(done.pending[0].focusMinutes,1);
+ assert.deepEqual(done.pending[0].task,task);
+ assert.equal(finish(done,deadline),done);
 });
 
 test("combine concurrent additions, deduplicate a replay, and flag conflicting undo", () => {

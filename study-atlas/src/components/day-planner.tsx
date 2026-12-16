@@ -2,7 +2,8 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronDown, Star, Trash2 } from "lucide-react";
+import { selectFocusTask } from "./focus-sync";
+import { Timer, ChevronDown, Star, Trash2 } from "lucide-react";
 import type { StudyDayRecord, StudyTaskRecord } from "@/lib/types";
 
 type Day = StudyDayRecord & { openIds?: string[] };
@@ -10,11 +11,13 @@ export function DayPlanner({
   owner,
   date,
   days,
+  sessions,
   today,
 }: {
   owner: string;
   date: string;
   days: Day[];
+  sessions: import("@/lib/types").PomodoroSessionRecord[];
   today: string;
 }) {
   const router = useRouter();
@@ -99,6 +102,14 @@ export function DayPlanner({
         day,
         day.tasks.map((t) => (t.id === task.id ? { ...t, ...patch } : t)),
       );
+    const minutes = sessions.reduce(
+      (sum, s) =>
+        sum +
+        (s.task?.id === task.id && s.task.date === day.date
+          ? s.focusMinutes
+          : 0),
+      0,
+    );
     const important = task.priority === "important";
     return (
       <div
@@ -124,6 +135,9 @@ export function DayPlanner({
             >
               {task.text}
             </span>
+            {minutes > 0 && (
+              <small className="block">{minutes} min focused</small>
+            )}
             {carried && (
               <small className="block">
                 Carried from {task.carriedFromDate ?? day.date}
@@ -131,6 +145,30 @@ export function DayPlanner({
             )}
           </span>
         </label>
+        {!task.completed && (
+          <button
+            disabled={busy}
+            aria-label={"Focus on " + task.text}
+            title="Focus on this task"
+            className="size-11 shrink-0 grid place-items-center"
+            onClick={() => {
+              if (
+                selectFocusTask(
+                  owner,
+                  { date: day.date, id: task.id },
+                  task.text,
+                )
+              )
+                router.push("/study/focus");
+              else
+                setError(
+                  "A session is already active. Open Focus to finish it first.",
+                );
+            }}
+          >
+            <Timer size={18} />
+          </button>
+        )}
         <button
           aria-label={"Prioritise " + task.text}
           aria-pressed={important}

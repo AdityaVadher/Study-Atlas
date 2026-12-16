@@ -189,6 +189,7 @@ export interface PomodoroDaySummary {
 }
 
 export interface PomodoroSessionRecord {
+  task?: import("./focus-clock").TaskRef;
   id: string;
   intention: string | null;
   focusMinutes: number;

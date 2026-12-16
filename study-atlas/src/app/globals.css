@@ -729,8 +729,8 @@ html[data-mini=hidden] [data-floating=true] {display:none}
   .note-exit { padding-inline:8px; gap:3px; }
   .note-strip .note-add { padding: 0 10px; margin-inline: 3px; }
   .note-menu.surface { position: fixed; top: 50px; right: 8px; }
-  .note-strip:has([aria-label="Collapse focus timer"]) { flex-wrap: wrap; }
-  .note-timer:has([aria-label="Collapse focus timer"]) {
+  .note-strip:has(.active-timer), .note-strip:has([aria-label="Collapse focus timer"]) { flex-wrap: wrap; }
+  .note-timer.active-timer, .note-timer:has([aria-label="Collapse focus timer"]) {
     order: 3;
     width: 100%;
     justify-content: center;
@@ -774,19 +774,22 @@ html[data-mini=hidden] [data-floating=true] {display:none}
   .target-value {min-width:142px}
 }
 
-.focus-layout {display:grid;grid-template-columns:minmax(0,1.45fr) minmax(340px,1fr);gap:var(--gutter);width:100%;max-width:1120px;margin:auto}
-.focus-main {display:grid;align-content:center;grid-template-rows:auto 1fr auto auto}
-.focus-main > div:nth-child(2) {align-content:center}
-.focus-clock {font-size:clamp(4.7rem,10vw,8rem);font-weight:580;line-height:1.1;letter-spacing:-.055em;font-variant-numeric:tabular-nums}
-.focus-layout .action {background:var(--highlight);color:var(--panel-strong)}
-.cycle-presets {display:grid;gap:6px;margin-top:12px}
-.cycle-presets button {display:flex;align-items:center;justify-content:space-between;padding:0 12px;font-size:14px;border:1px solid var(--border-soft);border-radius:9px}
-.cycle-presets button:is(:hover,[aria-pressed=true]) {background:var(--highlight-bg);color:var(--highlight);border-color:var(--highlight)}
-@media(max-width:820px) {
-  .focus-layout {grid-template-columns:minmax(0,1fr)}
-  .focus-main button {padding-inline:11px;min-width:0}
-}
 
+.focus-room {max-width:46rem;margin:auto;text-align:center}
+.focus-room dialog {position:fixed;inset:0;margin:0;width:100vw;height:100dvh;max-width:none;max-height:none;background:#222526;color:#faf9f5;padding:1rem;overscroll-behavior:contain}
+body:has(.focus-room dialog[open]) {overflow:hidden}
+.focus-room dialog::backdrop {background:#222526}
+.focus-session {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1rem;min-height:min(49dvh,30rem);padding:1rem 0}
+.focus-room dialog .focus-session {min-height:calc(100dvh - 6rem)}
+.focus-session h1 {font-size:clamp(1.35rem,3vw,2rem);font-weight:600;overflow-wrap:anywhere;max-width:min(100%,36ch);line-height:1.25;color:inherit}
+.focus-clock {font-size:min(22vw,18dvh,9rem);font-weight:550;line-height:1.1;letter-spacing:-.055em;font-variant-numeric:tabular-nums}
+.focus-room dialog .focus-clock {font-size:min(24vw,29dvh,18rem)}
+.focus-session .action {background:var(--highlight);color:var(--panel-strong);min-height:52px;min-width:12rem}
+.focus-room dialog .action {background:#afe1c9;color:#142a22}
+.focus-room button {min-height:44px}
+.focus-setup {border-top:1px solid var(--border-soft);padding:1.25rem 0}
+.focus-setup button {padding:0 .8rem;border-radius:.65rem;border:1px solid transparent}
+.focus-setup button:is(:hover,[aria-pressed=true]) {background:var(--panel-strong);border-color:var(--border-soft);box-shadow:0 1px 3px #0001;font-weight:600}
 /* Notes browser */
 .notes-home {--note-accent:var(--highlight);display:grid;grid-template-columns:minmax(0,1fr);gap:var(--gutter)}
 .notes-home header,.notes-search,.continue-note,.notes-home li a {display:flex;align-items:center;gap:12px}

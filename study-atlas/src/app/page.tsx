@@ -67,6 +67,7 @@ export default async function Home() {
               </p>
             )}
             <DayPlanner
+              sessions={sessions}
               key={user.id + today}
               owner={user.id}
               date={today}

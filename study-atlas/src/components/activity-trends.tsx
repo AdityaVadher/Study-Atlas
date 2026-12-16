@@ -1150,7 +1150,7 @@ export async function ActivityTrends({
           items={[
             {
               label: "28d focus",
-              value: `${Math.round(trendFocus / 60)}h`,
+              value: `${trendFocus} min`,
             },
             { label: "28d reviews", value: compact(trendReviews) },
             {
@@ -1183,7 +1183,7 @@ export async function ActivityTrends({
                     Focus
                   </p>
                   <p className="mt-2 text-3xl font-black tracking-[-0.08em]">
-                    {Math.round(selectedMonthFocus / 60)}h
+                    {selectedMonthFocus} min
                   </p>
                 </div>
                 <div className="rounded-[1rem] bg-black/5 p-4 dark:bg-white/10">

@@ -38,6 +38,8 @@ The first beta is for friends. Keep personal notes, planning and revision useful
 
 - [x] Make Home the daily planner and move detailed review and focus charts into Analysis.
 
+- [x] Link Focus to planner tasks, share the timer with Notes, and log whole minutes separately from task completion.
+
 ## B · Phase 7 · Offline · On hold
 
 - [ ] Installable PWA, downloaded PDFs, offline notes and reviews. Test offline restart, reconnect, duplicate replay, conflicting edits and account switching.

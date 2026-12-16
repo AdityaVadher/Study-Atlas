@@ -1,282 +1,365 @@
 "use client";
 
-import { Maximize2, Pause, Play, RotateCcw, SkipForward, Target, X } from "lucide-react";
-import { useEffect, useState } from "react";
-
+import { Maximize2, Pause, Play, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { reset, stateLabel, type TaskRef } from "@/lib/focus-clock";
 import { useFocusClock } from "./focus-sync";
 
-type TimerMode = "focus" | "break";
-
 const presets = [
-  { label: "Classic", focus: 25, break: 5 },
-  { label: "Deep Work", focus: 50, break: 10 },
-  { label: "Exam Sprint", focus: 90, break: 15 },
-] as const;
+  { label: "Classic", focusMinutes: 25, breakMinutes: 5 },
+  { label: "Deep Work", focusMinutes: 50, breakMinutes: 10 },
+  { label: "Exam Sprint", focusMinutes: 90, breakMinutes: 15 },
+];
 
-function formatTime(totalSeconds: number) {
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-
-  return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
-}
-
-function modeLabel(mode: TimerMode) {
-  return mode === "focus" ? "Focus" : "Break";
-}
-
-export function PomodoroTimer({ owner, subject, subjects=[] }: { subjects?: string[]; owner: string; subject?: string | null }) {
-  const { clock, secondsLeft, status, retry, sync, change, toggle } = useFocusClock(owner);
-  const { mode, focusMinutes, breakMinutes, intention, sessionsDone } = clock;
-  const isRunning = clock.deadline !== null;
-  const [isFullscreen, setIsFullscreen] = useState(false);
-  const [customFocus, setCustomFocus] = useState<string>();
-  const [customBreak, setCustomBreak] = useState<string>();
-  const total = (mode === "focus" ? focusMinutes : breakMinutes) * 60;
-  const progress = Math.max(0, Math.round(((total - secondsLeft) / total) * 100));
-  const displayTime = formatTime(secondsLeft);
-
+export function PomodoroTimer({
+  owner,
+  tasks,
+  subject,
+  subjects = [],
+}: {
+  tasks: (TaskRef & { text: string })[];
+  subjects?: string[];
+  owner: string;
+  subject?: string | null;
+}) {
+  const { clock, secondsLeft, status, retry, sync, change, toggle, requestEnd, end } =
+    useFocusClock(owner);
+  const { mode, focusMinutes, breakMinutes, intention, result, task, ending } =
+    clock;
+  const running = clock.deadline !== null;
+  const active = running || !!clock.sessionId || mode === "break";
+  const [full, setFull] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [choosing, setChoosing] = useState(false);
+  const [custom, setCustom] = useState(false);
+  const [mark, setMark] = useState("");
+  const router = useRouter();
+  const selected = clock.next ?? clock;
+  const time =
+    String(Math.floor(secondsLeft / 60)).padStart(2, "0") +
+    ":" +
+    String(secondsLeft % 60).padStart(2, "0");
+  const name = intention || "Untitled session";
+  const label = stateLabel(clock);
+  const minutes = focusMinutes - Math.ceil(secondsLeft / 60);
+  const saving =
+    result && clock.pending.some((s) => s.sessionId === result.sessionId);
   useEffect(() => {
-    document.title = `${displayTime} · ${modeLabel(mode)} · Study Atlas`;
-
+    document.title =
+      (result ? "Session ended" : time + " · " + label) + " · Study Atlas";
     return () => {
       document.title = "Study Atlas";
     };
-  }, [displayTime, mode]);
-
-  function applyPreset(preset: { focus: number; break: number }) {
-    change({ focusMinutes: preset.focus, breakMinutes: preset.break, mode: "focus",
-      secondsLeft: preset.focus * 60, deadline: null, sessionId: "" });
-    setCustomFocus(undefined);
-    setCustomBreak(undefined);
+  }, [time, label, result]);
+  function duration(focusMinutes: number, breakMinutes: number) {
+    change(
+      active
+        ? { next: { focusMinutes, breakMinutes } }
+        : { focusMinutes, breakMinutes, secondsLeft: focusMinutes * 60 },
+    );
+    setCustom(false);
   }
-
-  function applyCustomSettings() {
-    applyPreset({
-      focus: Math.min(240, Math.max(1, Math.round(Number(customFocus ?? focusMinutes) || 25))),
-      break: Math.min(120, Math.max(1, Math.round(Number(customBreak ?? breakMinutes) || 5))),
-    });
+  function choose(intention: string, task?: TaskRef) {
+    change({ intention, task });
+    setChoosing(false);
   }
-
-  function resetTimer() {
-    change({ deadline: null, secondsLeft: total, sessionId: "" });
+  async function complete() {
+    setMark("Saving…");
+    try {
+      const response = await fetch("/api/study-days", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Study-Owner": owner },
+        body: JSON.stringify({ completeTask: task }),
+      });
+      if (!response.ok) throw Error();
+      setMark("Task done");
+      router.refresh();
+    } catch {
+      setMark("Could not update task. Try again.");
+    }
   }
-
-  function skipMode() {
-    change({ mode: mode === "focus" ? "break" : "focus", deadline: null, sessionId: "",
-      secondsLeft: (mode === "focus" ? breakMinutes : focusMinutes) * 60 });
-  }
-
-  const syncStatus = status && (
-    <div role="status" className="text-center text-sm py-2">
-      {status}
-      {retry && <button className="tool ml-2" onClick={sync}>Retry now</button>}
+  const session = (
+    <div className="focus-session">
+      <h1>{name}</h1>
+      {result ? (
+        <>
+          <p role="status" className="text-xl">
+            {result.focusMinutes}{" "}
+            {result.focusMinutes === 1 ? "minute" : "minutes"}{" "}
+            {owner === "guest" || saving ? "focused" : "logged"}
+            {intention && !saving && owner !== "guest" ? " to " + name : ""}
+          </p>
+          <button
+            className="action"
+            onClick={() => {
+              setMark("");
+              change({
+                result: undefined,
+                mode: "break",
+                deadline: Date.now() + breakMinutes * 60000,
+                secondsLeft: breakMinutes * 60,
+              });
+            }}
+          >
+            Take a {breakMinutes}-minute break
+          </button>
+          {task && (
+            <button
+              disabled={mark === "Saving…" || mark === "Task done"}
+              onClick={complete}
+            >
+              {mark || "Mark task done"}
+            </button>
+          )}
+          <button
+            onClick={() => {
+              change(reset(clock));
+              setMark("");
+              dialog.current?.close();
+              router.push(task ? "/calendar?day=" + task.date : "/calendar");
+            }}
+          >
+            Back to my plan
+          </button>
+          <button
+            onClick={() => {
+              change(reset(clock));
+              setMark("");
+            }}
+          >
+            New session
+          </button>
+        </>
+      ) : (
+        <>
+          {!active ? (
+            <button
+              className="text-sm underline underline-offset-4"
+              aria-expanded={choosing}
+              onClick={() => setChoosing(!choosing)}
+            >
+              {choosing
+                ? "Close task picker"
+                : intention
+                  ? "Change task"
+                  : "Choose a task"}
+            </button>
+          ) : (
+            <p
+              role="status"
+              className="grid min-h-11 place-items-center font-medium"
+            >
+              {label}
+            </p>
+          )}
+          {!active && choosing && (
+            <div className="grid gap-2 w-full max-w-sm">
+              <div className="grid max-h-40 overflow-y-auto">
+                {tasks.map((t) => (
+                  <button
+                    key={t.date + t.id}
+                    className="text-left border-b border-current/15 break-words"
+                    onClick={() => choose(t.text, { id: t.id, date: t.date })}
+                  >
+                    {t.text} · {t.date}
+                  </button>
+                ))}
+                {Array.from(
+                  new Set(subject ? [subject, ...subjects] : subjects),
+                ).map((s) => (
+                  <button key={s} onClick={() => choose(s)}>
+                    {s}
+                  </button>
+                ))}
+              </div>
+              <form
+                className="flex gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  choose(
+                    String(new FormData(e.currentTarget).get("title")).trim(),
+                  );
+                }}
+              >
+                <input
+                  name="title"
+                  maxLength={500}
+                  aria-label="Session name"
+                  placeholder="Session name"
+                  className="tool min-w-0 flex-1"
+                />
+                <button className="tool">Use name</button>
+              </form>
+              {intention && (
+                <button onClick={() => choose("")}>Clear task</button>
+              )}
+            </div>
+          )}
+          <div className="focus-clock">{time}</div>
+          {ending ? (
+            <>
+              <p>
+                {minutes
+                  ? "Save " +
+                    minutes +
+                    (minutes === 1 ? " whole minute" : " whole minutes") +
+                    " to " +
+                    name +
+                    "?"
+                  : "Less than one minute. No time will be logged."}
+              </p>
+              <button className="action" onClick={end}>
+                {minutes ? "Save and end" : "End without saving"}
+              </button>
+              <button onClick={() => change({ ending: false })}>Cancel</button>
+            </>
+          ) : (
+            <>
+              <button
+                className="action"
+                onClick={() => {
+                  setChoosing(false);
+                  toggle();
+                }}
+              >
+                {running ? <Pause size={18} /> : <Play size={18} />}
+                {running ? "Pause" : active ? "Resume" : "Start focus"}
+              </button>
+              <div className="min-h-11">
+                {mode === "break" ? (
+                  <button onClick={() => change(reset(clock))}>
+                    Skip break
+                  </button>
+                ) : active ? (
+                  <button
+                    onClick={requestEnd}
+                  >
+                    End session
+                  </button>
+                ) : null}
+              </div>
+            </>
+          )}
+        </>
+      )}
+      {status &&
+        (saving ||
+          retry ||
+          owner === "guest" ||
+          status.includes("unavailable")) && (
+          <div role="status" className="text-sm">
+            {status} {retry && <button onClick={sync}>Retry now</button>}
+          </div>
+        )}
     </div>
   );
 
-  const cleanClock = (
-    <div className="focus-clock">{displayTime}</div>
-  );
-
   return (
-    <>
-      <section className="focus-layout">
-        <div className="surface focus-main">
-          <div className="flex items-center justify-between gap-3">
-            <h1 className="text-xl font-semibold">{modeLabel(mode)} timer</h1>
-            <button
-              type="button"
-              onClick={() => setIsFullscreen(true)}
-              className="tool"
-            >
-              <Maximize2 className="h-4 w-4" />
-              Full focus
-            </button>
-          </div>
-
-          <div className="grid justify-items-center gap-4 py-6">
-            {cleanClock}
-            <progress className="w-full max-w-sm" aria-label="Session progress" value={progress} max={100}/>
-            {syncStatus}
-          </div>
-          <div className="flex flex-wrap justify-center gap-2">
-            <button
-              type="button"
-              onClick={toggle}
-              className="action min-w-28"
-            >
-              {isRunning ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-              {isRunning ? "Pause" : "Start"}
-            </button>
-            <button
-              type="button"
-              onClick={resetTimer}
-              className="tool"
-            >
-              <RotateCcw className="h-4 w-4" />
-              Reset
-            </button>
-            <button
-              type="button"
-              onClick={skipMode}
-              className="tool"
-            >
-              <SkipForward className="h-4 w-4" />
-              Skip
-            </button>
-          </div>
-          <p className="subtle mt-5 text-center">{sessionsDone} {sessionsDone === 1 ? "session" : "sessions"} completed</p>
-        </div>
-        <aside className="grid min-w-0 content-start gap-4">
-          <section className="surface">
-            <div className="flex items-center gap-3">
-              <Target className="h-5 w-5 text-[color:var(--accent)]" />
-              <h2>Study task</h2>
-            </div>
-            {subjects.length>0 && <select aria-label="Focus subject" className="tool mt-3 w-full min-w-0" disabled={isRunning}
-              value={subjects.includes(intention)?intention:""} onChange={e=>change({intention:e.target.value})}>
-              <option value="">Custom intention</option>
-              {subjects.map(name=><option key={name}>{name}</option>)}
-            </select>}
-            {!isRunning && subject && intention !== subject && (
-              <button className="tool mt-3 max-w-full text-left break-words" type="button"
-                onClick={() => change({ intention: subject })}>
-                <span className="min-w-0 [overflow-wrap:anywhere]">Use today’s subject · {subject}</span>
-              </button>
-            )}
-            <textarea
-              maxLength={500}
-              value={intention}
-              onChange={(event) => change({ intention: event.target.value })}
-              rows={2}
-              aria-label="Study task"
-              placeholder="e.g. Revise audit evidence"
-              className="mt-4 w-full rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] px-4 py-3 text-sm leading-6 outline-none focus:border-[color:var(--accent)]"
-            />
-          </section>
-
-          <section className="surface">
-            <h2>Focus and break minutes</h2>
-            <div className="cycle-presets">
-              {presets.map((preset) => (
-                <button
-                  key={preset.label}
-                  type="button"
-                  onClick={() => applyPreset(preset)}
-                  aria-pressed={focusMinutes === preset.focus && breakMinutes === preset.break}
-                  disabled={isRunning}
-                >
-                  <span className="font-semibold">{preset.label}</span>
-                  <span className="text-[color:var(--muted)]">
-                    {preset.focus}/{preset.break}
-                  </span>
-                </button>
-              ))}
-            </div>
-
-            <details className="mt-3 text-sm">
-              <summary className="py-3 font-semibold">Custom duration</summary>
-              <div className="grid grid-cols-2 gap-3">
-                <label className="grid gap-1 text-xs font-semibold uppercase tracking-[0.14em] text-[color:var(--muted)]">
-                  Focus
-                  <input
-                    type="number"
-                    min={1}
-                    max={240}
-                    value={customFocus ?? focusMinutes}
-                    onChange={(event) => setCustomFocus(event.target.value)}
-                    className="min-h-11 min-w-0 w-full rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] px-3 py-2 text-base font-semibold tracking-normal text-[color:var(--foreground)] outline-none focus:border-[color:var(--accent)]"
-                  />
-                </label>
-                <label className="grid gap-1 text-xs font-semibold uppercase tracking-[0.14em] text-[color:var(--muted)]">
-                  Break
-                  <input
-                    type="number"
-                    min={1}
-                    max={120}
-                    value={customBreak ?? breakMinutes}
-                    onChange={(event) => setCustomBreak(event.target.value)}
-                    className="min-h-11 min-w-0 w-full rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] px-3 py-2 text-base font-semibold tracking-normal text-[color:var(--foreground)] outline-none focus:border-[color:var(--accent)]"
-                  />
-                </label>
-              </div>
-              <button
-                type="button"
-                disabled={isRunning}
-                onClick={applyCustomSettings}
-                className="mt-3 w-full rounded-xl bg-[color:var(--accent)] px-4 py-3 text-sm font-semibold text-[var(--background)]"
-              >
-                {isRunning ? "Pause to change duration" : "Apply duration"}
-              </button>
-            </details>
-          </section>
-
-        </aside>
-      </section>
-
-      {isFullscreen ? (
-        <div className="fixed inset-0 z-50 overflow-hidden bg-black text-white">
-          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_35%,rgba(122,167,255,0.16),transparent_34%),radial-gradient(circle_at_20%_80%,rgba(255,255,255,0.06),transparent_24%)]" />
+    <section className="focus-room">
+      <div className="flex justify-end">
+        <button
+          className="tool"
+          onClick={() => {
+            setFull(true);
+            dialog.current?.showModal();
+          }}
+        >
+          <Maximize2 size={16} />
+          Full focus
+        </button>
+      </div>
+      <dialog
+        ref={dialog}
+        aria-label="Full focus"
+        onClose={() => setFull(false)}
+      >
+        <div className="flex justify-end">
           <button
-            type="button"
-            onClick={() => setIsFullscreen(false)}
-            className="absolute right-6 top-6 z-10 rounded-full border border-white/15 bg-white/10 p-4 text-white backdrop-blur transition hover:bg-white/20"
-            aria-label="Exit full focus"
+            className="flex items-center gap-2 border border-white/30 rounded-lg px-4"
+            onClick={() => dialog.current?.close()}
           >
-            <X className="h-6 w-6" />
+            <X size={18} />
+            Exit full focus
           </button>
-
-          <div className="relative grid min-h-screen grid-rows-[1fr_auto] px-6 py-8">
-            <div className="grid place-items-center text-center">
-              <div className="w-full">
-                <p className="mb-8 line-clamp-2 break-all text-xs font-bold uppercase tracking-[0.6em] text-white/35">
-                  {modeLabel(mode)}
-                  {intention ? ` · ${intention}` : ""}
-                </p>
-                <div className="font-mono text-[clamp(4rem,23vw,22rem)] font-black leading-[0.82] tracking-[-0.14em] text-white">
-                  {displayTime}
-                </div>
-                <div className="mx-auto mt-10 h-1.5 max-w-4xl overflow-hidden rounded-full bg-white/10">
-                  <div
-                    className="h-full rounded-full bg-white transition-[width]"
-                    style={{ width: `${progress}%` }}
-                  />
-                </div>
-                <p className="mt-6 text-sm font-semibold uppercase tracking-[0.38em] text-white/35">
-                  {mode === "focus" ? "Stay with one thing" : "Breathe, reset, return"}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-center gap-3 pb-4">
-              <button
-                type="button"
-                onClick={toggle}
-                className="rounded-full bg-white px-9 py-4 text-sm font-bold text-black transition hover:bg-white/90"
-              >
-                {isRunning ? "Pause" : "Start"}
-              </button>
-              <button
-                type="button"
-                onClick={resetTimer}
-                className="rounded-full border border-white/15 bg-white/5 px-9 py-4 text-sm font-bold text-white transition hover:bg-white/10"
-              >
-                Reset
-              </button>
-              <button
-                type="button"
-                onClick={skipMode}
-                className="rounded-full border border-white/15 bg-white/5 px-9 py-4 text-sm font-bold text-white transition hover:bg-white/10"
-              >
-                Skip
-              </button>
-              {syncStatus}
-              <p className="basis-full text-center text-xs font-bold uppercase tracking-[0.24em] text-white/25">
-                Session {sessionsDone} · {progress}% complete
-              </p>
-            </div>
-          </div>
         </div>
-      ) : null}
-    </>
+        {full && session}
+      </dialog>
+      {!full && session}
+      {!result && (
+        <div className="focus-setup">
+          <p className="text-sm font-medium">
+            {active ? "Next session · " : ""}
+            {selected.focusMinutes} min focus · {selected.breakMinutes} min
+            break
+          </p>
+          <div className="mt-3 flex flex-wrap justify-center gap-1 text-sm">
+            {presets.map((p) => (
+              <button
+                key={p.label}
+                onClick={() => duration(p.focusMinutes, p.breakMinutes)}
+                aria-pressed={
+                  !custom &&
+                  selected.focusMinutes === p.focusMinutes &&
+                  selected.breakMinutes === p.breakMinutes
+                }
+              >
+                {p.label} · {p.focusMinutes}/{p.breakMinutes}
+              </button>
+            ))}
+            <button
+              aria-expanded={custom}
+              aria-pressed={
+                custom ||
+                !presets.some(
+                  (p) =>
+                    p.focusMinutes === selected.focusMinutes &&
+                    p.breakMinutes === selected.breakMinutes,
+                )
+              }
+              onClick={() => setCustom(!custom)}
+            >
+              Custom duration
+            </button>
+          </div>
+          {custom && (
+            <form
+              className="mt-3 flex flex-wrap justify-center gap-3 items-end"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const data = new FormData(e.currentTarget);
+                duration(Number(data.get("focus")), Number(data.get("break")));
+              }}
+            >
+              <label className="grid text-sm">
+                Focus (min)
+                <input
+                  className="tool"
+                  required
+                  type="number"
+                  min={1}
+                  max={240}
+                  name="focus"
+                  defaultValue={selected.focusMinutes}
+                />
+              </label>
+              <label className="grid text-sm">
+                Break (min)
+                <input
+                  className="tool"
+                  required
+                  type="number"
+                  min={1}
+                  max={120}
+                  name="break"
+                  defaultValue={selected.breakMinutes}
+                />
+              </label>
+              <button className="tool">Apply duration</button>
+            </form>
+          )}
+        </div>
+      )}
+    </section>
   );
 }

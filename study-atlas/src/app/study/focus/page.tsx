@@ -1,4 +1,10 @@
-import { getSupabaseAppSettings } from "@/lib/supabase-productivity";
+import { format, subDays } from "date-fns";
+import { studyDate } from "@/lib/study-date";
+import { plannerDays } from "@/lib/planner";
+import {
+  listSupabaseStudyDays,
+  getSupabaseAppSettings,
+} from "@/lib/supabase-productivity";
 import { revisionSubject, todayInIndia } from "@/lib/study-plan";
 import { getCurrentAccountUser } from "@/lib/auth";
 import type { Metadata } from "next";
@@ -9,7 +15,8 @@ import { absoluteUrl } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Pomodoro Timer",
-  description: "A focused Pomodoro timer for study sessions, revision sprints, and clean break cycles.",
+  description:
+    "A focused Pomodoro timer for study sessions, revision sprints, and clean break cycles.",
   alternates: {
     canonical: absoluteUrl("/pomodoro"),
   },
@@ -17,7 +24,25 @@ export const metadata: Metadata = {
 
 export default async function PomodoroPage() {
   const user = await getCurrentAccountUser();
-  const plan = user && (await getSupabaseAppSettings(user.id)).studyPlan;
+  const today = todayInIndia();
+  const [settings, days] = user
+    ? await Promise.all([
+        getSupabaseAppSettings(user.id),
+        listSupabaseStudyDays(
+          user.id,
+          format(subDays(studyDate(), 370), "yyyy-MM-dd"),
+          today,
+        ),
+      ])
+    : [null, []];
+  const plan = settings?.studyPlan;
+  const tasks = plannerDays(days, today, today).flatMap((day) =>
+    day.tasks
+      .filter(
+        (t) => !t.completed && (!day.openIds || day.openIds.includes(t.id)),
+      )
+      .map((t) => ({ date: day.date, id: t.id, text: t.text })),
+  );
   const subject = plan && revisionSubject(plan, todayInIndia());
   return (
     <AppShell
@@ -25,7 +50,13 @@ export default async function PomodoroPage() {
       description="A distraction-light timer for deep study blocks, revision sprints, and clean break cycles."
       badge="Focus mode"
     >
-      <PomodoroTimer subjects={plan?.subjects} subject={subject} key={user?.id} owner={user?.id ?? "guest"} />
+      <PomodoroTimer
+        tasks={tasks}
+        subjects={plan?.subjects}
+        subject={subject}
+        key={user?.id}
+        owner={user?.id ?? "guest"}
+      />
     </AppShell>
   );
 }

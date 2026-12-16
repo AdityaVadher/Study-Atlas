@@ -14,15 +14,14 @@
 - **Notes** opens with folders, an optional Continue link and a grid or list of files. Opening a document enters the editor. Back to notes returns to its folder. Search spans folders. The folder pane stays available during writing.
 - **Home** leads with today’s tasks, the review queue, focus progress and Notes. **Calendar** pairs the daily plan and goals with the month. **Analysis** shows recall comparisons, deck progress and study activity across weeks and months.
 - **Flashcards** opens directly to a scheduled question if one is available. Manage uses rows with a question, topic, rank and editing actions. The answer opens in a preview. The creation form stays above the collection.
-- **Course Track** puts subject rows first and keeps chapter details, the heatmap and difficulty breakdown expandable. **Library** uses grouped rows with optional previews. **Focus** keeps presets visible and custom duration in a disclosure.
+- **Course Track** puts subject rows first and keeps chapter details, the heatmap and difficulty breakdown expandable. **Library** uses grouped rows with optional previews. **Focus** puts the task above the clock. Preset changes during a block apply to the next session. Notes shows the same timer. Finishing records time and leaves task completion optional.
 
 ## Recommended order
 
 1. **Resume work.** Extend the single Continue link with pinned notes and recent documents. Test the time to reopen yesterday’s PDF on a tablet.
-2. **From task to timer.** Put a play button on each Calendar task. Start Focus with the task filled in. At the end, offer another block or completion. Never complete a task solely because time elapsed.
-3. **Make difficult cards easier to find.** Add a short practice queue for starred cards or recent misses. Preserve the due schedule and show whether the session affects it.
-4. **Make daily planning realistic.** Add optional duration estimates and compare the total with available focus time. Offer yesterday’s unfinished tasks without silently rescheduling them.
-5. **Reduce friction in Settings.** Add a device-specific default paper and preferred timer preset after the first tablet test. Keep a single source of truth with Notes and Focus.
+2. **Make difficult cards easier to find.** Add a short practice queue for starred cards or recent misses. Preserve the due schedule and show whether the session affects it.
+3. **Make daily planning realistic.** Add optional duration estimates and compare the total with available focus time. Offer yesterday’s unfinished tasks without silently rescheduling them.
+4. **Reduce friction in Settings.** Add a device-specific default paper and preferred timer preset after the first tablet test. Keep a single source of truth with Notes and Focus.
 
 ## Patterns from 17 products
 

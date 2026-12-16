@@ -106,10 +106,22 @@ function toStudyDayRecord(row: StudyDayRow): StudyDayRecord {
   };
 }
 
+// Keep legacy free-text intentions readable without a database migration.
+const taskPrefix = "study-atlas:task:v1:";
+function decodeIntention(value:string|null) {
+  if (value?.startsWith(taskPrefix)) {
+    try {
+      const [date,id,intention] = JSON.parse(value.slice(taskPrefix.length));
+      if ([date,id,intention].every(v=>typeof v==="string")) return {task:{date,id},intention};
+    } catch { /* A legacy title can start with the prefix. */ }
+  }
+  return {intention:value};
+}
+
 function toPomodoroSessionRecord(row: PomodoroSessionRow): PomodoroSessionRecord {
   return {
     id: row.id,
-    intention: row.intention,
+    ...decodeIntention(row.intention),
     focusMinutes: row.focus_minutes,
     breakMinutes: row.break_minutes,
     completedAt: row.completed_at,
@@ -286,6 +298,7 @@ export async function upsertSupabaseStudyDay(input: {
 }
 
 export async function insertSupabasePomodoroSession(input: {
+  task?: PomodoroSessionRecord["task"];
   sessionId?: string;
   completedAt?: string;
   userId: string;
@@ -297,7 +310,9 @@ export async function insertSupabasePomodoroSession(input: {
   const { error } = await supabase.from("pomodoro_sessions").insert({
     id: input.sessionId ?? crypto.randomUUID(),
     user_id: input.userId,
-    intention: input.intention?.trim() || null,
+    intention: input.task
+      ? taskPrefix + JSON.stringify([input.task.date,input.task.id,input.intention ?? ""])
+      : input.intention?.trim() || null,
     focus_minutes: input.focusMinutes,
     break_minutes: input.breakMinutes,
     completed_at: input.completedAt ?? new Date().toISOString(),

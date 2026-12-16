@@ -4,7 +4,7 @@ export function plannerDays(
   days: StudyDayRecord[],
   date: string,
   today: string,
-) {
+): (StudyDayRecord & { openIds?: string[] })[] {
   const selected = days.find((day) => day.date === date);
   const current = selected ? [selected] : [];
   if (date !== today) return current;

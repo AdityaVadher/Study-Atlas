@@ -163,6 +163,7 @@ const studyDaySchema = z.object({
 });
 
 const pomodoroSessionSchema = z.object({
+  task: z.object({id:z.string().min(1),date:z.iso.date()}).optional(),
   sessionId: z.uuid().optional(),
   owner: z.uuid().optional(),
   completedAt: z.iso.datetime().refine(value => Date.parse(value) <= Date.now() + 300000).optional(),
@@ -685,6 +686,7 @@ export async function savePomodoroSession(userId: string, input: unknown) {
   if (parsed.owner && parsed.owner !== userId) throw new Error("Sign back into the original account.");
   const payload = {
     sessionId: parsed.sessionId,
+    task: parsed.task,
     completedAt: parsed.completedAt,
     userId,
     intention: parsed.intention ?? null,
