@@ -42,6 +42,7 @@ html:not([data-theme=dark]) .atlas-desk {
   --on-action: #fffefa;
 }
 .atlas-desk .atlas-top .atlas-nav a[data-page] svg { color: currentColor; }
+.note-studio[data-paper-palette] { background-color: var(--study-wash); }
 .note-studio[data-paper-palette] .note-desk { background: transparent; }
 .note-studio[data-paper-palette] > .note-strip {
   background: color-mix(in srgb, var(--study-wash) 57%, var(--panel-strong));
@@ -101,7 +102,9 @@ html[data-theme=dark] dialog.study-paper-surface[data-subject=all]::before {
   opacity: .12;
 }
 .atlas-desk:has(#atlas-main [data-paper-palette]) {
-  /* The glass navigation and bottom legal links sit directly on the art. */
+  /* The glass navigation and bottom legal links sit directly on the art.
+     A matching solid layer also covers captured content below the viewport. */
+  background-color: var(--study-wash);
   --folio-bar-glass: #ffffff76;
   --folio-bar-line: #ffffff80;
   --foreground: #191719;

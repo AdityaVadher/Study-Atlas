@@ -15,12 +15,13 @@ const paper = page => page.locator(".atlas-desk").evaluate(el => {
   return {
     width: parseFloat(layer.width), viewportWidth: document.documentElement.clientWidth,
     left: layer.left, top: layer.top, right: layer.right, bottom: layer.bottom,
-    fill: layer.backgroundColor, art: layer.backgroundImage, z: layer.zIndex,
+    fill: layer.backgroundColor, backing: getComputedStyle(el).backgroundColor,
+    art: layer.backgroundImage, z: layer.zIndex,
     bar: getComputedStyle(bar).backgroundColor, footer: getComputedStyle(legal).backgroundColor
   };
 });
 
-async function capture(page, name, fullPage = false) {
+async function capture(page, name, bottom = false) {
   if (!dir) return;
   await mkdir(dir, { recursive: true });
   await page.evaluate(async () => {
@@ -28,9 +29,9 @@ async function capture(page, name, fullPage = false) {
     const root = document.querySelector(".atlas-desk") ?? document.querySelector(".note-studio");
     const src = root && getComputedStyle(root).getPropertyValue("--study-art").trim().match(/url\(["']?(.+?)["']?\)/)?.[1];
     if (src) { const image = new Image(); image.src = src; await image.decode(); }
-    window.scrollTo(0,0);
   });
-  await page.screenshot({ path: dir + "/" + name + ".png", fullPage, animations: "disabled",
+  await page.evaluate(bottom => window.scrollTo(0, bottom ? document.documentElement.scrollHeight : 0), bottom);
+  await page.screenshot({ path: dir + "/" + name + ".png", animations: "disabled",
     style: "nextjs-portal {display:none !important;}" });
 }
 
@@ -63,6 +64,7 @@ for (const [label, width, height] of [["desktop", 1440, 900], ["phone", 390, 844
       expect(p.width).toBe(p.viewportWidth);
       expect([p.left,p.top,p.right,p.bottom]).toEqual(["0px","0px","0px","0px"]);
       expect(p.fill).toBe("rgb(204, 221, 255)");
+      expect(p.backing).toBe(p.fill);
       expect(p.art).toContain("/recall/book-open.webp");
       expect(p.z).toBe("-1");
       expect(p.bar).toBe("rgba(255, 255, 255, 0.463)");
@@ -78,7 +80,7 @@ for (const [label, width, height] of [["desktop", 1440, 900], ["phone", 390, 844
       if (name === "cards") await expect(page.locator("#study-question")).toHaveText("What is the recoverable amount?");
       if (name === "notes") await expect(page.getByRole("link", { name: "Lease accounting", exact: true })).toBeVisible();
       if (name === "focus") await expect(page.getByRole("heading", { name: "Financial Reporting", exact: true })).toBeVisible();
-      if (label === "phone" && name === "notes") await capture(page, "actual-phone-notes-page", true);
+      if (label === "phone" && name === "notes") await capture(page, "actual-phone-notes-scrolled", true);
     }
     await nav(page).getByRole("link", { name: "Today", exact: true }).click();
     await expect(rack(page)).toHaveCount(0);
