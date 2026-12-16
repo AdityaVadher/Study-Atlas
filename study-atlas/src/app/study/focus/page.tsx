@@ -46,6 +46,7 @@ export default async function PomodoroPage() {
   const subject = plan && revisionSubject(plan, todayInIndia());
   return (
     <AppShell
+      signedOut={!user}
       title="Pomodoro focus room."
       description="A distraction-light timer for deep study blocks, revision sprints, and clean break cycles."
       badge="Focus mode"

@@ -901,3 +901,43 @@ body:has(.focus-room dialog[open]) {overflow:hidden}
 @media(min-width:741px) and (max-width:900px) {
   .atlas-header .atlas-nav a {padding-inline:6px}
 }
+
+/* Public account entry */
+.account-entry {
+  display:grid;
+  align-items:center;
+  width:min(100%, 1100px);
+  margin:clamp(0rem, 10vh - 5rem, 4rem) auto;
+  grid-template-columns:minmax(310px, 390px) minmax(0, 1fr);
+  gap:clamp(2rem, 7vw, 6rem);
+}
+.account-form {
+  padding:clamp(1.25rem, 3vw, 2rem);
+  border:1px solid var(--border-soft);
+  border-radius:18px;
+  background:var(--panel-strong);
+}
+.account-form label, .account-link {font-size:.9rem;font-weight:600}
+.account-form label {display:block}
+.account-form input {
+  display:block;width:100%;min-height:46px;padding:10px 12px;margin-top:7px;
+  border:1px solid var(--border-strong);border-radius:9px;
+  background:var(--page-bg);font-size:1rem;font-weight:400;
+}
+.account-link {color:var(--highlight);text-underline-offset:4px}
+.account-link:hover {text-decoration:underline}
+.account-form div .account-link {font-size:.825rem;min-height:44px;margin-block:-10px}
+.account-form .action {min-height:48px;font-size:1rem}
+.account-entry figcaption {
+  font-size:clamp(1.5rem, 2.6vw, 2.25rem);
+  line-height:1.15;font-weight:600;letter-spacing:-.04em;
+  max-width:29ch;margin-bottom:1.25rem;text-wrap:balance;
+}
+.account-entry img {
+  width:100%;height:auto;border-radius:14px;
+  border:1px solid var(--border-soft);
+  box-shadow:0 12px 36px var(--shadow-color);
+}
+@media(max-width:940px) {
+  .account-entry {grid-template-columns:1fr;max-width:500px;margin:1rem auto;gap:2rem}
+}

@@ -1,3 +1,4 @@
+import { getCurrentAccountUser } from "@/lib/auth";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -31,9 +32,11 @@ function Section({
   );
 }
 
-export default function TermsPage() {
+export default async function TermsPage() {
+  const user = await getCurrentAccountUser();
   return (
     <AppShell
+      signedOut={!user}
       title="Terms and conditions."
       description="The rules for using Study Atlas, including accounts, uploaded content, AI outputs, and connected storage."
       badge={`Last updated ${updatedAt}`}

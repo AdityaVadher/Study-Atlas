@@ -1,3 +1,4 @@
+import { getCurrentAccountUser } from "@/lib/auth";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -31,9 +32,11 @@ function Section({
   );
 }
 
-export default function AccessibilityPage() {
+export default async function AccessibilityPage() {
+  const user = await getCurrentAccountUser();
   return (
     <AppShell
+      signedOut={!user}
       title="Accessibility statement."
       description="Study Atlas aims to keep the core study workspace usable with keyboard navigation, readable contrast, and responsive layouts."
       badge={`Last updated ${updatedAt}`}

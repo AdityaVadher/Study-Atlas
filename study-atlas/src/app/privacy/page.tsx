@@ -1,3 +1,4 @@
+import { getCurrentAccountUser } from "@/lib/auth";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -32,9 +33,11 @@ function Section({
   );
 }
 
-export default function PrivacyPage() {
+export default async function PrivacyPage() {
+  const user = await getCurrentAccountUser();
   return (
     <AppShell
+      signedOut={!user}
       title="Privacy policy."
       description="How Study Atlas handles account, study, storage, AI generation, and monitoring data."
       badge={`Last updated ${updatedAt}`}

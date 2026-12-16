@@ -52,8 +52,9 @@ export default async function AccountPage() {
 
   return (
     <AppShell
+      signedOut={!user}
       title="Account access."
-      description="Sign in or create a local Study Atlas account for session-backed personalization."
+      description="Read, annotate and review your study material in one place."
       badge="Account"
     >
       <AccountAccess user={user}>

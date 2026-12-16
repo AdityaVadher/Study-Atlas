@@ -19,6 +19,7 @@ export function AppShell(props: {
   description: string;
   badge?: string;
   fullHeight?: boolean;
+  signedOut?: boolean;
   searchQuery?: string;
   children: React.ReactNode;
 }) {
@@ -55,7 +56,7 @@ export function AppShell(props: {
         }}
         className={`atlas-header shrink-0 px-4 py-3 sm:px-6 lg:px-8 ${fullHeight ? "!py-1.5" : ""}`}
       >
-        <div className="mx-auto atlas-top max-w-[1800px]">
+        <div className={props.signedOut ? "mx-auto flex max-w-[1140px] items-center justify-between" : "mx-auto atlas-top max-w-[1800px]"}>
           <Link
             href="/"
             prefetch
@@ -70,39 +71,48 @@ export function AppShell(props: {
             </span>
           </Link>
 
-          <div className="min-w-0 max-w-full justify-self-center">
-            <AppNav />
-          </div>
+          {props.signedOut ? (
+            <div className="flex items-center gap-4">
+              {pathname !== "/account" && <Link href="/account" className="text-sm font-semibold">Sign in</Link>}
+              <ThemeToggle compact />
+            </div>
+          ) : (
+            <>
+              <div className="min-w-0 max-w-full justify-self-center">
+                <AppNav />
+              </div>
 
-          <GlobalSearch
-            key={props.searchQuery ?? ""}
-            initialQuery={props.searchQuery}
-          />
+              <GlobalSearch
+                key={props.searchQuery ?? ""}
+                initialQuery={props.searchQuery}
+              />
 
-          <div className="atlas-actions flex items-center gap-2">
-            <button
-              type="button"
-              ref={searchToggle}
-              aria-expanded={searchOpen}
-              aria-controls="library-search"
-              className="mobile-search size-11 place-items-center rounded-full bg-white/48 dark:bg-white/8"
-              aria-label={searchOpen ? "Hide search" : "Open search"}
-              onClick={() => (searchOpen ? setSearchOpen(false) : openSearch())}
-            >
-              {searchOpen ? <X size={19} /> : <Search size={19} />}
-            </button>
-            <KeyboardShortcuts onSearch={openSearch} />
-            <ThemeToggle compact />
-            <Link
-              href="/account"
-              aria-current={pathname === "/account" ? "page" : undefined}
-              title="Profile and settings"
-              aria-label="Profile and settings"
-              className="no-control-motion grid h-12 w-12 place-items-center rounded-full bg-white/48 text-[color:var(--foreground)] ring-1 ring-white/55 backdrop-blur dark:bg-white/8 dark:ring-white/10"
-            >
-              <UserCircle className="h-5 w-5" strokeWidth={2.35} />
-            </Link>
-          </div>
+              <div className="atlas-actions flex items-center gap-2">
+                <button
+                  type="button"
+                  ref={searchToggle}
+                  aria-expanded={searchOpen}
+                  aria-controls="library-search"
+                  className="mobile-search size-11 place-items-center rounded-full bg-white/48 dark:bg-white/8"
+                  aria-label={searchOpen ? "Hide search" : "Open search"}
+                  onClick={() => (searchOpen ? setSearchOpen(false) : openSearch())}
+                >
+                  {searchOpen ? <X size={19} /> : <Search size={19} />}
+                </button>
+                <KeyboardShortcuts onSearch={openSearch} />
+                <ThemeToggle compact />
+                <Link
+                  href="/account"
+                  aria-current={pathname === "/account" ? "page" : undefined}
+                  title="Profile and settings"
+                  aria-label="Profile and settings"
+                  className="no-control-motion grid h-12 w-12 place-items-center rounded-full bg-white/48 text-[color:var(--foreground)] ring-1 ring-white/55 backdrop-blur dark:bg-white/8 dark:ring-white/10"
+                >
+                  <UserCircle className="h-5 w-5" strokeWidth={2.35} />
+                </Link>
+              </div>
+            </>
+          )}
         </div>
       </header>
 
@@ -123,7 +133,7 @@ export function AppShell(props: {
           <LegalFooter />
         </>
       )}
-      {!fullHeight && pathname !== "/study/focus" && <MiniFocus hideIdle={pathname === "/" || pathname === "/account" || pathname === "/study/flashcards"} />}
+      {!props.signedOut && !fullHeight && pathname !== "/study/focus" && <MiniFocus hideIdle={pathname === "/" || pathname === "/account" || pathname === "/study/flashcards"} />}
     </div>
   );
 }

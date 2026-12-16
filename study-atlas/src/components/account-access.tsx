@@ -3,13 +3,13 @@
 import {
   Camera,
   CheckCircle2,
-  KeyRound,
-  LockKeyhole,
+
   LogOut,
   ShieldAlert,
   Shuffle,
   UserPlus,
 } from "lucide-react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 
@@ -485,20 +485,15 @@ export function AccountAccess({
     );
   }
 
+  function switchMode(next: AuthMode) {
+    setMode(next);
+    setMessage(null);
+  }
+
   return (
-    <section className="grid gap-5 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
-      <div className="rounded-[1.5rem] border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] p-6 shadow-[0_18px_50px_var(--shadow-color)]">
-        <div className="flex items-center gap-3">
-          {pendingRegistration ? (
-            <KeyRound className="h-5 w-5 text-[color:var(--accent)]" />
-          ) : pendingPasswordReset || mode === "reset" ? (
-            <KeyRound className="h-5 w-5 text-[color:var(--accent)]" />
-          ) : mode === "sign-in" ? (
-            <LockKeyhole className="h-5 w-5 text-[color:var(--accent)]" />
-          ) : (
-            <UserPlus className="h-5 w-5 text-[color:var(--accent)]" />
-          )}
-          <h3 className="text-2xl font-semibold">
+    <section className="account-entry">
+      <div className="account-form">
+        <h1 className="headline">
             {pendingRegistration
               ? "Verify email"
               : pendingPasswordReset
@@ -508,44 +503,7 @@ export function AccountAccess({
                   : mode === "reset"
                     ? "Reset password"
                     : "Create account"}
-          </h3>
-        </div>
-
-        {!pendingRegistration && !pendingPasswordReset ? (
-          <div className="mt-5 grid grid-cols-3 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] p-1 text-sm font-semibold">
-            <button
-              type="button"
-              onClick={() => {
-                setMode("sign-in");
-                setMessage(null);
-              }}
-              className={`rounded-lg px-3 py-2 transition ${mode === "sign-in" ? "bg-[color:var(--accent)] text-white" : "text-[color:var(--muted)]"}`}
-            >
-              Sign in
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMode("register");
-                setMessage(null);
-              }}
-              className={`rounded-lg px-3 py-2 transition ${mode === "register" ? "bg-[color:var(--accent)] text-white" : "text-[color:var(--muted)]"}`}
-            >
-              Create
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMode("reset");
-                setMessage(null);
-              }}
-              className={`rounded-lg px-3 py-2 transition ${mode === "reset" ? "bg-[color:var(--accent)] text-white" : "text-[color:var(--muted)]"}`}
-            >
-              Reset
-            </button>
-          </div>
-        ) : null}
-
+        </h1>
         {pendingRegistration ? (
           <form action={handleVerifyOtp} className="mt-5 grid gap-3">
             <p className="text-sm leading-6 text-[color:var(--muted)]">
@@ -615,38 +573,56 @@ export function AccountAccess({
             </button>
           </form>
         ) : (
-          <form action={mode === "sign-in" ? handleSignIn : mode === "reset" ? handlePasswordResetRequest : handleRegister} className="mt-5 grid gap-3">
-            {mode === "register" ? (
-              <input name="name" required minLength={2} placeholder="Name" className="rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] px-4 py-3 text-sm outline-none focus:border-[color:var(--accent)]" />
-            ) : null}
-            <input
-              key={`${mode}-${prefillEmail}`}
-              name="email"
-              type="email"
-              required
-              defaultValue={mode === "sign-in" ? prefillEmail : ""}
-              placeholder="Email"
-              className="rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] px-4 py-3 text-sm outline-none focus:border-[color:var(--accent)]"
-            />
-            {mode !== "reset" ? (
-              <input name="password" type="password" required minLength={8} placeholder="Password" className="rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] px-4 py-3 text-sm outline-none focus:border-[color:var(--accent)]" />
-            ) : null}
-            {message ? <p className="rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm font-semibold text-red-600">{message}</p> : null}
-            <button type="submit" disabled={isPending} className="rounded-xl bg-[color:var(--accent)] px-4 py-3 text-sm font-semibold text-white disabled:opacity-60">
-              {isPending ? "Working..." : mode === "sign-in" ? "Sign in" : mode === "reset" ? "Send reset code" : "Send OTP"}
+          <form action={mode === "sign-in" ? handleSignIn : mode === "reset" ? handlePasswordResetRequest : handleRegister} className="mt-5 grid gap-4">
+            {mode === "register" && (
+              <label>Name<input name="name" autoComplete="name" required minLength={2} /></label>
+            )}
+            <label>
+              Email
+              <input
+                key={`${mode}-${prefillEmail}`}
+                name="email"
+                type="email"
+                autoComplete="email"
+                required
+                defaultValue={mode === "sign-in" ? prefillEmail : ""}
+              />
+            </label>
+            {mode !== "reset" && (
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <label htmlFor="access-password">Password</label>
+                  {mode === "sign-in" && (
+                    <button type="button" className="account-link" onClick={() => switchMode("reset")}>
+                      Forgot password?
+                    </button>
+                  )}
+                </div>
+                <input id="access-password" name="password" type="password" required minLength={8}
+                  autoComplete={mode === "sign-in" ? "current-password" : "new-password"} />
+              </div>
+            )}
+            {message && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{message}</p>}
+            <button type="submit" disabled={isPending} className="action mt-1 disabled:opacity-60">
+              {isPending ? "Working..." : mode === "sign-in" ? "Sign in" : mode === "reset" ? "Send reset code" : "Send verification code"}
+            </button>
+            <button type="button" className="account-link min-h-11" onClick={() => switchMode(mode === "sign-in" ? "register" : "sign-in")}>
+              {mode === "sign-in" ? "Create account" : "Back to sign in"}
             </button>
           </form>
         )}
       </div>
-
-      <div className="rounded-[1.5rem] border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] p-6 shadow-[0_18px_50px_var(--shadow-color)]">
-        <h3 className="text-2xl font-semibold">Verified account backend</h3>
-        <div className="mt-5 grid gap-3 text-sm leading-6 text-[color:var(--muted)]">
-          <p>New accounts must verify their email with a time-limited OTP before the account is created.</p>
-          <p>Signing in creates a revocable 30-day session stored in an HTTP-only cookie.</p>
-          <p>In development, OTPs are printed to the server terminal unless email delivery is configured.</p>
-        </div>
-      </div>
+      <figure className="min-w-0">
+        <figcaption>Read, annotate and review your study material in one place.</figcaption>
+        <Image
+          src="/study-preview.webp"
+          alt="Study Atlas Notes showing a highlighted passage and a recall graph in a lesson on spaced repetition."
+          width={1920}
+          height={1488}
+          unoptimized
+          loading="eager"
+        />
+      </figure>
     </section>
   );
 }
