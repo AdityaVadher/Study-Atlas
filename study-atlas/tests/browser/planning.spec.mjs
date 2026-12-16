@@ -164,3 +164,36 @@ test("Course Track opens a specific unchecked step without marking it; plan rema
   await expect(page.getByText("Revise today: Financial Reporting")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
 });
+
+test("Ask keeps the query and distinguishes quotes, matches, no results and failure", async ({page}) => {
+  await page.setViewportSize({width:320, height:740});
+  const quote = {source_label:"Leases · p. 18", href:"/study/files/fixture?page=18", passage:"A sample excerpt."};
+  const replies = [
+    {answers:[quote], matches:[], unavailable:false},
+    {answers:[], matches:[{...quote, href:null}], unavailable:true},
+    {answers:[], matches:[], unavailable:false},
+    {error:"Try again in a minute."},
+  ];
+  await page.route("**/api/ask", route => {
+    const json = replies.shift();
+    return route.fulfill({json, status:json.error ? 429 : 200});
+  });
+  await page.goto("/ai-studio/ask");
+  await page.getByRole("button", {name:"Necessary only"}).click();
+  const query = page.getByLabel("What would you like to find?");
+  const submit = page.locator("form:has(#question) button");
+  await expect(submit).toHaveAttribute("aria-describedby","ask-disclosure");
+  await query.fill("What is a lease?");
+  await submit.click();
+  await expect(page.getByRole("heading", {name:"Verified quotes"})).toBeVisible();
+  await expect(page.getByRole("link", {name:quote.source_label})).toHaveAttribute("href",quote.href);
+  await submit.click();
+  await expect(page.getByRole("heading", {name:"Related passages"})).toBeVisible();
+  await expect(page.getByText("Verified quotes")).toHaveCount(0);
+  await submit.click();
+  await expect(page.getByText("No matching passages")).toBeVisible();
+  await submit.click();
+  await expect(page.getByText(/Try again in a minute/)).toBeVisible();
+  await expect(query).toHaveValue("What is a lease?");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+});

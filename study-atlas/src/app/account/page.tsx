@@ -63,6 +63,10 @@ export default async function AccountPage() {
             <h2 className="headline">Settings</h2>
             <div className="settings-columns">
               <div className="grid min-w-0 content-start gap-4">
+                <header>
+                  <h3>On this device</h3>
+                  <small>Appearance, pen settings and navigation save automatically in this browser.</small>
+                </header>
                 <WorkspacePreferences key={user.id} owner={user.id} />
                 <details className="surface">
                   <summary className="flex items-center gap-2 font-semibold">
@@ -72,6 +76,10 @@ export default async function AccountPage() {
                 </details>
               </div>
               <div className="grid min-w-0 content-start gap-4">
+                <header>
+                  <h3>Your account</h3>
+                  <small>Manage study goals, your revision schedule and file storage.</small>
+                </header>
                 <section id="targets" className="surface">
                   <h3><Target size={18}/>Study targets</h3>
                   <SettingsTargetForm owner={user.id} settings={settings} />

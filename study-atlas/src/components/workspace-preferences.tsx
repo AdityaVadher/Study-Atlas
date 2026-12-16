@@ -70,7 +70,6 @@ export function WorkspacePreferences({ owner }: { owner: string }) {
             }}/>
         </label>
       )}
-      <small>These preferences and navigation order save on this device.</small>
     </section>
     {error && <p role="alert">{error}</p>}
   </>;
