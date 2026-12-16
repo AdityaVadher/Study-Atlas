@@ -1,6 +1,6 @@
 import config from "./playwright.config.mjs";
 
-export default {
+const previewConfig = {
   ...config,
   testDir: "./tests/review",
   timeout: 0,
@@ -10,3 +10,5 @@ export default {
     screenshot: "off",
   },
 };
+
+export default previewConfig;
