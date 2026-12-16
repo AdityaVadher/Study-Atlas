@@ -5,13 +5,23 @@ import { fixtureURL } from "../browser/notes-fixture.mjs";
 test("Study Atlas • Close the Chrome window to end your local review", async ({ page, context, request, baseURL, headless }) => {
   expect(baseURL).toBe("http://127.0.0.1:3276");
   expect(fixtureURL).toBe("http://127.0.0.1:3277");
-  const seeded = await request.post(fixtureURL + "/reset?resume=reader&cards=1&course=1&folio=1");
+  const seeded = await request.post(fixtureURL + "/reset?resume=reader&course=1&folio=1&reviewSubjects=1");
   expect(seeded.ok()).toBeTruthy();
   await context.addCookies([{name:"study_atlas_supabase_access", value:"student-fixture", url:baseURL}]);
   await page.addInitScript(() => localStorage.setItem("study-atlas-cookie-consent", "necessary"));
   await page.goto("/");
   await expect(page.getByRole("link", { name: /Continue studying.*Audit sampling/ })).toBeVisible();
   if (headless) {
+    await page.getByRole("link", { name: "Flashcards", exact: true }).first().click({ timeout: 8000 });
+    const subjects = page.getByRole("group", { name: "Switch subject" });
+    await expect(subjects.getByRole("button")).toHaveCount(6);
+    await subjects.getByRole("button", { name: /^AFM/ }).click();
+    const deck = page.getByRole("combobox", { name: "Chapter / deck" });
+    const selected = await deck.selectOption({ label: "Forwards" });
+    await subjects.getByRole("button", { name: /^Audit/ }).click();
+    await expect(deck).toHaveValue("all");
+    await subjects.getByRole("button", { name: /^AFM/ }).click();
+    await expect(deck).toHaveValue(selected[0]);
     await page.goto("/study/notes");
     await page.getByRole("button", { name: "Preview page 2" }).click();
     await expect(page.getByRole("img", { name: "PDF preview, page 2" })).toBeVisible({timeout:30000});

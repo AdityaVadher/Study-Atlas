@@ -77,6 +77,7 @@ if (process.argv[1]?.endsWith("/notes-fixture.mjs")) {
       app_settings: [],
       cards: [],
       card_reviews: [],
+      card_progress: [],
     };
     storage.clear();
     storage.set(owner + "/" + pdfId + ".pdf", samplePdf());
@@ -143,6 +144,22 @@ if (process.argv[1]?.endsWith("/notes-fixture.mjs")) {
               })),
             });
           }
+          if (url.searchParams.has("reviewSubjects")) {
+            const samples = [
+              ["Advanced Financial Management", "When does a long forward gain value?", "When the forward price for the same delivery date rises above the price you agreed to pay."],
+              ["Advanced Financial Management", "What is a hedge?", "A position taken to offset risk."],
+              ["Financial Reporting", "What is the recoverable amount?", "The higher of value in use and fair value less costs of disposal."],
+              ["Advanced Auditing, Assurance and Professional Ethics", "What is a test of controls?", "An audit procedure that tests the operating effectiveness of controls."],
+              ["Direct Tax Laws and International Taxation", "What is withholding tax?", "Tax deducted at source."],
+              ["Indirect Tax Laws", "What does input tax credit offset?", "Eligible output tax liability."],
+              ["Integrated Business Solutions", "What belongs in a recommendation?", "A decision, evidence and key risks."],
+            ];
+            tables.cards.push(...samples.map(([subject_name, prompt, answer], i) => ({
+              id: crypto.randomUUID(), subject_name, prompt, answer, is_official: false,
+              state: 0, material_id: crypto.randomUUID(), material_title: i === 0 ? "Forwards" : "Revision",
+              rank: "N", created_at: new Date().toISOString(), due: new Date().toISOString(),
+            })));
+          }
           if (url.searchParams.has("scheduled")) {
             const scheduled = {
               id: crypto.randomUUID(), is_official: false, material_id: crypto.randomUUID(),
@@ -195,6 +212,10 @@ if (process.argv[1]?.endsWith("/notes-fixture.mjs")) {
       if (table === "rpc/solved_reader_cards") return json([]);
       if (table === "rpc/study_card_counts") return json([{total_cards:tables.cards.length,new_available:tables.cards.filter(card=>!card.state).length}]);
       if (table === "rpc/study_due_queue") return json(tables.cards.filter(card => !card.state));
+      if (table === "rpc/study_visible_cards" && url.searchParams.has("id")) {
+        const card = tables.cards.find(card => url.searchParams.get("id") === "eq." + card.id);
+        return json(request.headers.accept?.includes("vnd.pgrst.object") ? card ?? null : card ? [card] : []);
+      }
       if (["rpc/study_card_rows", "rpc/study_visible_cards"].includes(table)) return json(tables.cards);
       if (table === "rpc/check_rate_limit") {
         return json([{ ok: true, remaining: 19, reset_at: new Date().toISOString(), retry_after_seconds: 1 }]);
@@ -222,6 +243,12 @@ if (process.argv[1]?.endsWith("/notes-fixture.mjs")) {
             else rows.push(entry);
           }
           return json(data, 201);
+        }
+        if (table === "card_progress") {
+          const card = tables.cards.find(c => c.id === data.card_id);
+          if (card) Object.assign(card, data);
+          const index = rows.findIndex(r => r.card_id === data.card_id && r.user_id === data.user_id);
+          if (index >= 0) rows.splice(index, 1);
         }
         if (table === "notes_position") {
           const index = rows.findIndex((row) => row.user_id === data.user_id);

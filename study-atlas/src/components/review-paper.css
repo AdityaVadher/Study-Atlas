@@ -1,0 +1,177 @@
+@font-face {
+  font-family: RecallSerif;
+  src: url("/recall/source-serif-4.woff2") format("woff2");
+  font-weight: 200 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: RecallSans;
+  src: url("/recall/dm-sans.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+.recall-paper {
+  display: grid;
+  grid-template-rows: auto minmax(0,1fr) auto auto;
+  grid-template-columns: minmax(0,1fr);
+  min-width: 0;
+  height: clamp(455px,100svh - 164px,830px);
+  padding: clamp(8px,1.15vw,14px);
+  gap: clamp(10px,2.2svh,26px);
+  background-size: 100% 100%;
+  background-position: center bottom;
+  background-blend-mode: multiply;
+  box-shadow: 0 18px 45px -30px #3622154a;
+  border-radius: clamp(25px,3.4vw,38px);
+  font-family: RecallSans, system-ui, sans-serif;
+  color: #181716;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+.recall-strip, .recall-strip > div, .recall-actions, .recall-subjects,
+.recall-paper button:not(.action) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.recall-paper button:not(.action) {
+  min-height: 44px;
+  border-radius: 999px;
+  touch-action: manipulation;
+  color: inherit;
+  font-family: inherit;
+}
+.recall-paper button:focus-visible { outline: 2px solid #24201a; outline-offset: -3px; }
+.recall-strip {
+  background: #ffffff89;
+  border: 1px solid #ffffffb3;
+  min-height: 52px;
+  padding: 3px 5px 3px clamp(12px,2vw,26px);
+  gap: 5px;
+  justify-content: space-between;
+  border-radius: 999px;
+  backdrop-filter: blur(10px);
+}
+.recall-strip strong { font-size: clamp(14px,1.5vw,19px); letter-spacing: -.045em; }
+.recall-strip button { width: 44px; }
+.recall-count { font-size: 14px; font-weight: 610; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.recall-scroll {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 8px clamp(9px,3vw,44px);
+}
+.recall-paper .recall-scroll .recall-content, .recall-empty {
+  width: 100%;
+  margin: auto;
+  flex: none;
+  flex-direction: column;
+  gap: clamp(14px,2.6svh,27px);
+  text-align: center;
+  border-radius: 10px;
+  touch-action: pan-y;
+  overflow-wrap: anywhere;
+}
+.recall-topic, .recall-meta { font-size: clamp(13px,1.2vw,16px); line-height: 1.35; font-weight: 560; opacity: .85; }
+.recall-paper #study-question, .recall-paper .recall-empty h2 {
+  color: #171416;
+  font: 455 clamp(35px,5vw,64px)/1.04 RecallSerif, Georgia, serif;
+  letter-spacing: -.048em;
+  max-width: min(100%,19ch);
+  text-wrap: balance;
+  white-space: pre-line;
+}
+.recall-paper #study-answer {
+  display: grid;
+  gap: 12px;
+  font: 440 clamp(16px,1.6vw,21px)/1.46 RecallSans,system-ui;
+  letter-spacing: -.018em;
+  max-width: min(100%,43ch);
+  text-wrap: pretty;
+  white-space: pre-line;
+}
+.recall-paper:has(#study-answer) #study-question { font-size: clamp(28px,3.5vw,45px); }
+.recall-paper #study-answer > :not(:first-child) { font-size: .86em; }
+.recall-actions { margin: 0 auto; width: min(100%,445px); gap: 7px; }
+.recall-paper .recall-actions button {
+  min-height: 47px;
+  font-weight: 590;
+  font-size: 15px;
+  letter-spacing: -.02em;
+  border: 1px solid #ffffff74;
+  background: #fff9;
+  flex: 1;
+}
+.recall-paper .recall-actions button:only-child { flex: none; padding: 0 24px; font-size: 16px; }
+.recall-paper .recall-actions button.primary { background: #1b1919; color: #fffefa; border-color: transparent; }
+.recall-actions button.primary:focus-visible { outline-color: white; }
+.recall-subjects {
+  align-self: end;
+  justify-content: safe center;
+  overflow-x: auto;
+  margin: auto;
+  padding-bottom: clamp(6px,1.8svh,22px);
+  gap: clamp(2px,1vw,12px);
+  width: min(100%,540px);
+  scrollbar-width: thin;
+}
+.recall-paper .recall-subjects button {
+  min-width: 44px;
+  min-height: 61px;
+  padding: 6px 2px;
+  max-width: 100px;
+  flex: 1 0 44px;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 660;
+}
+.recall-subjects button span { width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recall-paper .recall-subjects button[aria-pressed=true] {
+  background: #fffefa;
+  box-shadow: 0 4px 11px -6px #4a261833;
+}
+.recall-details { color: var(--muted); display: flex; flex-wrap: wrap; justify-content: space-between; font-size: .8rem; gap: 5px; overflow-wrap: anywhere; }
+@media (hover:hover) {
+ .recall-strip button:hover, .recall-subjects button:hover { background: #fff6; }
+ .recall-actions button:hover { box-shadow: 0 5px 14px -6px #3727224a; }
+}
+@media (max-width:1099px) {
+ .recall-paper { height: clamp(430px,100svh - 212px,820px); }
+}
+@media (max-width:600px) {
+ .atlas-desk:has(.folio-flashcards) #atlas-main { padding: 10px; }
+ .folio-flashcards .page-heading { gap: 6px; padding-bottom: 7px; }
+ .folio-flashcards .page-heading dl { font-size: 12px; gap: 10px; }
+ .folio-flashcards .page-heading h1 { font-size: 1.28rem; }
+ .recall-paper { padding: 7px; height: max(345px,100svh - 224px); gap: 12px; }
+ .recall-paper .recall-subjects button { min-height: 55px; font-size: 11px; gap: 3px; }
+ .recall-subjects { gap: 2px; padding-bottom: 8px; }
+ .recall-subjects img { width: 21px; height: 21px; }
+ .recall-paper #study-question, .recall-paper .recall-empty h2 { font-size: clamp(30px,9.5vw,46px); max-width: min(100%,16ch); }
+ .recall-paper:has(#study-answer) #study-question { font-size: clamp(26px,7.8vw,39px); }
+ .recall-paper .recall-actions button { font-size: 14px; }
+ .recall-strip button { width: 40px; }
+ .recall-count { font-size: 13px; }
+}
+@media (max-width:354px), (max-height:675px) {
+ .recall-paper { gap: 7px; }
+ .recall-paper .recall-subjects button { min-height: 51px; font-size: 10px; }
+ .recall-paper .recall-actions button { min-height: 44px; }
+ .recall-paper #study-answer { font-size: 15px; }
+ .recall-subjects { gap: 1px; padding-bottom: 2px; }
+}
+@media (orientation:landscape) and (max-height:500px) {
+ .recall-paper { height: max(310px,100svh - 22px); grid-template-columns:minmax(0,1fr) minmax(158px,30%); grid-template-rows:auto minmax(0,1fr) auto; }
+ .recall-strip { grid-column:1/-1; }
+ .recall-subjects { grid-column:2;grid-row:2/4;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));max-height:100%; }
+ .recall-paper .recall-subjects button { max-width: none; }
+ .recall-scroll, .recall-actions { grid-column:1; }
+ .recall-paper #study-question { font-size: 26px; }
+}

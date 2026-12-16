@@ -1,6 +1,9 @@
 "use client";
 
 import "./folio-session.css";
+import "./review-paper.css";
+import { ReviewSubjects, reviewPaper } from "./review-subjects";
+import { SlidersHorizontal, Tags } from "lucide-react";
 
 import { formatDistanceToNow } from "date-fns";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
@@ -19,13 +22,6 @@ import {
 const swipeRatings = { left: 1, right: 3 } as const;
 const SWIPE_THRESHOLD = 90;
 const MANAGE_PAGE_SIZE = 120;
-
-const ratingStyles: Record<number, string> = {
-  1: "border-rose-400/40 text-rose-600 dark:text-rose-300",
-  2: "border-amber-400/40 text-amber-700 dark:text-amber-200",
-  3: "border-[color:var(--accent)] bg-[color:var(--accent)] text-[var(--background)]",
-  4: "border-emerald-400/40 text-emerald-700 dark:text-sky-200 dark:border-sky-300/40",
-};
 
 function originLabel(card: StudyCardRecord) {
   return card.isOfficial ? "Official" : card.origin === "ai" ? "AI" : "Yours";
@@ -92,7 +88,12 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
   const [editing, setEditing] = useState<StudyCardRecord | null>(null);
   const [previewCard, setPreviewCard] = useState<StudyCardRecord | null>(null);
   const [isPreviewEditing, setIsPreviewEditing] = useState(false);
-  const [revealed, setRevealed] = useState(false);
+  // Answers are transient, never cached across accounts or written to the schedule.
+  const [openAnswers, setOpenAnswers] = useState<Set<string>>(() => new Set());
+  const decksBySubject = useRef(new Map<string, string>());
+  const reviewSurface = useRef<HTMLDivElement>(null);
+  const answer = useRef<HTMLSpanElement>(null);
+  const subjectSelect = useRef<HTMLSelectElement>(null);
   const [dragX, setDragX] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [isToolsOpen, setIsToolsOpen] = useState(data.allCards.length === 0);
@@ -121,7 +122,7 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
     [cardUpdates, data.dueCards],
   );
   const cardSubject = (card: StudyCardRecord) =>
-    card.subjectName ?? (card.materialId ? materialsById.get(card.materialId)?.subject?.trim() : null) ?? "Personal";
+    card.subjectName?.trim() || card.subjectCode?.trim() || (card.materialId && materialsById.get(card.materialId)?.subject?.trim()) || "Personal";
   const subjects = Array.from(new Set(localAllCards.map(cardSubject))).sort((left, right) => left.localeCompare(right));
   const deckOptions = Array.from(
     new Map(
@@ -143,13 +144,38 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
   const newCount = Math.max(0, data.counts.newAvailable - newDone);
   const dueCount = Math.max(0, data.counts.dueReviews - (completed.length - newDone));
   const filtersHideQueue = hasFilter && !activeDeck.length && queue.length > 0;
-  function clearFilters() {
-    setStudyDeck("all");
-    setStudySubject("all");
-    setRevealed(false);
+  function changeSubject(subject: string) {
+    decksBySubject.current.set(studySubject, studyDeck);
+    const remembered = decksBySubject.current.get(subject);
+    const valid = remembered && localAllCards.some(card =>
+      (subject === "all" || cardSubject(card) === subject) && deckKey(card) === remembered);
+    setStudyDeck(valid ? remembered : "all");
+    setStudySubject(subject);
     setDragX(0);
+    suppressNextClick.current = false;
+  }
+  function switchPaper(subject: string) {
+    changeSubject(subject);
+    // Keep both the new prompt and the subject rack on screen on short phones.
+    reviewSurface.current?.scrollIntoView({ block: "nearest" });
+  }
+  function clearFilters() {
+    changeSubject("all");
+    setStudyDeck("all");
   }
   const topCard = activeDeck[0] ?? null;
+  const currentSubject = topCard ? cardSubject(topCard) : studySubject;
+  const paper = reviewPaper(currentSubject);
+  const revealed = !!topCard && openAnswers.has(topCard.id);
+  function setRevealed(show: boolean) {
+    if (!topCard) return;
+    setOpenAnswers(current => {
+      const next = new Set(current);
+      if (show) next.add(topCard.id);
+      else next.delete(topCard.id);
+      return next;
+    });
+  }
   const done = practice ? practisedIds.size : reviewedThisSessionIds.size;
   const doneInQueue = practice
     ? localAllCards.filter(card => practisedIds.has(card.id) && matchesFilters(card)).length
@@ -400,6 +426,16 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
         });
     });
   }
+
+  useEffect(() => {
+    // For a long question, bring the start of the answer into the paper's own
+    // viewport without scrolling the controls or surrounding page away.
+    const el = answer.current;
+    const scroll = el?.closest(".recall-scroll");
+    if (!el || !scroll) return;
+    const top = el.getBoundingClientRect().top - scroll.getBoundingClientRect().top;
+    if (top > scroll.clientHeight - 70) scroll.scrollTop += top - 16;
+  }, [topCardId, revealed, mode]);
 
   function reveal() {
     restoreReviewFocus.current = true;
@@ -737,65 +773,34 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
         </section>
       ) : (
         <section className="review-session">
-          <aside className="surface">
-            <h2>{practice ? "Practice" : "Today’s review"}</h2>
-            {localAllCards.length > 0 && <div className="grid min-w-0 gap-3 mt-3">
-              <label className="grid min-w-0 gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--muted)]">
-                Subject
-                <select
-                  value={studySubject}
-                  onChange={(event) => {
-                    setStudySubject(event.target.value);
-                    setStudyDeck("all");
-                    setRevealed(false);
-                    setDragX(0);
-                  }}
-                  className="w-full min-w-0 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] px-4 py-3 text-base normal-case tracking-normal text-[color:var(--foreground)] transition focus:border-[color:var(--accent)] focus:ring-4 focus:ring-[color:var(--accent-soft)]"
-                >
-                  <option value="all">All subjects</option>
-                  {subjects.map((subject) => (
-                    <option key={subject} value={subject}>
-                      {subject}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="grid min-w-0 gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--muted)]">
-                Chapter / deck
-                <select
-                  value={studyDeck}
-                  onChange={(event) => {
-                    setStudyDeck(event.target.value);
-                    setRevealed(false);
-                    setDragX(0);
-                  }}
-                  className="w-full min-w-0 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] px-4 py-3 text-base normal-case tracking-normal text-[color:var(--foreground)] transition focus:border-[color:var(--accent)] focus:ring-4 focus:ring-[color:var(--accent-soft)]"
-                >
-                  <option value="all">All decks</option>
-                  {deckOptions.map(([key, title]) => (
-                    <option key={key} value={key}>
-                      {title}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <p className="text-xs leading-5 text-[color:var(--muted)]">
-                {practice
-                  ? `Practice mode · ${activeDeck.length} card${activeDeck.length === 1 ? "" : "s"} · ratings here don't change your schedule.`
-                  : `${activeDeck.length} card${activeDeck.length === 1 ? "" : "s"} in this queue · up to ${data.counts.newPerDay} new cards a day.`}
-              </p>
-              {hasFilter && <button type="button" className="tool" onClick={clearFilters}>Clear filters</button>}
-            </div>}
-          </aside>
-          <div className="min-w-0">
-            {topCard && (
-              <div className="folio-review-position">
-                <span>{revealed ? "Rate your recall" : "Recall the answer"}</span>
-                <progress aria-label="Cards reviewed" value={doneInQueue} max={doneInQueue + activeDeck.length} />
-                <span>{doneInQueue + 1} of {doneInQueue + activeDeck.length}</span>
+          <div
+            ref={reviewSurface}
+            className="recall-paper"
+            style={{
+              backgroundColor: paper.wash,
+              backgroundImage: `url(/recall/${paper.icon}.webp)`,
+            }}
+          >
+            <div className="recall-strip">
+              <strong>{practice ? "Practice" : "Today’s review"}</strong>
+              {topCard && <span className="recall-count">
+                {doneInQueue + 1} / {doneInQueue + activeDeck.length}
+                <progress className="sr-only" aria-label="Cards reviewed" value={doneInQueue} max={doneInQueue + activeDeck.length} />
+              </span>}
+              <div>
+                <button type="button" title="Filter subjects and decks" aria-label="Filter subjects and decks"
+                  onClick={() => subjectSelect.current?.focus()} disabled={!subjects.length}>
+                  <SlidersHorizontal aria-hidden size={19} />
+                </button>
+                {topCard && <button type="button"
+                  title={topCard.isOfficial ? "Tag this card" : "Tag or edit this card"}
+                  aria-label={topCard.isOfficial ? "Tag this card" : "Tag or edit this card"}
+                  onClick={() => { setIsPreviewEditing(false); setPreviewCard(topCard); }}>
+                  <Tags aria-hidden size={19} />
+                </button>}
               </div>
-            )}
-            <div className="folio-review-page">
+            </div>
+            <div className="recall-scroll" key={topCard?.id ?? "complete"}>
               {topCard ? (
                 <button
                   type="button"
@@ -807,7 +812,7 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
                       suppressNextClick.current = false;
                       return;
                     }
-                    setRevealed(true);
+                    reveal();
                   }}
                   onPointerDown={(event) => {
                     dragStartX.current = event.clientX;
@@ -837,145 +842,132 @@ export function FlashcardsStudio({ data,links }: { data: FlashcardsPageData;link
                     dragStartX.current = null;
                     setDragX(0);
                   }}
-                  className="folio-review-card touch-pan-y [overflow-wrap:anywhere]"
+                  className="recall-content touch-pan-y [overflow-wrap:anywhere]"
                   style={{ transform: `translateX(${dragX}px) rotate(${dragX / 18}deg)` }}
                 >
-                  <div className="flex flex-wrap items-start justify-between gap-4">
-                    <div className="min-w-0 flex-auto">
-                      <div className="flex flex-wrap gap-2">
-                        <span className="rounded-full bg-[color:var(--accent)] px-3 py-1 text-[0.65rem] font-bold uppercase tracking-[0.18em] text-[var(--background)]">
-                          {originLabel(topCard)}
-                        </span>
-                        {topCard.state === 0 ? (
-                          <span className="rounded-full border border-white/45 bg-white/25 px-3 py-1 text-[0.65rem] font-bold uppercase tracking-[0.18em] backdrop-blur-xl">
-                            New
-                          </span>
-                        ) : null}
-                        {topCard.rank !== "N" ? (
-                          <span className="rounded-full border border-white/45 bg-white/25 px-3 py-1 text-[0.65rem] font-bold uppercase tracking-[0.18em] backdrop-blur-xl">
-                            {topCard.rank} · {rankMeta[topCard.rank].hint}
-                          </span>
-                        ) : null}
-                      </div>
-                      {topCard.topic ? (
-                        <p className="mt-5 text-xs font-semibold uppercase tracking-[0.26em] text-[color:var(--muted)]">{topCard.topic}</p>
-                      ) : null}
-                      <h4 id="study-question" className="mt-4 text-2xl font-semibold leading-tight">{topCard.prompt}</h4>
-                    </div>
-                    <span className="rounded-full border border-[color:var(--border-soft)] px-3 py-1 text-xs text-[color:var(--muted)]">{topCard.deckTitle}</span>
-                  </div>
-                  {revealed && <div id="study-answer" className="mt-4 border-t border-[var(--border-soft)] pt-4">
-                      <div className="grid gap-4">
-                        <p className="whitespace-pre-line text-sm leading-7 text-[color:var(--foreground-soft)]">{topCard.answer}</p>
-                        {topCard.explanation ? (
-                          <p className="whitespace-pre-line border-t border-[color:var(--border-soft)] pt-4 text-sm leading-7 text-[color:var(--muted)]">
-                            {topCard.explanation}
-                          </p>
-                        ) : null}
-                        {sourceLine(topCard) ? (
-                          <p className="text-xs leading-5 text-[color:var(--muted)]">Source: {sourceLine(topCard)}</p>
-                        ) : null}
-                      </div>
-                  </div>}
+                  <span className="recall-topic">{currentSubject}{topCard.topic && topCard.topic !== currentSubject ? " · " + topCard.topic : ""}</span>
+                  <span id="study-question">{topCard.prompt}</span>
+                  {revealed && (
+                    <span id="study-answer" ref={answer}>
+                      <span>{topCard.answer}</span>
+                      {topCard.explanation && <span>{topCard.explanation}</span>}
+                      {sourceLine(topCard) && <small>Source: {sourceLine(topCard)}</small>}
+                    </span>
+                  )}
                 </button>
               ) : (
-                <div className="surface grid min-h-52 content-center justify-items-center gap-3 text-center">
+                <div className="recall-empty grid min-h-52 content-center justify-items-center gap-3 text-center">
                   <h2 aria-live="polite" tabIndex={-1} ref={completionHeading}>
                     {!localAllCards.length ? "No cards yet" :
+                      filtersHideQueue && doneInQueue ? "This queue is complete" :
                       filtersHideQueue ? "No cards match these filters" :
                       practice ? "Practice complete" : "All caught up for now"}
                   </h2>
                   {done > 0 && !filtersHideQueue && (
-                    <p className="subtle">{done} {done === 1 ? "card" : "cards"} {practice ? "practised" : "reviewed"} this visit.</p>
+                    <p className="recall-meta">{done} {done === 1 ? "card" : "cards"} {practice ? "practised" : "reviewed"} this visit.</p>
                   )}
                   {!localAllCards.length ? (
                     <button type="button" className="action" onClick={() => { setMode("manage"); setIsToolsOpen(true); }}>
                       Create or import cards
                     </button>
                   ) : filtersHideQueue ? (
-                    <p className="subtle">Clear filters to see {queue.length} remaining {queue.length === 1 ? "card" : "cards"}.</p>
+                    <p className="recall-meta">{subjects.length > 1 ? "Switch subjects or clear filters" : "Clear filters"} to see {queue.length} remaining {queue.length === 1 ? "card" : "cards"}.</p>
                   ) : !practice && localAllCards.some(matchesFilters) ? (
                     <>
-                      <p className="subtle">Practice won’t change your review schedule.</p>
+                      <p className="recall-meta">Practice won’t change your review schedule.</p>
                       <Link href="/study/notes" className="tool">Back to notes</Link>
                       <button type="button" className="action" onClick={() => {
                         setPractice(true);
                         setPractisedIds(new Set());
-                        setRevealed(false);
+                        setOpenAnswers(new Set());
                       }}>Start practice</button>
                     </>
                   ) : null}
                 </div>
+
               )}
+              {revealed && topCard && references(topCard.id)}
             </div>
+            <div className="recall-actions">
+              {topCard && (revealed ? (
+                reviewRatings.map(option => (
+                  <button type="button" key={option.value} ref={option.value === 1 ? firstRating : undefined}
+                    className={option.value === 3 ? "primary" : ""}
+                    aria-keyshortcuts={option.key} title={option.label + " (" + option.key + ")"}
+                    disabled={isPending && activeCardId === topCard.id}
+                    onClick={() => review(topCard, option.value)}>{option.label}</button>
+                ))
+              ) : (
+                <button type="button" onClick={reveal} ref={revealButton} className="primary" aria-keyshortcuts="Space">
+                  Show answer
+                </button>
+              ))}
+            </div>
+            <ReviewSubjects subjects={subjects} selected={studySubject} onSelect={switchPaper} />
             <span className="sr-only" aria-live="polite" aria-atomic="true">
               {topCard && (revealed ? "Answer: " + topCard.answer : "Question: " + topCard.prompt)}
             </span>
-            {revealed && topCard && references(topCard.id)}
-            {practice ? (
-              <div className="mt-4 flex justify-center">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPractice(false);
-                    setPractisedIds(new Set());
-                    setRevealed(false);
-                  }}
-                  className="text-xs font-semibold text-[color:var(--muted)] underline underline-offset-4"
-                >
-                  Back to today’s review
-                </button>
-              </div>
-            ) : null}
-            {topCard ? (
-              <div className="mt-6 grid gap-3">
-                {revealed ? (
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                    {reviewRatings.map((option) => (
-                      <button
-                        key={option.value}
-                        ref={option.key === "1" ? firstRating : undefined}
-                        type="button"
-                        disabled={isPending && activeCardId === topCard.id}
-                        onClick={() => review(topCard, option.value)}
-                        className={`rounded-full border px-4 py-3 text-sm font-semibold ${ratingStyles[option.value]}`}
-                      >
-                        {option.label}
-                        <span className="ml-2 hidden text-xs opacity-60 sm:inline">{option.key}</span>
-                      </button>
-                    ))}
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={reveal}
-                    ref={revealButton}
-                    className="action"
-                  >
-                    Show answer
-                    <span className="ml-2 hidden text-xs opacity-70 sm:inline">Space</span>
-                  </button>
-                )}
-                <div className="flex flex-wrap items-center justify-center gap-3 text-xs text-[color:var(--muted)]">
-                  {revealed ? <span>Swipe left for Again, right for Good.</span> : null}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsPreviewEditing(false);
-                      setPreviewCard(topCard);
-                    }}
-                    className="font-semibold underline underline-offset-4"
-                  >
-                    {topCard.isOfficial ? "Tag this card" : "Tag or edit this card"}
-                  </button>
-                </div>
-              </div>
-            ) : null}
           </div>
+          {error && <p role="alert">{error}</p>}
+          {topCard && <div className="recall-details">
+            <span>{topCard.deckTitle} · {originLabel(topCard)}{topCard.state === 0 && " · New"}
+              {topCard.rank !== "N" && " · " + rankMeta[topCard.rank].hint}</span>
+            {revealed && <span>Swipe left for Again, right for Good.</span>}
+          </div>}
+          {practice && <button type="button" className="tool" onClick={() => {
+            setPractice(false);
+            setPractisedIds(new Set());
+            setOpenAnswers(new Set());
+          }}>Back to today’s review</button>}
+          <aside className="surface review-filters">
+            <h2>{practice ? "Practice" : "Today’s review"}</h2>
+            {localAllCards.length > 0 && <div className="grid min-w-0 gap-3 mt-3">
+              <label className="grid min-w-0 gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--muted)]">
+                Subject
+                <select
+                  ref={subjectSelect}
+                  value={studySubject}
+                  onChange={(event) => changeSubject(event.target.value)}
+                  className="w-full min-w-0 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] px-4 py-3 text-base normal-case tracking-normal text-[color:var(--foreground)] transition focus:border-[color:var(--accent)] focus:ring-4 focus:ring-[color:var(--accent-soft)]"
+                >
+                  <option value="all">All subjects</option>
+                  {subjects.map((subject) => (
+                    <option key={subject} value={subject}>
+                      {subject}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="grid min-w-0 gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--muted)]">
+                Chapter / deck
+                <select
+                  value={studyDeck}
+                  onChange={(event) => {
+                    setStudyDeck(event.target.value);
+                    setDragX(0);
+                  }}
+                  className="w-full min-w-0 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] px-4 py-3 text-base normal-case tracking-normal text-[color:var(--foreground)] transition focus:border-[color:var(--accent)] focus:ring-4 focus:ring-[color:var(--accent-soft)]"
+                >
+                  <option value="all">All decks</option>
+                  {deckOptions.map(([key, title]) => (
+                    <option key={key} value={key}>
+                      {title}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <p className="text-xs leading-5 text-[color:var(--muted)]">
+                {practice
+                  ? `Practice mode · ${activeDeck.length} card${activeDeck.length === 1 ? "" : "s"} · ratings here don't change your schedule.`
+                  : `${activeDeck.length} card${activeDeck.length === 1 ? "" : "s"} in this queue · up to ${data.counts.newPerDay} new cards a day.`}
+              </p>
+              {hasFilter && <button type="button" className="tool" onClick={clearFilters}>Clear filters</button>}
+            </div>}
+          </aside>
         </section>
       )}
 
-      {error ? (
+      {mode !== "study" && error ? (
         <p className="rounded-xl border border-rose-400/20 bg-rose-500/10 px-4 py-3 text-sm text-rose-500">
           {error}
         </p>

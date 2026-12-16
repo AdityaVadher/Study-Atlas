@@ -1,8 +1,8 @@
 .folio-flashcards .review-session {
   display: flex;
   flex-direction: column;
-  gap: 20px;
-  max-width: 760px;
+  gap: 12px;
+  max-width: 990px;
   width: 100%;
 }
 .folio-flashcards .review-session > * { width: 100%; }
@@ -25,31 +25,11 @@
   padding: 8px;
   border-radius: 7px;
 }
-.folio-review-position {
-  display: grid;
-  grid-template-columns: auto minmax(24px,1fr) auto;
-  gap: 12px;
-  align-items: center;
-  font-size: .8125rem;
-  color: var(--muted);
-  padding: 0 0 12px;
-}
-.folio-review-position progress,.folio-focus-progress {
+.folio-focus-progress {
   accent-color: var(--accent);
   inline-size: 100%;
   block-size: 4px;
 }
-.folio-review-card {
-  display: block;
-  width: 100%;
-  min-height: clamp(218px,34vh,350px);
-  padding: clamp(16px,4vw,36px);
-  text-align: left;
-  background: var(--panel-strong);
-  border: 1px solid var(--border-soft);
-  border-radius: 10px;
-}
-.folio-review-card h4 { font-size: clamp(1.25rem,3vw,1.9rem); }
 .folio-focus .folio-focus-header {
   display: flex; justify-content: space-between; align-items: center;
   padding-block-end: 8px; border-block-end: 1px solid var(--border-soft);
@@ -77,6 +57,3 @@
 }
 .folio-focus-resume:hover { border-color: var(--accent); }
 .folio-focus-resume small { display: block; color: var(--muted); }
-@media (prefers-reduced-motion: reduce) {
-  .folio-review-card { transition: none; }
-}
