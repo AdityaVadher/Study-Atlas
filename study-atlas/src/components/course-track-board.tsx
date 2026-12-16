@@ -80,6 +80,7 @@ function subjectRevisionCompletion(chapters: CourseChapterRecord[]) {
 export function CourseTrackBoard({ data }: { data: CourseTrackData }) {
   const router = useRouter();
   const [subjectName, setSubjectName] = useState("");
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [chapterTitles, setChapterTitles] = useState<Record<string, string>>({});
   const [selectedChapterIds, setSelectedChapterIds] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -192,6 +193,10 @@ export function CourseTrackBoard({ data }: { data: CourseTrackData }) {
     });
   }
 
+  const nextSubject = data.subjects.find(subject =>
+    subject.chapters.some(chapter => stepKeys.some(key => !chapter[key])),
+  );
+  const nextChapter = nextSubject?.chapters.find(chapter => stepKeys.some(key => !chapter[key]));
   const heatCells = data.subjects.flatMap((subject) =>
     subject.chapters.map((chapter) => ({
       id: chapter.id,
@@ -202,18 +207,37 @@ export function CourseTrackBoard({ data }: { data: CourseTrackData }) {
   );
 
   return (
-    <div className="grid gap-4">
-      {data.subjects.length > 0 && <section className="surface">
+    <div className="grid min-w-0 gap-4 [overflow-wrap:anywhere]">
+      {nextSubject && nextChapter && (
+        <section className="surface flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <small>Next unchecked step · {nextSubject.name}</small>
+            <h2>{nextChapter.title}</h2>
+          </div>
+          <button className="action" type="button" onClick={() => {
+            const row = document.getElementById("chapter-" + nextChapter.id);
+            const subject = row?.closest("details");
+            if (subject) subject.open = true;
+            row?.querySelector<HTMLButtonElement>('button[aria-pressed="false"]')?.focus();
+          }}>
+            Go to {stepLabels[stepKeys.findIndex(key => !nextChapter[key])]}
+          </button>
+        </section>
+      )}
+      {data.stats.chapters > 0 && <section className="surface">
         <div className="flex items-center flex-wrap justify-between gap-2">
           <h2>{data.stats.completionPercent}% complete</h2>
           <small>{data.stats.subjects} subject{data.stats.subjects === 1 ? "" : "s"} · {data.stats.chapters} chapter{data.stats.chapters === 1 ? "" : "s"} · {data.stats.completedSteps} of {data.stats.totalSteps} steps</small>
         </div>
         <progress className="my-2 w-full" aria-label="Course completion" value={data.stats.completionPercent} max={100}/>
-        <small>Lectures {data.stats.lecturePercent}% · Revisions {data.stats.revisionPercent}%</small>
+        <small>Lectures {data.stats.lecturePercent}% · Revisions {data.stats.revisionPercent}% across 3 rounds</small>
       </section>}
 
       <details className="surface" open={!data.subjects.length}>
-        <summary className="font-semibold">New subject</summary>
+        <summary className="min-h-11 cursor-pointer font-semibold">
+          {data.subjects.length ? "New subject" : "Add your first subject"}
+        </summary>
+        <p className="subtle">Track one lecture and three revisions per chapter. Your study plan schedules subjects separately.</p>
         <div className="mt-3 flex flex-wrap items-end gap-3">
           <label className="grid min-w-[min(240px,100%)] flex-1 gap-2">
             <span className="text-xs font-bold uppercase tracking-[0.18em] text-[color:var(--muted)]">
@@ -230,7 +254,7 @@ export function CourseTrackBoard({ data }: { data: CourseTrackData }) {
             type="button"
             onClick={addSubject}
             disabled={isPending}
-            className="inline-flex items-center gap-2 rounded-xl bg-[color:var(--accent)] px-5 py-3 text-sm font-semibold text-[var(--background)] disabled:opacity-60"
+            className={data.subjects.length ? "tool" : "action"}
           >
             <Plus className="h-4 w-4" />
             Add subject
@@ -253,6 +277,11 @@ export function CourseTrackBoard({ data }: { data: CourseTrackData }) {
           return (
             <details
               key={subject.id}
+              open={expanded[subject.id] ?? (data.subjects.length === 1 && !subject.chapters.length)}
+              onToggle={event => {
+                const open = event.currentTarget.open;
+                setExpanded(current => ({ ...current, [subject.id]: open }));
+              }}
               className="group overflow-hidden rounded-xl border border-[var(--border-soft)] bg-[var(--panel-strong)]"
             >
               <summary className="cursor-pointer list-none p-3">
@@ -262,9 +291,9 @@ export function CourseTrackBoard({ data }: { data: CourseTrackData }) {
                       <BookOpenCheck className="h-5 w-5" />
                     </div>
                     <div className="min-w-0">
-                      <h3 className="line-clamp-1 text-xl font-semibold">{subject.name}</h3>
+                      <h3 className="text-xl font-semibold">{subject.name}</h3>
                       <p className="text-sm text-[color:var(--muted)]">
-                        {subject.chapters.length} chapter{subject.chapters.length === 1 ? "" : "s"} · {progress}% overall
+                        {subject.chapters.length ? `${subject.chapters.length} chapter${subject.chapters.length === 1 ? "" : "s"} · ${progress}% overall` : "Add your first chapter"}
                       </p>
                     </div>
                   </div>
@@ -305,8 +334,10 @@ export function CourseTrackBoard({ data }: { data: CourseTrackData }) {
               </summary>
 
               <div className="border-t border-[color:var(--border-soft)] p-5 pt-4">
+                <label className="mb-2 block text-sm font-semibold" htmlFor={"chapter-name-" + subject.id}>Chapter name</label>
                 <div className="flex flex-wrap items-center gap-2">
                   <input
+                    id={"chapter-name-" + subject.id}
                     value={chapterTitles[subject.id] ?? ""}
                     onChange={(event) =>
                       setChapterTitles((current) => ({
@@ -314,14 +345,14 @@ export function CourseTrackBoard({ data }: { data: CourseTrackData }) {
                         [subject.id]: event.target.value,
                       }))
                     }
-                    placeholder="New chapter"
+                    placeholder="e.g. Leases"
                     className="min-h-11 min-w-[min(220px,100%)] flex-1 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] px-4 py-2 text-sm outline-none focus:border-[color:var(--border-strong)]"
                   />
                   <button
                     type="button"
                     onClick={() => addChapter(subject.id)}
                     disabled={isPending}
-                    className="rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] px-4 py-2 text-sm font-semibold disabled:opacity-60"
+                    className="tool"
                   >
                     Add chapter
                   </button>
@@ -330,7 +361,7 @@ export function CourseTrackBoard({ data }: { data: CourseTrackData }) {
                       <button
                         type="button"
                         onClick={() => toggleSubjectSelection(subjectChapterIds)}
-                        className="rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] px-4 py-2 text-sm font-semibold disabled:opacity-60"
+                        className="tool"
                       >
                         {selectedSubjectChapterIds.length === subject.chapters.length
                           ? "Clear selection"
@@ -372,7 +403,7 @@ export function CourseTrackBoard({ data }: { data: CourseTrackData }) {
                       </p>
                     ) : null}
                     {subject.chapters.map((chapter) => (
-                      <div key={chapter.id} className="grid gap-3 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] p-4 lg:grid-cols-[1fr_auto] lg:items-center">
+                      <div id={"chapter-" + chapter.id} key={chapter.id} className="grid min-w-0 gap-3 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] p-4 2xl:grid-cols-[minmax(0,1fr)_auto] 2xl:items-center">
                         <div>
                           <div className="flex flex-wrap items-center gap-2">
                             <label className="inline-flex size-11 items-center justify-center" title={`Select ${chapter.title}`}>
@@ -420,11 +451,13 @@ export function CourseTrackBoard({ data }: { data: CourseTrackData }) {
                           </select>
                           {stepKeys.map((key, index) => (
                             <button
+                              aria-label={stepLabels[index] + " · " + chapter.title}
+                              aria-pressed={chapter[key]}
                               key={key}
                               type="button"
                               disabled={isPending}
                               onClick={() => updateChapter(chapter, key)}
-                              className={`inline-flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-semibold transition ${stepClass(chapter[key])}`}
+                              className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold transition ${stepClass(chapter[key])}`}
                             >
                               {chapter[key] ? <Check className="h-3.5 w-3.5" /> : <RotateCcw className="h-3.5 w-3.5" />}
                               {stepLabels[index]}
@@ -434,7 +467,7 @@ export function CourseTrackBoard({ data }: { data: CourseTrackData }) {
                             type="button"
                             onClick={() => deleteChapter(chapter.id, chapter.title)}
                             disabled={isPending}
-                            className="inline-flex aspect-square h-9 items-center justify-center rounded-full border border-rose-400/30 bg-rose-500/10 text-rose-600 transition hover:border-rose-500 disabled:opacity-60"
+                            className="inline-flex aspect-square h-11 items-center justify-center rounded-full border border-rose-400/30 bg-rose-500/10 text-rose-600 transition hover:border-rose-500 disabled:opacity-60"
                             title={`Delete ${chapter.title}`}
                             aria-label={`Delete ${chapter.title}`}
                           >

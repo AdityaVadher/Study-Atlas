@@ -734,9 +734,9 @@ test("Daily work comes before optional charts, upload forms and course details",
   await page.getByText("Add material",{exact:true}).click();
   await expect(page.locator("#add-material")).toHaveAttribute("open");
   await page.goto("/course-track");
-  await expect(page.getByText("Leases",{exact:true})).toBeHidden();
+  await expect(page.locator("h4").filter({hasText:"Leases"})).toBeHidden();
   await page.getByText("Financial reporting",{exact:true}).click();
-  await expect(page.getByText("Leases",{exact:true})).toBeVisible();
+  await expect(page.locator("h4").filter({hasText:"Leases"})).toBeVisible();
   await page.getByText("Chapter heatmap",{exact:true}).click();
   await expect(page.getByTitle(/Financial reporting: Leases/)).toBeVisible();
   await page.goto("/study/focus");

@@ -37,7 +37,7 @@ export default async function CourseTrackPage() {
       description="Add subjects and chapters, then track lectures and revision rounds without mixing them into notes or flashcards."
       badge={`${data.courseTrack.stats.completionPercent}% complete`}
     >
-      <h1 className="headline">Course Track</h1>
+      <header className="page-heading"><h1 className="headline">Course Track</h1></header>
       <CourseTrackBoard data={data.courseTrack} />
       {data.courseTrack.stats.chapters > 0 && <details className="history-panels">
         <summary>Progress by difficulty</summary>

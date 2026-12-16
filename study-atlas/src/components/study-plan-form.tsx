@@ -124,8 +124,8 @@ export function StudyPlanForm({
   }
 
   return (
-    <form onSubmit={save} className="mx-auto w-full max-w-5xl grid gap-5">
-      <header className="flex items-center justify-between gap-3 flex-wrap">
+    <form onSubmit={save} className="mx-auto w-full min-w-0 max-w-5xl grid gap-5 [overflow-wrap:anywhere]">
+      <header className="page-heading">
         <h1 className="headline">
           {previous ? "Edit your study plan" : "Set up your study plan"}
         </h1>
@@ -134,7 +134,7 @@ export function StudyPlanForm({
         </Link>
       </header>
       <div className="grid gap-5 lg:grid-cols-[1.25fr_1fr] items-start">
-        <fieldset disabled={saving} className="surface grid gap-5">
+        <fieldset disabled={saving} className="surface min-w-0 grid gap-5">
           <h2>Your exam</h2>
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="grid gap-2 font-semibold min-w-0">
@@ -203,7 +203,7 @@ export function StudyPlanForm({
           <div>
             <h2>Subjects</h2>
             <p className="subtle mb-3">
-              You’ll revise one selected subject each revision day.
+              One subject per revision day, in selection order. This won’t change Course Track.
             </p>
             <div className="grid gap-2">
               {available.map((name) => {
@@ -230,10 +230,11 @@ export function StudyPlanForm({
                 );
               })}
             </div>
-            <div className="mt-3 flex gap-2">
+            <label htmlFor="extra-subject" className="mt-3 block text-sm font-semibold">Additional subject</label>
+            <div className="mt-2 flex gap-2">
               <input
                 className="flex-1 w-0"
-                aria-label="Additional subject"
+                id="extra-subject"
                 placeholder="Add a subject"
                 maxLength={100}
                 value={extra}
@@ -251,7 +252,7 @@ export function StudyPlanForm({
             </div>
           </div>
         </fieldset>
-        <fieldset disabled={saving} className="surface grid gap-5">
+        <fieldset disabled={saving} className="surface min-w-0 grid gap-5">
           <h2>Revision routine</h2>
           <label className="grid gap-2 font-semibold">
             Daily focus goal (minutes)
@@ -314,11 +315,11 @@ export function StudyPlanForm({
               · {days.length} revision {days.length === 1 ? "day" : "days"} per
               week
             </span>
-            {next && (
-              <span className="subtle">
-                {next.label} · {next.subject}
-              </span>
-            )}
+            {next ? (
+              <strong>Revise {next.label === "Today" ? "today" : "on " + next.label}: {next.subject}</strong>
+            ) : valid && remaining !== null && remaining > 0 ? (
+              <span>No revision day before this exam. Choose an earlier weekday.</span>
+            ) : null}
           </div>
           {error && (
             <p role="alert" className="text-sm font-semibold">

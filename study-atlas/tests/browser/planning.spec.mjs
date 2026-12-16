@@ -146,3 +146,21 @@ test("Running and paused prompts restore exact task state, mini controls and one
   await expect(dialog.getByText("1 min · 1 session")).toBeVisible();
   await expect(dialog.getByRole("checkbox", {name: /^Evidence/})).not.toBeChecked();
 });
+
+test("Course Track opens a specific unchecked step without marking it; plan remains separate", async ({page, request}) => {
+  await page.setViewportSize({width:320, height:740});
+  await request.post(fixtureURL + "/reset?course=1");
+  await page.goto("/course-track");
+  await page.getByRole("button", {name:"Necessary only"}).click();
+  await expect(page.getByRole("heading", {name:"Leases",level:2})).toBeVisible();
+  await page.getByRole("button", {name:"Go to Rev 1"}).click();
+  await expect(page.getByRole("button", {name:"Rev 1 · Leases",pressed:false})).toBeFocused();
+  await expect(page.getByLabel("Chapter name")).toBeVisible();
+  await expect(page.getByRole("button", {name:"Lecture · Leases",pressed:true})).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+  await page.goto("/onboarding");
+  await page.getByLabel("Target exam date").fill(studyDate(30));
+  await page.getByRole("button", {name:"Sun", exact:true}).click();
+  await expect(page.getByText("Revise today: Financial Reporting")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+});

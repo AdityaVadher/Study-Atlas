@@ -37,7 +37,8 @@ export function PlanSummary({
               : left === 1
                 ? "1 day left"
                 : left + " days left"}
-            {next && " · " + next.label + " · " + next.subject}
+            {next && <strong className="block">Revise {next.label === "Today" ? "today" : "on " + next.label}: {next.subject}</strong>}
+            {!next && left > 0 && <span className="block">No revision day before the exam.</span>}
           </p>
         )}
       </div>
