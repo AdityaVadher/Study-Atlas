@@ -6,8 +6,8 @@ import {
   ArrowDown,
   ArrowUp,
   CalendarRange, GraduationCap,
-  LayoutDashboard,
-  Brain, NotebookTabs, TimerReset, FolderOpen, Files, ChevronLeft, ChevronRight,
+  House, ChartColumn,
+  Brain, NotebookTabs, TimerReset, FolderOpen, ChevronLeft, ChevronRight,
   WandSparkles,
   type LucideIcon,
 } from "lucide-react";
@@ -26,14 +26,14 @@ export type NavItem = {
 };
 
 export const navItems: NavItem[] = [
-  { id: "analysis", href: "/analysis", label: "Analysis", icon: LayoutDashboard },
+  { id: "home", href: "/", label: "Home", icon: House },
   { id: "flashcards", href: "/study/flashcards", label: "Flashcards", icon: Brain },
   { id: "notes", href: "/study/notes", label: "Notes", icon: NotebookTabs },
   { id: "focus", href: "/study/focus", label: "Focus", icon: TimerReset },
   { id: "library", href: "/study/files", label: "Library", icon: FolderOpen },
   { id: "calendar", href: "/calendar", label: "Calendar", icon: CalendarRange },
+  { id: "analysis", href: "/analysis", label: "Analysis", icon: ChartColumn },
   { id: "course-track", href: "/course-track", label: "Course Track", icon: GraduationCap },
-  { id: "mapping", href: "/course-track/mapping", label: "Past Year Mapping", icon: Files },
   { id: "ai-studio", href: "/ai-studio", label: "AI Studio", icon: WandSparkles },
 ];
 
@@ -43,10 +43,10 @@ function readNavOrder() {
   try {
     const parsed = JSON.parse(window.localStorage.getItem(NAV_ORDER_KEY) ?? "[]") as string[];
     const known = new Set(navItems.map((item) => item.id));
-    // Keep expanded destinations in the former Study and Course Track positions.
+    // Keep expanded destinations in the former Study position.
     const expanded = parsed.flatMap(id => {
+      if (id === "analysis" && !parsed.includes("home")) return ["home", "analysis"];
       if (id === "study") return ["flashcards", "notes", "focus", "library"];
-      if (id === "course-track" && !parsed.includes("mapping")) return [id, "mapping"];
       return [id];
     });
     const saved = [...new Set(expanded.filter(id => known.has(id)))];
@@ -85,9 +85,7 @@ export function useOrderedNavItems() {
 }
 
 function isActivePath(pathname: string, href: string) {
-  if (href === "/analysis") {
-    return pathname === "/" || pathname === "/analysis";
-  }
+  if (href === "/") return pathname === "/";
 
   return pathname === href || pathname.startsWith(`${href}/`);
 }
@@ -165,11 +163,11 @@ export function NavOrderManager() {
   }
 
   return (
-    <div className="grid gap-2">
+    <div className="order-list">
       {orderedItems.map((item, index) => {
         const Icon = item.icon;
         return (
-          <div key={item.id} className="flex items-center justify-between gap-3 rounded-[1.2rem] border border-[color:var(--border-soft)] bg-white/70 px-3 py-2">
+          <div key={item.id} className="preference-row">
             <span className="flex items-center gap-2 text-sm font-semibold">
               <Icon className="h-4 w-4 text-[color:var(--accent)]" strokeWidth={2.2} />
               {item.label}
@@ -179,19 +177,19 @@ export function NavOrderManager() {
                 type="button"
                 onClick={() => move(item.id, -1)}
                 disabled={index === 0}
-                className="rounded-full border border-[color:var(--border-soft)] bg-white p-1.5 disabled:opacity-35"
+                className="order-button"
                 aria-label={`Move ${item.label} up`}
               >
-                <ArrowUp className="h-3.5 w-3.5" strokeWidth={2.2} />
+                <ArrowUp className="size-4" strokeWidth={2.2} />
               </button>
               <button
                 type="button"
                 onClick={() => move(item.id, 1)}
                 disabled={index === orderedItems.length - 1}
-                className="rounded-full border border-[color:var(--border-soft)] bg-white p-1.5 disabled:opacity-35"
+                className="order-button"
                 aria-label={`Move ${item.label} down`}
               >
-                <ArrowDown className="h-3.5 w-3.5" strokeWidth={2.2} />
+                <ArrowDown className="size-4" strokeWidth={2.2} />
               </button>
             </span>
           </div>
@@ -200,7 +198,7 @@ export function NavOrderManager() {
       <button
         type="button"
         onClick={reset}
-        className="mt-2 rounded-full bg-black px-4 py-3 text-sm font-bold text-white hover:bg-[#193532]"
+        className="tool mt-3 text-sm"
       >
         Reset navigation order
       </button>

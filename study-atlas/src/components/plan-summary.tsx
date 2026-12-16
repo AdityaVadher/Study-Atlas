@@ -24,10 +24,10 @@ export function PlanSummary({
       <div className="min-w-0 flex-1 basis-56 grid gap-1">
         <h2 className="flex gap-2 items-center">
           <CalendarDays className="shrink-0" size={19} />
-          {plan ? examLabel(plan) : "Plan your exam preparation"}
+          {plan ? examLabel(plan) : "Study plan"}
         </h2>
         {left === null ? (
-          <small>Choose your exam date, subjects and revision days.</small>
+          <small>Set an exam date and schedule revisions.</small>
         ) : left < 0 ? (
           <small>Your target date has passed. Choose your next attempt.</small>
         ) : (
@@ -53,8 +53,8 @@ export function PlanSummary({
           />
         </div>
       )}
-      <Link href="/onboarding" className={plan ? "tool" : "action"}>
-        {plan ? "Edit study plan" : "Set up study plan"}
+      <Link href="/onboarding" className="tool">
+        {plan ? "Edit study plan" : "Set up plan"}
       </Link>
     </section>
   );

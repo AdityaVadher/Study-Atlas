@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 
 const destinations = [
-  ["Analysis", "/analysis"],
+  ["Home", "/"],
   ["Flashcards", "/study/flashcards"],
   ["Notes", "/study/notes"],
   ["Focus", "/study/focus"],
@@ -13,6 +13,7 @@ const destinations = [
   ["Calendar", "/calendar"],
   ["Course Track", "/course-track"],
   ["Ask AI", "/ai-studio/ask"],
+  ["Analysis", "/analysis"],
 ] as const;
 
 export function KeyboardShortcuts({ onSearch }: { onSearch: () => void }) {
@@ -56,7 +57,7 @@ export function KeyboardShortcuts({ onSearch }: { onSearch: () => void }) {
         e.metaKey ||
         e.ctrlKey ||
         e.shiftKey ||
-        !/^Digit[1-8]$/.test(e.code)
+        !/^Digit[1-9]$/.test(e.code)
       )
         return;
       if (document.querySelector('[contenteditable="true"]')) return;

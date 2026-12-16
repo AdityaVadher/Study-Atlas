@@ -71,18 +71,15 @@ for (const [device, width, height, dark] of [
     await expect(page.getByRole("button", { name: dark ? "Switch to light mode" : "Switch to dark mode" })).toBeVisible();
     await expect(page.getByRole("button", { name: /Add Note/ })).toHaveCount(1);
     const appNav = page.getByRole("navigation", { name: "Primary navigation" });
-    await expect(appNav).toBeHidden();
-    await page.getByRole("button", { name: "Study Atlas navigation" }).click();
     await expect(appNav).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(appNav).toBeHidden();
+    await expect(page.getByRole("navigation",{name:"Folder path"})).toBeVisible();
     await expect(page.getByText(/Live Activity|Generated|Lecture Files/i)).toHaveCount(0);
 
     await test.step("5.1 and 5.2 existing files, marks and PDF import", async () => {
-      let pane = await openFolders(page, mobile);
-      await pane.getByRole("link", { name: "Existing notebook", exact: true }).click();
+      await page.getByRole("link", { name: "Existing notebook", exact: true }).click();
+      await expect(appNav).toBeHidden();
       await expect(page.getByText(/Preserved notebook content/)).toBeVisible();
-      pane = await openFolders(page, mobile);
+      let pane = await openFolders(page, mobile);
       await pane.getByRole("link", { name: "Existing file", exact: true }).click();
       await expect(page.getByText("Existing file contents")).toBeVisible();
       pane = await openFolders(page, mobile);
@@ -215,6 +212,9 @@ for (const [device, width, height, dark] of [
         await signIn(fresh, baseURL);
         const newPage = await fresh.newPage();
         await newPage.goto("/study/notes");
+        await expect(newPage).toHaveURL(/\/study\/notes$/);
+        await newPage.getByRole("button",{name:"Necessary only"}).click();
+        await newPage.getByRole("link",{name:/Continue.*Existing PDF.*Page 2/}).click();
         await expect(newPage).toHaveURL(new RegExp(pdfId + "\\?page=2$"));
         await expect(newPage.getByLabel("Page", { exact: true })).toHaveValue("2");
       } finally {
@@ -551,11 +551,11 @@ test("two fingers navigate without ink and a pen takes priority over palm contac
   await expect(strokes(page)).toHaveCount(2);
 });
 
-test("central navigation exposes every destination and Exit Notes opens Analysis", async ({page,context,request,baseURL}) => {
+test("central navigation exposes every destination and Exit Notes opens Home", async ({page,context,request,baseURL}) => {
   await request.post(fixtureURL + "/reset");
   await signIn(context, baseURL);
   await page.addInitScript(() => {
-    localStorage.setItem("study-atlas-nav-order", JSON.stringify(["calendar","study","analysis","course-track","ai-studio","settings","account"]));
+    localStorage.setItem("study-atlas-nav-order", JSON.stringify(["calendar","study","analysis","course-track","mapping","ai-studio","settings","account"]));
   });
   await page.goto("/study/notes/" + pdfId);
   await page.getByRole("button", { name: "Necessary only" }).click();
@@ -581,11 +581,184 @@ test("central navigation exposes every destination and Exit Notes opens Analysis
     await expect(nav).toBeHidden();
   }
   await exit.click();
-  await expect(page).toHaveURL(/\/analysis$/, {timeout:15000});
-  await expect(nav.locator("[aria-current]")).toHaveText("Analysis");
+  await expect(page).toHaveURL(baseURL + "/", {timeout:15000});
+  await expect(nav.locator("[aria-current]")).toHaveText("Home");
   await nav.getByRole("link",{name:"Flashcards"}).click();
   await expect(nav.locator("[aria-current]")).toHaveText("Flashcards",{timeout:15000});
   await expect(page.getByRole("navigation",{name:"Section navigation"})).toHaveCount(0);
-  await nav.getByRole("link",{name:"Past Year Mapping"}).click();
-  await expect(nav.locator("[aria-current]")).toHaveText("Past Year Mapping",{timeout:15000});
+  await expect(nav.getByRole("link",{name:"Past Year Mapping"})).toHaveCount(0);
+  for (const route of ["/course-track/mapping", "/study/past-papers"]) {
+    expect((await request.get(route,{maxRedirects:0})).status()).toBe(404);
+  }
+});
+
+test("Profile settings save targets and device preferences and apply them in Notes", async ({page,context,request,baseURL}) => {
+  await request.post(fixtureURL+"/reset");
+  await signIn(context,baseURL);
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/settings");
+  await expect(page).toHaveURL(/\/account#settings$/);
+  const button = name => page.getByRole("button",{name,exact:true});
+  await button("Necessary only").click();
+  await button("Dark").click();
+  await button("Compact").click();
+  await page.getByRole("switch",{name:"Ignore finger drawing"}).check();
+  await page.getByRole("switch",{name:"Show idle focus timer"}).uncheck();
+  await page.getByText("Navigation order",{exact:true}).click();
+  await button("Move Notes up").click();
+  await page.getByRole("spinbutton",{name:/Daily focus/}).fill("75");
+  await button("Save targets").click();
+  await expect(page.getByText("Targets saved",{exact:true})).toBeVisible();
+  await page.reload();
+  await expect(button("Dark")).toHaveAttribute("aria-pressed","true");
+  await expect(button("Compact")).toHaveAttribute("aria-pressed","true");
+  await expect(page.getByRole("spinbutton",{name:/Daily focus/})).toHaveValue("75");
+  await expect(page.getByRole("switch",{name:"Show idle focus timer"})).not.toBeChecked();
+  const nav = page.getByRole("navigation",{name:"Primary navigation"});
+  await expect(nav.getByRole("link").nth(1)).toHaveText("Notes");
+  await expect(nav.getByRole("link")).toHaveCount(9);
+  await button("Ivory").click();
+  await expect(page.locator("html")).not.toHaveAttribute("data-theme","dark");
+  await page.goto("/study/notes/"+pdfId);
+  await saved(page);
+  await button("Ink options").click();
+  await expect(page.getByLabel("Ignore finger drawing")).toBeChecked();
+  await expect(page.getByRole("complementary",{name:"Quick focus"})).toBeVisible();
+});
+
+test("study pages fit an ivory phone and dark tablet", async ({page,context,request,baseURL}) => {
+  await request.post(fixtureURL+"/reset");
+  await signIn(context,baseURL);
+  await page.goto("/account");
+  await page.getByRole("button",{name:"Necessary only"}).click();
+  for (const width of [390,820]) {
+    await page.setViewportSize({width,height:844});
+    await page.goto("/account");
+    await page.getByRole("button",{name: width===390 ? "Ivory":"Dark",exact:true}).click();
+    for (const path of ["/account","/","/analysis","/analysis?view=activity","/study/flashcards","/study/focus","/calendar","/course-track","/study/files","/ai-studio"]) {
+      await page.goto(path);
+      await expect(page.getByRole("navigation",{name:"Primary navigation"})).toBeVisible();
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth),path).toBeLessThanOrEqual(width+1);
+      if (path === "/study/flashcards") await expect(page.getByLabel("Question",{exact:true})).toBeVisible();
+      if (path === "/study/focus") {
+        await page.getByRole("button",{name:/Deep Work/}).click();
+        await expect(page.getByText("50:00",{exact:true})).toBeVisible();
+      }
+    }
+  }
+});
+
+test("populated library opens a review and reveals an answer",async ({page,context,request,baseURL})=>{
+  await request.post(fixtureURL+"/reset?cards=1");
+  await signIn(context,baseURL);
+  await page.goto("/study/flashcards");
+  await page.getByRole("button",{name:"Necessary only"}).click();
+  await expect(page.getByRole("button",{name:"Study",exact:true})).toHaveAttribute("aria-pressed","true");
+  await page.getByRole("button",{name:"Manage",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"Card library"})).toBeVisible();
+  await expect(page.getByRole("button",{name:/What is one half/})).toBeVisible();
+  await page.getByRole("button",{name:"Study",exact:true}).click();
+  await expect(page.getByText("What is one half as a decimal?",{exact:true})).toBeVisible();
+  await page.getByRole("button",{name:/Show answer/}).click();
+  await expect(page.getByText("0.5",{exact:true})).toBeVisible();
+  await page.goto("/analysis");
+  await expect(page.getByRole("heading",{name:"Deck progress"})).toBeVisible();
+  await page.getByRole("link",{name:/Review 1 card/}).click();
+  await expect(page.getByRole("button",{name:"Reveal card"})).toBeVisible();
+});
+
+test("Notes opens a folder browser and keeps the active folder when returning from ink", async ({page,context,request,baseURL})=>{
+  await request.post(fixtureURL+"/reset");
+  await signIn(context,baseURL);
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/study/notes");
+  const button = name => page.getByRole("button",{name,exact:true});
+  await button("Necessary only").click();
+  for (const name of ["Finance","Revision"]) {
+    await button("New folder").click();
+    await page.getByLabel("Folder name").fill(name);
+    await button("Create folder").click();
+    await expect(page.getByRole("navigation",{name:"Folder path"}).getByText(name)).toBeVisible();
+  }
+  await button("Add Note").click();
+  await page.getByLabel("New note title").fill("Capital budgeting");
+  await button("New Note").click();
+  await saved(page);
+  await page.getByRole("link",{name:"Back to notes"}).click();
+  await expect(page.getByRole("link",{name:"Revision",exact:true})).toBeVisible();
+  await expect(page.getByRole("link",{name:"Capital budgeting",exact:true})).toBeVisible();
+  await page.getByText("My folders").click();
+  await button("List view").click();
+  await page.getByRole("link",{name:/Finance/}).click();
+  await page.getByRole("link",{name:/Revision/}).click();
+  await page.getByLabel("Search all notes and folders").fill("PDF");
+  await expect(page.getByRole("link",{name:"Existing PDF",exact:true})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
+test("Daily work comes before optional charts, upload forms and course details",async ({page,context,request,baseURL})=>{
+  await request.post(fixtureURL+"/reset?course=1");
+  await signIn(context,baseURL);
+  await page.setViewportSize({width:820,height:900});
+  await page.goto("/");
+  await page.getByRole("button",{name:"Necessary only"}).click();
+  await expect(page.getByRole("heading",{name:"Today’s plan"})).toBeVisible();
+  await page.getByLabel("Study task").fill("Review leases");
+  const savedTask = page.waitForResponse(r => r.url().endsWith("/api/study-days"));
+  await page.getByRole("button",{name:"Add task"}).click();
+  expect((await savedTask).ok()).toBeTruthy();
+  await expect(page.getByRole("checkbox",{name:"Review leases"})).toBeVisible({timeout:15000});
+  await page.getByRole("link",{name:/Open notes/}).click();
+  await expect(page.getByRole("navigation",{name:"Folder path"})).toBeVisible();
+  await page.goto("/calendar");
+  await expect(page.locator('[aria-current="date"]')).toBeInViewport();
+  await expect(page.getByRole("checkbox",{name:"Review leases"})).toBeVisible({timeout:15000});
+  const trends = page.getByRole("heading",{name:"Focus + Review Analysis"});
+  await expect(trends).toBeHidden();
+  await page.getByText("Focus and review trends",{exact:true}).click();
+  await expect(trends).toBeVisible({timeout:15000});
+  await expect(page).toHaveURL(/analysis.*view=activity/);
+  await page.getByRole("link",{name:"Recall",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"Recall",exact:true})).toBeVisible();
+  await page.goto("/study/files");
+  await expect(page.locator("#add-material")).not.toHaveAttribute("open");
+  await page.getByText("Add material",{exact:true}).click();
+  await expect(page.locator("#add-material")).toHaveAttribute("open");
+  await page.goto("/course-track");
+  await expect(page.getByText("Leases",{exact:true})).toBeHidden();
+  await page.getByText("Financial reporting",{exact:true}).click();
+  await expect(page.getByText("Leases",{exact:true})).toBeVisible();
+  await page.getByText("Chapter heatmap",{exact:true}).click();
+  await expect(page.getByTitle(/Financial reporting: Leases/)).toBeVisible();
+  await page.goto("/study/focus");
+  await page.getByText("Custom duration",{exact:true}).click();
+  await expect(page.getByRole("button",{name:"Apply duration"})).toBeVisible();
+});
+
+test("Short pages anchor the footer and Library search has no focus box", async ({page,context,request,baseURL})=>{
+  await request.post(fixtureURL+"/reset");
+  await signIn(context,baseURL);
+  await page.setViewportSize({width:1440,height:1000});
+  await page.goto("/study/notes");
+  await page.getByRole("button",{name:"Necessary only"}).click();
+  const footer = page.getByRole("contentinfo");
+  await expect(footer).toBeInViewport();
+  const atBottom = async () => footer.evaluate(element =>
+    Math.abs(element.getBoundingClientRect().bottom - window.innerHeight) <= 1);
+  await expect.poll(atBottom).toBe(true);
+  const search = page.getByRole("searchbox",{name:"Search study materials"});
+  await search.click();
+  await expect(search).toBeFocused();
+  await expect(search).toHaveCSS("outline-style","none");
+  await expect.poll(atBottom).toBe(true);
+  await search.fill("Existing notebook");
+  await search.press("Enter");
+  await expect(page).toHaveURL(/\/study\/files\?search=/);
+  const header = page.getByRole("banner");
+  await expect(header.getByRole("link",{name:"Settings",exact:true})).toHaveCount(0);
+  await header.getByRole("link",{name:"Profile and settings"}).click();
+  await expect(page.getByRole("heading",{name:"User profile"})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Study targets"})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Google Drive"})).toHaveCount(1);
+  await expect(page.getByRole("contentinfo")).not.toBeInViewport();
 });

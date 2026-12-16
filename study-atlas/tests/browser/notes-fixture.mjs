@@ -50,6 +50,9 @@ if (process.argv[1]?.endsWith("/notes-fixture.mjs")) {
         payload: { sections: [{ title: "Audit section", bullets: ["Preserved notebook content."] }] },
       }],
       notes_position: [],
+      study_days: [],
+      app_settings: [],
+      cards: [],
     };
     storage.clear();
     storage.set(owner + "/" + pdfId + ".pdf", samplePdf());
@@ -65,7 +68,19 @@ if (process.argv[1]?.endsWith("/notes-fixture.mjs")) {
     };
     try {
       if (url.pathname === "/reset") {
-        if (method === "POST") reset();
+        if (method === "POST") {
+          reset();
+          if (url.searchParams.has("course")) {
+            const subject = crypto.randomUUID();
+            tables.course_subjects = [{id:subject,user_id:owner,name:"Financial reporting"}];
+            tables.course_chapters = [{id:crypto.randomUUID(),subject_id:subject,title:"Leases",difficulty:"medium",lecture_done:true}];
+          }
+          if (url.searchParams.has("cards")) tables.cards.push({
+            id:crypto.randomUUID(), is_official:false, material_id:null, topic:"Fractions",
+            prompt:"What is one half as a decimal?", answer:"0.5", rank:"N",
+            created_at:new Date().toISOString(), due:new Date().toISOString(),
+          });
+        }
         return json({ ok: true, owner });
       }
       if (method === "OPTIONS") {
@@ -103,7 +118,8 @@ if (process.argv[1]?.endsWith("/notes-fixture.mjs")) {
       }
 
       const table = url.pathname.replace("/rest/v1/", "");
-      if (["rpc/study_card_rows", "rpc/study_card_counts", "rpc/study_due_queue", "rpc/study_visible_cards"].includes(table)) return json([]);
+      if (table === "rpc/study_card_counts") return json([{total_cards:tables.cards.length,new_available:tables.cards.length}]);
+      if (["rpc/study_card_rows", "rpc/study_due_queue", "rpc/study_visible_cards"].includes(table)) return json(tables.cards);
       if (table === "rpc/check_rate_limit") {
         return json([{ ok: true, remaining: 19, reset_at: new Date().toISOString(), retry_after_seconds: 1 }]);
       }
@@ -123,6 +139,14 @@ if (process.argv[1]?.endsWith("/notes-fixture.mjs")) {
         return json(matching);
       }
       if (method === "POST") {
+        if (table === "app_settings") {
+          for (const entry of data) {
+            const existing = rows.find(row => row.user_id === entry.user_id && row.key === entry.key);
+            if (existing) Object.assign(existing, entry);
+            else rows.push(entry);
+          }
+          return json(data, 201);
+        }
         if (table === "notes_position") {
           const index = rows.findIndex((row) => row.user_id === data.user_id);
           if (index >= 0) rows.splice(index, 1);

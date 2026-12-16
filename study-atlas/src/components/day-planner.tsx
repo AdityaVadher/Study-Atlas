@@ -242,10 +242,6 @@ export function DayPlanner({
         )}
       </fieldset>
       {error && <p role="alert">{error}</p>}
-      <small>
-        Star important tasks. Unfinished work appears in today’s plan
-        automatically.
-      </small>
     </section>
   );
 }

@@ -25,25 +25,30 @@ function subscribeToTheme(onStoreChange: () => void) {
   };
 }
 
-export function ThemeToggle({ compact = false }: { compact?: boolean }) {
+export function ThemeToggle({ compact = false, choices = false }: { compact?: boolean; choices?: boolean }) {
   const theme = useSyncExternalStore(subscribeToTheme, getThemeSnapshot, getThemeServerSnapshot);
 
-  function toggleTheme() {
-    const next = theme === "dark" ? "light" : "dark";
+  function setTheme(next: "light" | "dark") {
     if (next === "dark") {
       document.documentElement.dataset.theme = "dark";
     } else {
       document.documentElement.removeAttribute("data-theme");
     }
-    window.localStorage.setItem("study-atlas-theme", next);
+    try { window.localStorage.setItem("study-atlas-theme", next); } catch { /* Session only */ }
     window.dispatchEvent(new Event(THEME_CHANGE_EVENT));
     trackStudyAtlasEvent("theme_changed", { theme: next });
   }
 
+  if (choices) return (
+    <div role="group" aria-label="Theme" className="setting-choice">
+      <button type="button" aria-pressed={theme === "light"} onClick={() => setTheme("light")}><SunMedium size={16}/>Ivory</button>
+      <button type="button" aria-pressed={theme === "dark"} onClick={() => setTheme("dark")}><MoonStar size={16}/>Dark</button>
+    </div>
+  );
   return (
     <button
       type="button"
-      onClick={toggleTheme}
+      onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
       title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
       aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
       className={`no-control-motion inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-white/48 text-sm font-bold text-[color:var(--foreground)] ring-1 ring-white/55 backdrop-blur transition-colors duration-100 hover:bg-[var(--nav-active-bg)] dark:bg-white/8 dark:ring-white/10 ${

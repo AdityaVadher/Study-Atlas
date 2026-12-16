@@ -19,7 +19,7 @@ The first beta is for friends. Keep personal notes, planning and revision useful
 - [x] 5.4 Add New Note for immediate handwriting alongside Upload PDF. Save in the selected folder. Verify reload and undo.
 - [x] 5.5 Support blank, ruled, dotted and grid backgrounds without changing ink coordinates.
 - [x] 5.6 Open multiple documents in tabs. Keep drafts separate during switches.
-- [x] 5.7 Resume the last document and page per account.
+- [x] 5.7 Offer the last document and page per account via Continue in the Notes browser.
 - [x] 5.8 Verify existing and new notes, import, save, undo and reload across phone, tablet and laptop, both themes. Check folder collapse and keyboard navigation.
 
 ## A · Phase 6 · Handwriting
@@ -29,13 +29,22 @@ The first beta is for friends. Keep personal notes, planning and revision useful
 - [x] 6.3 Lasso to move, resize, copy and delete. Test persistence and undo.
 - [x] 6.4 Per-stroke pressure, smoothing, favourite preset pairs, shapes, palm rejection and two-finger navigation. Legacy marks retested. Physical tablet tuning remains unverified.
 
-## B · Phase 7 · Offline
+## Design pass · 16 December 2026
+
+- Remove Past Year Mapping, simplify navigation and Settings, introduce ivory and charcoal themes and tighten daily workflows. See [design review](DESIGN.md).
+- [x] Open Notes in a folder browser. Put daily study actions, due cards, the monthly calendar and subject lists before optional setup and analytics.
+
+- [x] Anchor the legal footer and consolidate Settings into the profile.
+
+- [x] Make Home the daily planner and move detailed review and focus charts into Analysis.
+
+## B · Phase 7 · Offline · On hold
 
 - [ ] Installable PWA, downloaded PDFs, offline notes and reviews. Test offline restart, reconnect, duplicate replay, conflicting edits and account switching.
 
 ## C · Phases 8–9 · Content and connections
 
-- [ ] 8. Await final dataset. Check every answer, attempt and question link against source pages. Verify scheduling, analytics and automatic/manual paper progress. Offer one optional complete CA Final kit, now or later from Settings. Repeated setup must preserve personal work and avoid duplicates.
+- [ ] 8. **On hold.** Await final dataset. Check every answer, attempt and question link against source pages. Verify scheduling, analytics and automatic/manual paper progress. Offer one optional complete CA Final kit, now or later from Settings. Repeated setup must preserve personal work and avoid duplicates.
 - [ ] 9. Connect selected handwriting to flashcards and source pages. Add split-screen answers, mistake review and subject-level Calendar, Focus and Course Track insights.
 
 ## D · Phases 10–11 · Release readiness

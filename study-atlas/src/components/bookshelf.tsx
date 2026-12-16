@@ -25,15 +25,12 @@ export async function Bookshelf({
   return (
     <>
       <div>
-        <h1 className="headline">Exam library</h1>
-        <p className="subtle mt-2">
-          Past papers, MTPs and RTPs. A question counts when every linked card has
-          earned Good or Easy. Manual completion is separate.
-        </p>
+        <h1 className="headline">Library</h1>
+        {docs.length > 0 && <small className="subtle">A question counts after all linked cards earn Good or Easy.</small>}
       </div>
       {!query && <ReaderUpload admin={admin} notes={false} />}
       {!docs.length ? (
-        <p className="subtle">{query ? "No matching reader PDFs." : "No exam papers yet."}</p>
+        query && <p className="subtle">No matching PDFs.</p>
       ) : (
         <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {docs.map((d) => {

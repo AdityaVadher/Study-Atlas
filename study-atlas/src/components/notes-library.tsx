@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { NotesContext, folderUrl } from "./notes-home";
 import { MiniFocus } from "./mini-focus";
 import { ThemeToggle } from "./theme-toggle";
 import { PanelLeft, ArrowLeft, Menu, FileText, Folder, FolderPlus, ChevronRight, X } from "lucide-react";
@@ -17,6 +18,8 @@ export type NoteFile = {
   folderId: string | null;
   owned: boolean;
   search?: string;
+  pages?: number;
+  kind?: string;
 };
 
 function href(file: NoteFile) {
@@ -37,7 +40,7 @@ export function NotesLibrary({ owner, admin, files, folders, children }: {
   const drawer = useRef<HTMLDialogElement>(null);
   const folderById = new Map(folders.map((folder) => [folder.id, folder]));
   const [selected, setSelected] = useState<string | null>();
-  const [desktopOpen, setDesktopOpen] = useState(() => pathname === "/study/notes");
+  const [desktopOpen, setDesktopOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(new Set<string>());
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
@@ -69,6 +72,11 @@ export function NotesLibrary({ owner, admin, files, folders, children }: {
   useEffect(() => {
     activeTab.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [pathname, tabs.length]);
+  if (pathname === "/study/notes") {
+    return <NotesContext.Provider value={{ files, folders, owner, admin, href }}>
+      {children}
+    </NotesContext.Provider>;
+  }
   const term = search.trim().toLowerCase();
   const visibleFolders = new Set<string>();
   function folderPath(id: string | null) {
@@ -224,9 +232,12 @@ export function NotesLibrary({ owner, admin, files, folders, children }: {
   return (
     <div className="note-studio">
       <div className="note-strip">
-        <Link className="note-exit" href="/analysis" aria-label="Exit Notes" title="Exit Notes and open Analysis">
+        <Link className="note-exit" href="/" aria-label="Exit Notes" title="Exit Notes and open Home">
           <ArrowLeft size={17} aria-hidden />
           <span>Exit<span className="max-sm:hidden"> Notes</span></span>
+        </Link>
+        <Link className="note-icon note-home-link" prefetch={false} href={folderUrl(current?.folderId)} aria-label="Back to notes" title="Back to notes">
+          <Folder size={19} /><span className="max-lg:hidden">My notes</span>
         </Link>
         <button type="button" className="note-icon md:!hidden" aria-label="Folders"
           aria-haspopup="dialog" onClick={() => drawer.current?.showModal()}>
@@ -253,7 +264,7 @@ export function NotesLibrary({ owner, admin, files, folders, children }: {
                       <FileText size={15} aria-hidden /> <span className="truncate">{title}</span>
                     </Link>
                     {active ? (
-                      <Link href={tabs[index - 1]?.path ?? tabs[index + 1]?.path ?? "/study/notes?closed=1"}
+                      <Link href={tabs[index - 1]?.path ?? tabs[index + 1]?.path ?? folderUrl(current?.folderId)}
                         data-note-switch aria-label={closeLabel} className="grid size-11 place-items-center"
                         onNavigate={close}><X size={16} /></Link>
                     ) : (

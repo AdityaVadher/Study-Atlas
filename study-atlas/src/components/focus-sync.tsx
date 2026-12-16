@@ -112,7 +112,7 @@ export function FocusSync() {
       }
     }
     function refreshProgress() {
-      if (location.pathname === "/calendar" || location.pathname === "/analysis") router.refresh();
+      if (location.pathname === "/" || location.pathname === "/calendar" || location.pathname === "/analysis") router.refresh();
     }
     retry();
     const interval = window.setInterval(check, 1000);

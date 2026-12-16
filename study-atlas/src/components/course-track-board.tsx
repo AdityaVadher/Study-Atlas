@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpenCheck, Check, ChevronDown, Flame, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { BookOpenCheck, Check, ChevronDown, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
@@ -16,7 +16,7 @@ const difficultyOptions = [
 
 function stepClass(done: boolean) {
   return done
-    ? "border-[color:var(--accent)] bg-[color:var(--accent)] text-white"
+    ? "border-[color:var(--accent)] bg-[color:var(--accent)] text-[var(--background)]"
     : "border-[color:var(--border-soft)] bg-[color:var(--panel)] text-[color:var(--muted)]";
 }
 
@@ -202,67 +202,22 @@ export function CourseTrackBoard({ data }: { data: CourseTrackData }) {
   );
 
   return (
-    <div className="grid gap-5">
-      <section className="rounded-[1.25rem] border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] p-5">
-        <div className="grid gap-4 lg:grid-cols-[0.9fr_1.1fr] lg:items-end">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-[0.22em] text-[color:var(--muted)]">
-              Course progress
-            </p>
-            <h3 className="mt-3 text-3xl font-semibold">{data.stats.completionPercent}% complete</h3>
-            <p className="mt-2 text-sm leading-6 text-[color:var(--foreground-soft)]">
-              {data.stats.chapters} chapters across {data.stats.subjects} subjects. Lectures are{" "}
-              {data.stats.lecturePercent}% done; revisions are {data.stats.revisionPercent}% done.
-            </p>
-          </div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {[
-              ["Subjects", data.stats.subjects],
-              ["Chapters", data.stats.chapters],
-              ["Steps done", data.stats.completedSteps],
-              ["Total steps", data.stats.totalSteps],
-            ].map(([label, value]) => (
-              <div key={label} className="rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] p-3">
-                <p className="text-[0.68rem] font-bold uppercase tracking-[0.16em] text-[color:var(--muted)]">
-                  {label}
-                </p>
-                <p className="mt-2 text-2xl font-semibold">{value}</p>
-              </div>
-            ))}
-          </div>
+    <div className="grid gap-4">
+      {data.subjects.length > 0 && <section className="surface">
+        <div className="flex items-center flex-wrap justify-between gap-2">
+          <h2>{data.stats.completionPercent}% complete</h2>
+          <small>{data.stats.subjects} subject{data.stats.subjects === 1 ? "" : "s"} · {data.stats.chapters} chapter{data.stats.chapters === 1 ? "" : "s"} · {data.stats.completedSteps} of {data.stats.totalSteps} steps</small>
         </div>
+        <progress className="my-2 w-full" aria-label="Course completion" value={data.stats.completionPercent} max={100}/>
+        <small>Lectures {data.stats.lecturePercent}% · Revisions {data.stats.revisionPercent}%</small>
+      </section>}
 
-        <div className="mt-5 grid grid-cols-10 gap-1 sm:grid-cols-[repeat(16,minmax(0,1fr))] md:grid-cols-[repeat(24,minmax(0,1fr))]">
-          {heatCells.length === 0 ? (
-            <p className="col-span-full rounded-xl border border-dashed border-[color:var(--border-strong)] p-4 text-sm text-[color:var(--muted)]">
-              Add subjects and chapters to start building your progress heatmap.
-            </p>
-          ) : null}
-          {heatCells.map((cell) => (
-            <span
-              key={cell.id}
-              title={`${cell.subject}: ${cell.title} (${cell.completion}%)`}
-              className="aspect-square rounded-[0.35rem] border border-[color:var(--border-soft)]"
-              style={{
-                background:
-                  cell.completion >= 100
-                    ? "var(--accent)"
-                    : cell.completion >= 50
-                      ? "var(--heat-3)"
-                      : cell.completion > 0
-                        ? "var(--heat-2)"
-                        : "var(--panel)",
-              }}
-            />
-          ))}
-        </div>
-      </section>
-
-      <section className="grid gap-4 rounded-[1.25rem] border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] p-5">
-        <div className="flex flex-wrap items-end gap-3">
-          <label className="grid min-w-[240px] flex-1 gap-2">
+      <details className="surface" open={!data.subjects.length}>
+        <summary className="font-semibold">New subject</summary>
+        <div className="mt-3 flex flex-wrap items-end gap-3">
+          <label className="grid min-w-[min(240px,100%)] flex-1 gap-2">
             <span className="text-xs font-bold uppercase tracking-[0.18em] text-[color:var(--muted)]">
-              Add subject
+              Subject name
             </span>
             <input
               value={subjectName}
@@ -275,14 +230,14 @@ export function CourseTrackBoard({ data }: { data: CourseTrackData }) {
             type="button"
             onClick={addSubject}
             disabled={isPending}
-            className="inline-flex items-center gap-2 rounded-xl bg-[color:var(--accent)] px-5 py-3 text-sm font-semibold text-white disabled:opacity-60"
+            className="inline-flex items-center gap-2 rounded-xl bg-[color:var(--accent)] px-5 py-3 text-sm font-semibold text-[var(--background)] disabled:opacity-60"
           >
             <Plus className="h-4 w-4" />
             Add subject
           </button>
         </div>
-        {error ? <p className="text-sm text-rose-500">{error}</p> : null}
-      </section>
+      </details>
+      {error && <p role="alert" className="text-sm text-rose-500">{error}</p>}
 
       <section className="grid gap-4">
         {data.subjects.map((subject) => {
@@ -298,9 +253,9 @@ export function CourseTrackBoard({ data }: { data: CourseTrackData }) {
           return (
             <details
               key={subject.id}
-              className="group overflow-hidden rounded-[1.25rem] border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] shadow-[0_16px_45px_var(--shadow-color)]"
+              className="group overflow-hidden rounded-xl border border-[var(--border-soft)] bg-[var(--panel-strong)]"
             >
-              <summary className="cursor-pointer list-none p-5">
+              <summary className="cursor-pointer list-none p-3">
                 <div className="flex flex-wrap items-center justify-between gap-4">
                   <div className="flex min-w-0 items-center gap-3">
                     <div className="rounded-xl bg-[color:var(--accent-soft)] p-3 text-[color:var(--accent)]">
@@ -314,20 +269,6 @@ export function CourseTrackBoard({ data }: { data: CourseTrackData }) {
                     </div>
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={(event) => {
-                        event.preventDefault();
-                        event.stopPropagation();
-                        deleteSubject(subject.id, subject.name);
-                      }}
-                      disabled={isPending}
-                      className="inline-flex aspect-square h-9 items-center justify-center rounded-full border border-rose-400/30 bg-rose-500/10 text-rose-600 transition hover:border-rose-500 disabled:opacity-60"
-                      title={`Delete ${subject.name}`}
-                      aria-label={`Delete ${subject.name}`}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
                     <div className="inline-flex items-center gap-2 rounded-full border border-[color:var(--border-soft)] bg-[color:var(--panel)] px-3 py-2 text-xs font-semibold text-[color:var(--foreground-soft)]">
                       <span className="hidden group-open:inline">Hide chapters</span>
                       <span className="group-open:hidden">Show chapters</span>
@@ -335,7 +276,7 @@ export function CourseTrackBoard({ data }: { data: CourseTrackData }) {
                     </div>
                   </div>
                 </div>
-                <div className="mt-4 grid gap-2 sm:grid-cols-2">
+                <div className="mt-4 hidden gap-2 sm:grid-cols-2 group-open:grid">
                   <div>
                     <div className="mb-1 flex items-center justify-between text-[0.68rem] font-bold uppercase tracking-[0.16em] text-[color:var(--muted)]">
                       <span>Lectures</span>
@@ -504,21 +445,50 @@ export function CourseTrackBoard({ data }: { data: CourseTrackData }) {
                     ))}
                   </div>
                 </div>
+                <div className="mt-4 flex justify-end">
+                    <button
+                      type="button"
+                      onClick={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        deleteSubject(subject.id, subject.name);
+                      }}
+                      disabled={isPending}
+                      className="inline-flex px-3 gap-2 text-sm h-11 items-center justify-center rounded-full border border-rose-400/30 bg-rose-500/10 text-rose-600 transition hover:border-rose-500 disabled:opacity-60"
+                      title={`Delete ${subject.name}`}
+                      aria-label={`Delete ${subject.name}`}
+                    >
+                      <Trash2 className="h-4 w-4" /> Delete subject
+                    </button>
+                </div>
               </div>
             </details>
           );
         })}
       </section>
+      {heatCells.length > 0 && <details className="history-panels">
+        <summary>Chapter heatmap</summary>
+        <div className="mt-3 grid grid-cols-10 gap-1 sm:grid-cols-[repeat(16,minmax(0,1fr))] md:grid-cols-[repeat(24,minmax(0,1fr))]">
+          {heatCells.map((cell) => (
+            <span
+              key={cell.id}
+              title={`${cell.subject}: ${cell.title} (${cell.completion}%)`}
+              className="aspect-square rounded-[0.35rem] border border-[color:var(--border-soft)]"
+              style={{
+                background:
+                  cell.completion >= 100
+                    ? "var(--accent)"
+                    : cell.completion >= 50
+                      ? "var(--heat-3)"
+                      : cell.completion > 0
+                        ? "var(--heat-2)"
+                        : "var(--panel)",
+              }}
+            />
+          ))}
+        </div>
+      </details>}
 
-      {data.subjects.length === 0 ? (
-        <section className="rounded-[1.25rem] border border-dashed border-[color:var(--border-strong)] bg-[color:var(--panel)] p-6 text-center">
-          <Flame className="mx-auto h-8 w-8 text-[color:var(--accent)]" />
-          <h3 className="mt-3 text-xl font-semibold">Start with one subject</h3>
-          <p className="mt-2 text-sm text-[color:var(--muted)]">
-            Add your first subject, then add chapters and tick lectures/revisions as you finish them.
-          </p>
-        </section>
-      ) : null}
     </div>
   );
 }

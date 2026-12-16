@@ -930,9 +930,7 @@ function Page({
         </div>
       </div>
       {!fullHeight && <p className="subtle mt-2">
-        Tap the selected colour or stroke again to customise it. Write with a
-        stylus or mouse and scroll with a finger. Drag the eraser across strokes or choose Precision to erase part of a line. Bookmarks stay on this device. Wait for Saved before
-        leaving.
+        Tap a selected colour or width to edit it. Bookmarks stay on this device.
       </p>}
     </section>
   );

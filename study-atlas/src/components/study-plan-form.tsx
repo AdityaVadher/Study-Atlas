@@ -113,7 +113,7 @@ export function StudyPlanForm({
         setSaving(false);
         return;
       }
-      router.replace("/analysis");
+      router.replace("/");
       router.refresh();
     } catch {
       setError(
@@ -129,7 +129,7 @@ export function StudyPlanForm({
         <h1 className="headline">
           {previous ? "Edit your study plan" : "Set up your study plan"}
         </h1>
-        <Link href="/analysis" className="tool">
+        <Link href="/" className="tool">
           {previous ? "Cancel" : "Skip for now"}
         </Link>
       </header>

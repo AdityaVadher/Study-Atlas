@@ -79,7 +79,7 @@ export async function GET(request: Request) {
       <h1>Google Drive connected</h1>
       <p>Study Atlas will now save new uploaded and exported files to your own Google Drive folder.</p>
       <p>Connected account: <strong>${escapeHtml(exchanged.email ?? "Google Drive")}</strong></p>
-      <p><a href="/settings">Return to settings</a></p>
+      <p><a href="/account#settings">Return to settings</a></p>
     `));
   } catch (setupError) {
     return html(

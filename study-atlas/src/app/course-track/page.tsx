@@ -37,7 +37,11 @@ export default async function CourseTrackPage() {
       description="Add subjects and chapters, then track lectures and revision rounds without mixing them into notes or flashcards."
       badge={`${data.courseTrack.stats.completionPercent}% complete`}
     >
-      <div className="atlas-grid">
+      <h1 className="headline">Course Track</h1>
+      <CourseTrackBoard data={data.courseTrack} />
+      {data.courseTrack.stats.chapters > 0 && <details className="history-panels">
+        <summary>Progress by difficulty</summary>
+        <div className="atlas-grid mt-3">
         {(["difficult", "medium", "easy"] as const).map((level) => {
           const group = data.courseTrack.subjects
             .flatMap((s) => s.chapters)
@@ -68,8 +72,7 @@ export default async function CourseTrackPage() {
             </article>
           );
         })}
-      </div>
-      <CourseTrackBoard data={data.courseTrack} />
+      </div></details>}
     </AppShell>
   );
 }

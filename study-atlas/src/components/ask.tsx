@@ -11,7 +11,7 @@ export function Ask({ provider }: { provider?: string }) {
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
   return (
-    <section className="grid gap-6 max-w-3xl mx-auto w-full py-6">
+    <section className="grid gap-4 max-w-3xl mx-auto w-full">
       <h1 className="headline">Ask AI</h1>
       <form
         className="surface grid gap-4"
@@ -51,16 +51,15 @@ export function Ask({ provider }: { provider?: string }) {
           rows={4}
         />
         <small>
-          Search your flashcards, library, notes and published materials.
-          Handwriting needs a text layer.{" "}
+          Search cards, notes and library text. Handwriting requires a text layer.{" "}
           {provider
             ? "Your question and matching passages are sent to " +
               provider +
               " to select quotes."
-            : "No AI provider connected. Search can still find excerpts."}
+            : "Search only · AI disconnected."}
         </small>
         <button className="action justify-self-end" disabled={busy}>
-          Ask AI
+          {provider ? "Ask AI" : "Search materials"}
         </button>
       </form>
       <p role="status">{status}</p>

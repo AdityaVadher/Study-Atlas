@@ -207,8 +207,8 @@ export function ReaderUpload({
   );
 
   if (!notes) return (
-    <details className="surface">
-      <summary className="flex min-h-11 cursor-pointer items-center font-bold">＋ Add paper PDF</summary>
+    <details className="surface !py-1">
+      <summary className="flex min-h-11 cursor-pointer items-center font-semibold">Add paper PDF</summary>
       {upload}
     </details>
   );

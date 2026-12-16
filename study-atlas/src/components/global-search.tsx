@@ -31,7 +31,7 @@ export function GlobalSearch({ initialQuery = "" }: { initialQuery?: string }) {
       action={submit}
       id="library-search" role="search"
       aria-label="Study Library"
-      className="flex min-h-12 min-w-0 items-center gap-2 rounded-full bg-[color:var(--nav-bg)] pl-4 pr-1 text-[color:var(--foreground)] ring-1 ring-[color:var(--border-soft)] backdrop-blur focus-within:ring-2 focus-within:ring-[color:var(--accent)]"
+      className="flex min-h-12 min-w-0 items-center gap-2 rounded-full bg-[color:var(--nav-bg)] pl-4 pr-1 text-[color:var(--foreground)] ring-1 ring-[color:var(--border-soft)] backdrop-blur"
     >
       <input
         name="search" aria-keyshortcuts="Control+k Meta+k /"

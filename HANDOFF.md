@@ -1,9 +1,13 @@
 # Study Atlas · 16 December 2026
 
-Phase 6 release includes lasso edits, pressure, smoothing, shapes, favourite pairs and two-finger navigation. The user confirmed 6.2 on the Galaxy Tab S9 FE+ in Chrome. Pressure uses one average width per stroke. No migration required. The earlier Notes migration was applied in SQL Editor outside CLI history.
+Local redesign on top of release `07da297`. Phases 7 and 8 remain on hold.
 
-Nine destinations share one navigation bar. Saved Study positions expand into direct links. Notes keeps the bar on demand to preserve writing space. Exit Notes opens Analysis and respects pending saves. On small screens the label shortens to Exit.
+Home at / is the landing page after sign-in and Exit Notes. It shares today’s editable tasks with Calendar and shows scheduled revision, reviews, focus progress and Notes. The logo opens Home. Alt+1 opens Home and Alt+9 opens Analysis.
 
-Node 24 lint, production build, 22 unit and 20 isolated browser tests passed. Checks covered light and dark phone/tablet/laptop workflows, failed saves, legacy marks, lasso undo and reload, pressure and touch simulation, and central navigation at 360–1728px.
+Calendar shows plans, dates and targets. Analysis has Recall and Study activity views, with period comparisons, deck breakdowns and focus charts. Monthly totals exclude neighbouring dates. The current 28-day trend ends today.
 
-Next action — Test the release on the Galaxy Tab S9 FE+ before starting Phase 7.
+The folder browser, profile settings, footer and search changes remain included. No migration. The local preview uses isolated sample data at http://127.0.0.1:3378/.
+
+Node 24 unit tests (22), lint, build and five focused Chrome tests passed. Verified planner sharing, navigation, phone and tablet layout, settings and card study. Physical tablet testing remains pending.
+
+Next action — Review Home and Analysis with the student before publishing.

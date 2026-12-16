@@ -4,7 +4,7 @@ import { Pause, Play, Timer, ChevronDown } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useFocusClock } from "./focus-sync";
 
-export function MiniFocus({ inline = false }: { inline?: boolean } = {}) {
+export function MiniFocus({ inline = false, hideIdle = false }: { inline?: boolean; hideIdle?: boolean } = {}) {
   const [owner, setOwner] = useState("");
   useEffect(() => {
     const controller = new AbortController();
@@ -14,21 +14,23 @@ export function MiniFocus({ inline = false }: { inline?: boolean } = {}) {
       .catch(() => {});
     return () => controller.abort();
   }, []);
-  return owner ? <Controls key={owner} owner={owner} inline={inline} /> : null;
+  return owner ? <Controls key={owner} owner={owner} inline={inline} hideIdle={hideIdle} /> : null;
 }
-function Controls({ owner, inline }: { owner: string; inline: boolean }) {
+function Controls({ owner, inline, hideIdle }: { owner: string; inline: boolean; hideIdle: boolean }) {
   const { clock, secondsLeft, toggle, retry, sync } = useFocusClock(owner);
   const [compact, setCompact] = useState(
     () => window.matchMedia("(max-width: 1023px)").matches,
   );
   const running = clock.deadline !== null;
+  const idle = !running && !retry && clock.secondsLeft === (clock.mode === "focus" ? clock.focusMinutes : clock.breakMinutes) * 60;
+  if (hideIdle && idle) return null;
   const time =
     Math.floor(secondsLeft / 60) +
     ":" +
     String(secondsLeft % 60).padStart(2, "0");
   return (
     <aside
-      aria-label="Quick focus"
+      aria-label="Quick focus" data-floating={!inline && idle}
       className={inline ? "note-timer" : "fixed z-30 bottom-[calc(.75rem+env(safe-area-inset-bottom))] right-3 flex items-center rounded-full border border-current/10 bg-[var(--panel-strong)] shadow-lg backdrop-blur-xl"}
     >
       {compact ? (

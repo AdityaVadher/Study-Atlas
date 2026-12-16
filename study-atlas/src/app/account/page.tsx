@@ -1,4 +1,10 @@
 import type { Metadata } from "next";
+import { PlanSummary } from "@/components/plan-summary";
+import { SlidersHorizontal, Target } from "lucide-react";
+import { WorkspacePreferences } from "@/components/workspace-preferences";
+import { NavOrderManager } from "@/components/app-nav";
+import { SettingsTargetForm } from "@/components/settings-target-form";
+import { StoragePreferenceCard } from "@/components/storage-preference-card";
 
 import { AccountAccess } from "@/components/account-access";
 import { AppShell } from "@/components/app-shell";
@@ -50,7 +56,32 @@ export default async function AccountPage() {
       description="Sign in or create a local Study Atlas account for session-backed personalization."
       badge="Account"
     >
-      <AccountAccess user={user} settings={settings} storage={storage} />
+      <AccountAccess user={user}>
+        {user && settings && storage && (
+          <section id="settings" className="settings-page">
+            <h2 className="headline">Settings</h2>
+            <div className="settings-columns">
+              <div className="grid min-w-0 content-start gap-4">
+                <WorkspacePreferences key={user.id} owner={user.id} />
+                <details className="surface">
+                  <summary className="flex items-center gap-2 font-semibold">
+                    <SlidersHorizontal size={18}/> Navigation order
+                  </summary>
+                  <NavOrderManager />
+                </details>
+              </div>
+              <div className="grid min-w-0 content-start gap-4">
+                <section id="targets" className="surface">
+                  <h3><Target size={18}/>Study targets</h3>
+                  <SettingsTargetForm owner={user.id} settings={settings} />
+                </section>
+                <PlanSummary settings={settings}/>
+                <StoragePreferenceCard initial={storage} />
+              </div>
+            </div>
+          </section>
+        )}
+      </AccountAccess>
     </AppShell>
   );
 }

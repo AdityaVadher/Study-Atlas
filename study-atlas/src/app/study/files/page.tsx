@@ -74,16 +74,9 @@ export default async function LibraryPage({
       badge={data.llm.connected ? `${activeProvider} ready · ${data.llm.model}` : "Local mode"}
     >
       <Bookshelf userId={user.id} admin={isAdminUser(user)} query={query} />
-      <section className="min-w-0 rounded-[2rem] border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] p-4 sm:p-6">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div className="min-w-0">
-            <h1 className="text-2xl font-semibold">{searchQuery ? "Search results" : "Other study materials"}</h1>
-            {searchQuery ? (
-              <p className="mt-1 text-sm font-semibold text-[color:var(--muted)] [overflow-wrap:anywhere]">
-                Showing {visibleMaterials.length} other material{visibleMaterials.length === 1 ? "" : "s"} for “{query}”.
-              </p>
-            ) : null}
-          </div>
+      <section className="min-w-0">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-xl font-semibold">{searchQuery ? "Search results" : "Study materials"} <small>{visibleMaterials.length}</small></h2>
           {searchQuery ? (
             <Link
               href="/study/files"
@@ -91,65 +84,38 @@ export default async function LibraryPage({
             >
               Clear search
             </Link>
-          ) : (
-            <a
-              href="#add-material"
-              className="no-control-motion inline-flex min-h-11 items-center rounded-full bg-[color:var(--nav-active-bg)] px-4 py-2 text-sm font-bold text-[color:var(--foreground)] ring-1 ring-[color:var(--border-strong)]"
-            >
-              Add material
-            </a>
-          )}
+          ) : null}
         </div>
+        {!searchQuery && <details className="surface mt-3" id="add-material">
+          <summary className="font-semibold">Add material</summary>
+          <div className="mt-4"><UploadForm /></div>
+        </details>}
         <div className="mt-5 grid grid-cols-1 gap-6">
           {visibleMaterials.length === 0 ? (
             <p className="rounded-[1.5rem] border border-dashed border-[color:var(--border-strong)] bg-[color:var(--panel)] p-4 text-sm text-[color:var(--muted)]">
               {query
                 ? "No study materials match. Try a different title, subject, or keyword."
-                : "No other materials yet. Add a textbook, past paper, or question bank to get started."}
+                : "Add a textbook or question bank above."}
             </p>
           ) : null}
           {Array.from(groupedMaterials).map(([folderName, materials]) => (
-            <div key={folderName} className="rounded-[1.5rem] border border-[color:var(--border-soft)] bg-[color:var(--panel)] p-4">
-              <div className="flex items-center justify-between gap-3">
-                <h2 className="min-w-0 text-lg font-semibold [overflow-wrap:anywhere]">{folderName}</h2>
-                <span className="shrink-0 rounded-full border border-[color:var(--border-soft)] px-3 py-1 text-xs text-[color:var(--muted)]">
-                  {materials.length} item{materials.length === 1 ? "" : "s"}
-                </span>
-              </div>
-              <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-                {materials.map((material) => (
-                  <article
-                    key={material.id}
-                    className="rounded-[1.2rem] border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] p-5"
-                  >
-                    <p className="text-xs font-semibold uppercase tracking-[0.24em] text-[color:var(--muted)]">
-                      {material.category}
-                    </p>
-                    <h3 className="mt-2 text-xl font-semibold [overflow-wrap:anywhere]">{material.title}</h3>
-                    <p className="mt-2 text-sm text-[color:var(--foreground-soft)] [overflow-wrap:anywhere]">
-                      {material.preview}
-                    </p>
-                    <p className="mt-4 text-xs text-[color:var(--muted)]">
-                      {material.wordCount} words
-                    </p>
-                    <LibraryActions materialId={material.id} />
-                  </article>
-                ))}
-              </div>
+            <div key={folderName} className="material-list">
+              <h3 className="mb-2 text-sm font-semibold">{folderName} · {materials.length}</h3>
+              {materials.map(material => (
+                <article key={material.id}>
+                  <div className="min-w-0">
+                    <strong>{material.title}</strong>
+                    <small className="block">{material.category} · {material.wordCount} words</small>
+                    {material.preview && <details className="mt-2 text-sm"><summary>Preview</summary><p>{material.preview}</p></details>}
+                  </div>
+                  <LibraryActions materialId={material.id}/>
+                </article>
+              ))}
             </div>
           ))}
         </div>
       </section>
 
-      <div className="grid min-w-0 grid-cols-1 gap-6">
-        <section id="add-material" className="min-w-0 scroll-mt-4 rounded-[2rem] border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] p-4 sm:p-6">
-          <h2 className="text-2xl font-semibold">Add material</h2>
-          <div className="mt-5">
-            <UploadForm />
-          </div>
-        </section>
-
-      </div>
     </AppShell>
   );
 }

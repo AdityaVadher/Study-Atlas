@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import { JetBrains_Mono, Space_Grotesk } from "next/font/google";
+import { JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 
 import { FocusSync } from "@/components/focus-sync";
@@ -8,12 +8,6 @@ import { AppAnalytics } from "@/components/app-analytics";
 import { CookieConsent } from "@/components/cookie-consent";
 import { WebVitalsReporter } from "@/components/web-vitals-reporter";
 import { absoluteUrl, siteUrl } from "@/lib/site";
-
-const spaceGrotesk = Space_Grotesk({
-  subsets: ["latin"],
-  variable: "--font-space-grotesk",
-  display: "swap",
-});
 
 const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
@@ -90,10 +84,10 @@ export default async function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${spaceGrotesk.variable} ${jetbrainsMono.variable} h-full antialiased`}
+      className={`${jetbrainsMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <script nonce={nonce} dangerouslySetInnerHTML={{__html: "try{if(localStorage.getItem('study-atlas-theme')==='dark')document.documentElement.dataset.theme='dark'}catch{}"}} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{__html: "try{const d=document.documentElement.dataset;if(localStorage.getItem('study-atlas-theme')==='dark')d.theme='dark';if(localStorage.getItem('study-atlas-density')==='compact')d.density='compact';if(localStorage.getItem('study-atlas-mini')==='hidden')d.mini='hidden'}catch{}"}} />
         <script
           type="application/ld+json"
           nonce={nonce}

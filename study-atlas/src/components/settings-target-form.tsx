@@ -55,104 +55,35 @@ export function SettingsTargetForm({
     });
   }
 
+  const targets = [
+    ["dailyFocusMinutes", "Daily focus", "min", 15, 720, 1],
+    ["weeklyFocusHours", "Weekly focus", "hours", .5, 168, .5],
+    ["monthlyFocusHours", "Monthly focus", "hours", .5, 744, .5],
+    ["weeklyReviewTarget", "Weekly reviews", "cards", 1, 1000, 1],
+    ["weeklyPomodoroTarget", "Weekly sessions", "sessions", 1, 200, 1],
+  ] as const;
   return (
-    <form
-      onSubmit={(event) => {
-        event.preventDefault();
-        saveTargets(new FormData(event.currentTarget));
-      }}
-      className="mt-4 grid gap-3"
-    >
-      <label className="grid gap-1.5 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] p-4">
-        <span className="text-sm font-semibold">Daily focus target</span>
-        <span className="text-xs text-[color:var(--muted)]">
-          Minutes of focused study per day.
-        </span>
-        <input
-          name="dailyFocusMinutes"
-          type="number"
-          min={15}
-          max={720}
-          step={1}
-          defaultValue={settings.dailyFocusMinutes}
-          className="mt-2 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] px-4 py-3 text-sm font-semibold outline-none focus:border-[color:var(--accent)]"
-        />
-      </label>
-
-      {(["weeklyFocusHours", "monthlyFocusHours"] as const).map((key) => (
-        <label
-          key={key}
-          className="grid gap-1.5 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] p-4"
-        >
-          <span className="text-sm font-semibold">
-            {key === "weeklyFocusHours" ? "Weekly" : "Monthly"} focus hours
+    <form onSubmit={event => {
+      event.preventDefault();
+      saveTargets(new FormData(event.currentTarget));
+    }} onChange={() => { setSaved(false); setError(null); }}>
+      {targets.map(([key,label,unit,min,max,step]) => (
+        <label key={key} className="preference-row">
+          <span>{label}</span>
+          <span className="target-value">
+            <input type="number" name={key} min={min} max={max} step={step}
+              required={step === 1} placeholder={step === .5 ? "Auto" : undefined}
+              defaultValue={settings[key] || ""} disabled={isPending} />
+            {unit}
           </span>
-          <span className="text-xs text-[color:var(--muted)]">
-            Leave blank to use your daily goal.
-          </span>
-          <input
-            name={key}
-            type="number"
-            min={0.5}
-            max={key === "weeklyFocusHours" ? 168 : 744}
-            step={0.5}
-            defaultValue={settings[key] || ""}
-            placeholder="Automatic"
-            className="mt-2 min-w-0 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] px-4 py-3 text-sm font-semibold"
-          />
         </label>
       ))}
-
-      <label className="grid gap-1.5 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] p-4">
-        <span className="text-sm font-semibold">Weekly card review target</span>
-        <span className="text-xs text-[color:var(--muted)]">
-          Card reviews per week in Calendar.
-        </span>
-        <input
-          name="weeklyReviewTarget"
-          type="number"
-          min={1}
-          max={1000}
-          step={1}
-          defaultValue={settings.weeklyReviewTarget}
-          className="mt-2 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] px-4 py-3 text-sm font-semibold outline-none focus:border-[color:var(--accent)]"
-        />
-      </label>
-
-      <label className="grid gap-1.5 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] p-4">
-        <span className="text-sm font-semibold">Weekly Pomodoro target</span>
-        <span className="text-xs text-[color:var(--muted)]">
-          Focus sessions to complete each week.
-        </span>
-        <input
-          name="weeklyPomodoroTarget"
-          type="number"
-          min={1}
-          max={200}
-          step={1}
-          defaultValue={settings.weeklyPomodoroTarget}
-          className="mt-2 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] px-4 py-3 text-sm font-semibold outline-none focus:border-[color:var(--accent)]"
-        />
-      </label>
-
-      {error ? (
-        <p className="rounded-xl bg-red-500/10 px-4 py-3 text-sm font-semibold text-red-600">
-          {error}
-        </p>
-      ) : null}
-      {saved ? (
-        <p className="rounded-xl bg-green-500/10 px-4 py-3 text-sm font-semibold text-green-700">
-          Targets saved. Dashboard metrics updated.
-        </p>
-      ) : null}
-
-      <button
-        type="submit"
-        disabled={isPending}
-        className="rounded-xl bg-[color:var(--accent)] px-4 py-3 text-sm font-semibold text-white disabled:opacity-60"
-      >
-        {isPending ? "Saving targets..." : "Save targets"}
-      </button>
+      <small>Leave focus hours blank to use your daily target.</small>
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <button className="action" disabled={isPending}>{isPending ? "Saving…" : "Save targets"}</button>
+        {error && <p role="alert">{error}</p>}
+        {saved && <p role="status" className="text-sm text-[var(--highlight)]">Targets saved</p>}
+      </div>
     </form>
   );
 }

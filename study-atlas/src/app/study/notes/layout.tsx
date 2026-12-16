@@ -24,7 +24,7 @@ export default async function NotesLayout({ children }: { children: React.ReactN
   const files: NoteFile[] = [
     ...docs.filter((doc) => isNoteDocument(doc.kind)).map((doc) => ({
       id: doc.id, title: doc.title, type: "reader" as const, folderId: doc.folderId ?? null,
-      owned: Boolean(doc.owned), search: [doc.kind, ...doc.questions.map((question) => question.label)].join(" "),
+      pages: doc.pages, kind: doc.kind, owned: Boolean(doc.owned), search: [doc.kind, ...doc.questions.map((question) => question.label)].join(" "),
     })),
     ...guides.map((note) => ({
       id: note.materialId, title: note.materialTitle, type: "guide" as const,

@@ -8,15 +8,13 @@ import {
   LogOut,
   ShieldAlert,
   Shuffle,
-  Target,
   UserPlus,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 
-import { StoragePreferenceCard, type StoragePayload } from "@/components/storage-preference-card";
 import { trackStudyAtlasEvent } from "@/lib/client-analytics";
-import type { AccountUser, AppSettings } from "@/lib/types";
+import type { AccountUser } from "@/lib/types";
 
 type AuthMode = "sign-in" | "register" | "reset";
 type PendingRegistration = {
@@ -55,12 +53,10 @@ function readRecentAccounts() {
 
 export function AccountAccess({
   user,
-  settings,
-  storage,
+  children,
 }: {
   user: AccountUser | null;
-  settings?: AppSettings | null;
-  storage?: StoragePayload | null;
+  children?: React.ReactNode;
 }) {
   const router = useRouter();
   const [mode, setMode] = useState<AuthMode>("sign-in");
@@ -294,17 +290,12 @@ export function AccountAccess({
   }
 
   if (user) {
-    const targetRows = [
-      ["Daily focus", `${settings?.dailyFocusMinutes ?? 120} minutes`],
-      ["Weekly reviews", `${settings?.weeklyReviewTarget ?? 80} cards`],
-      ["Pomodoro blocks", `${settings?.weeklyPomodoroTarget ?? 10} sessions`],
-    ];
     const normalizedCurrentEmail = normalizeEmail(user.email);
     const switchableAccounts = recentAccounts.filter((account) => account !== normalizedCurrentEmail);
 
     return (
       <section className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="grid gap-5">
+        <div className="grid min-w-0 content-start gap-5">
           <form action={handleProfileUpdate} className="rounded-[1.5rem] border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] p-6 shadow-[0_18px_50px_var(--shadow-color)]">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="flex items-center gap-4">
@@ -318,9 +309,9 @@ export function AccountAccess({
                 <div>
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="h-5 w-5 text-[color:var(--accent)]" />
-                    <h3 className="text-2xl font-semibold">User profile</h3>
+                    <h1 className="text-2xl font-semibold">User profile</h1>
                   </div>
-                  <p className="mt-1 text-sm font-semibold text-[color:var(--muted)]">Your visible identity and account details.</p>
+                  <a className="text-sm underline underline-offset-4" href="#settings">Settings</a>
                 </div>
               </div>
               <button
@@ -353,30 +344,10 @@ export function AccountAccess({
             ) : null}
           </form>
 
-          <div className="grid gap-4">
-            <div className="rounded-[1.5rem] border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] p-5">
-              <div className="flex items-center gap-2">
-                <Target className="h-5 w-5 text-[color:var(--accent)]" />
-                <h3 className="text-xl font-semibold">Targets</h3>
-              </div>
-              <div className="mt-4 grid gap-3">
-                {targetRows.map(([label, value]) => (
-                  <div key={label} className="rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] px-4 py-3">
-                    <p className="text-xs font-bold uppercase tracking-[0.16em] text-[color:var(--muted)]">{label}</p>
-                    <p className="mt-1 text-lg font-semibold">{value}</p>
-                  </div>
-                ))}
-              </div>
-              <a href="/settings" className="no-control-motion mt-4 inline-flex rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] px-4 py-3 text-sm font-semibold">
-                Edit targets
-              </a>
-            </div>
-          </div>
-
-          {storage ? <StoragePreferenceCard initial={storage} /> : null}
+          {children}
         </div>
 
-        <div className="grid gap-5">
+        <div className="grid min-w-0 content-start gap-5">
           <div className="rounded-[1.5rem] border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] p-6 shadow-[0_18px_50px_var(--shadow-color)]">
             <div className="flex items-center gap-2">
               <Shuffle className="h-5 w-5 text-[color:var(--accent)]" />

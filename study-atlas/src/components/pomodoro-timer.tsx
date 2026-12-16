@@ -74,54 +74,35 @@ export function PomodoroTimer({ owner, subject, subjects=[] }: { subjects?: stri
   );
 
   const cleanClock = (
-    <div className="text-center font-mono text-[clamp(3.5rem,14vw,10rem)] font-black leading-none tracking-[-0.12em] text-[color:var(--foreground)]">
-      {displayTime}
-    </div>
+    <div className="focus-clock">{displayTime}</div>
   );
 
   return (
     <>
-      <section className="grid gap-5 xl:grid-cols-[minmax(0,1.2fr)_minmax(320px,0.8fr)]">
-        <div className="overflow-hidden rounded-[2rem] border border-[color:var(--border-soft)] bg-[radial-gradient(circle_at_top_left,var(--accent-soft),transparent_36%),linear-gradient(180deg,var(--panel-strong),var(--panel))] p-7 shadow-[0_24px_70px_var(--shadow-color)]">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-[0.24em] text-[color:var(--muted)]">
-                {modeLabel(mode)} timer
-              </p>
-              <h2 className="mt-2 text-3xl font-semibold">
-                {mode === "focus" ? "Protect the next block." : "Recover, then return."}
-              </h2>
-            </div>
+      <section className="focus-layout">
+        <div className="surface focus-main">
+          <div className="flex items-center justify-between gap-3">
+            <h1 className="text-xl font-semibold">{modeLabel(mode)} timer</h1>
             <button
               type="button"
               onClick={() => setIsFullscreen(true)}
-              className="inline-flex items-center gap-2 rounded-full border border-[color:var(--border-soft)] bg-[color:var(--panel)] px-4 py-2 text-sm font-semibold"
+              className="tool"
             >
               <Maximize2 className="h-4 w-4" />
               Full focus
             </button>
           </div>
 
-          <div className="my-12 rounded-[2rem] border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] px-4 py-10 shadow-[inset_0_1px_0_rgba(255,255,255,0.24)]">
+          <div className="grid justify-items-center gap-4 py-6">
             {cleanClock}
+            <progress className="w-full max-w-sm" aria-label="Session progress" value={progress} max={100}/>
             {syncStatus}
-            <p className="mt-5 text-center text-xs font-bold uppercase tracking-[0.28em] text-[color:var(--muted)]">
-              {mode === "focus" ? "No distractions. One block." : "Break timer. Reset your head."}
-            </p>
           </div>
-
-          <div className="h-3 overflow-hidden rounded-full bg-[color:var(--panel)]">
-            <div
-              className="h-full rounded-full bg-[color:var(--accent)] transition-[width]"
-              style={{ width: `${progress}%` }}
-            />
-          </div>
-
-          <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <div className="flex flex-wrap justify-center gap-2">
             <button
               type="button"
               onClick={toggle}
-              className="inline-flex items-center gap-2 rounded-full bg-[color:var(--accent)] px-6 py-3 text-sm font-semibold text-white"
+              className="action min-w-28"
             >
               {isRunning ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
               {isRunning ? "Pause" : "Start"}
@@ -129,7 +110,7 @@ export function PomodoroTimer({ owner, subject, subjects=[] }: { subjects?: stri
             <button
               type="button"
               onClick={resetTimer}
-              className="inline-flex items-center gap-2 rounded-full border border-[color:var(--border-soft)] px-5 py-3 text-sm font-semibold"
+              className="tool"
             >
               <RotateCcw className="h-4 w-4" />
               Reset
@@ -137,19 +118,19 @@ export function PomodoroTimer({ owner, subject, subjects=[] }: { subjects?: stri
             <button
               type="button"
               onClick={skipMode}
-              className="inline-flex items-center gap-2 rounded-full border border-[color:var(--border-soft)] px-5 py-3 text-sm font-semibold"
+              className="tool"
             >
               <SkipForward className="h-4 w-4" />
               Skip
             </button>
           </div>
+          <p className="subtle mt-5 text-center">{sessionsDone} {sessionsDone === 1 ? "session" : "sessions"} completed</p>
         </div>
-
-        <aside className="grid content-start gap-5">
-          <section className="rounded-[1.5rem] border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] p-5 shadow-[0_16px_45px_var(--shadow-color)]">
+        <aside className="grid min-w-0 content-start gap-4">
+          <section className="surface">
             <div className="flex items-center gap-3">
               <Target className="h-5 w-5 text-[color:var(--accent)]" />
-              <h3 className="text-xl font-semibold">Session intention</h3>
+              <h2>Study task</h2>
             </div>
             {subjects.length>0 && <select aria-label="Focus subject" className="tool mt-3 w-full min-w-0" disabled={isRunning}
               value={subjects.includes(intention)?intention:""} onChange={e=>change({intention:e.target.value})}>
@@ -166,21 +147,23 @@ export function PomodoroTimer({ owner, subject, subjects=[] }: { subjects?: stri
               maxLength={500}
               value={intention}
               onChange={(event) => change({ intention: event.target.value })}
-              rows={4}
-              placeholder="What exactly are you studying in this block?"
+              rows={2}
+              aria-label="Study task"
+              placeholder="e.g. Revise audit evidence"
               className="mt-4 w-full rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] px-4 py-3 text-sm leading-6 outline-none focus:border-[color:var(--accent)]"
             />
           </section>
 
-          <section className="rounded-[1.5rem] border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] p-5 shadow-[0_16px_45px_var(--shadow-color)]">
-            <h3 className="text-xl font-semibold">Presets</h3>
-            <div className="mt-4 grid gap-2">
+          <section className="surface">
+            <h2>Focus and break minutes</h2>
+            <div className="cycle-presets">
               {presets.map((preset) => (
                 <button
                   key={preset.label}
                   type="button"
                   onClick={() => applyPreset(preset)}
-                  className="flex items-center justify-between rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] px-4 py-3 text-left text-sm transition hover:border-[color:var(--accent)]"
+                  aria-pressed={focusMinutes === preset.focus && breakMinutes === preset.break}
+                  disabled={isRunning}
                 >
                   <span className="font-semibold">{preset.label}</span>
                   <span className="text-[color:var(--muted)]">
@@ -190,19 +173,9 @@ export function PomodoroTimer({ owner, subject, subjects=[] }: { subjects?: stri
               ))}
             </div>
 
-            <div className="mt-5 rounded-2xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] p-4">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <p className="text-sm font-semibold">Custom settings</p>
-                  <p className="mt-1 text-xs text-[color:var(--muted)]">
-                    Build your own study/break cycle.
-                  </p>
-                </div>
-                <span className="rounded-full bg-[color:var(--accent-soft)] px-3 py-1 text-xs font-bold text-[color:var(--accent)]">
-                  {focusMinutes}/{breakMinutes}
-                </span>
-              </div>
-              <div className="mt-4 grid grid-cols-2 gap-3">
+            <details className="mt-3 text-sm">
+              <summary className="py-3 font-semibold">Custom duration</summary>
+              <div className="grid grid-cols-2 gap-3">
                 <label className="grid gap-1 text-xs font-semibold uppercase tracking-[0.14em] text-[color:var(--muted)]">
                   Focus
                   <input
@@ -211,7 +184,7 @@ export function PomodoroTimer({ owner, subject, subjects=[] }: { subjects?: stri
                     max={240}
                     value={customFocus ?? focusMinutes}
                     onChange={(event) => setCustomFocus(event.target.value)}
-                    className="min-h-11 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] px-3 py-2 text-base font-semibold tracking-normal text-[color:var(--foreground)] outline-none focus:border-[color:var(--accent)]"
+                    className="min-h-11 min-w-0 w-full rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] px-3 py-2 text-base font-semibold tracking-normal text-[color:var(--foreground)] outline-none focus:border-[color:var(--accent)]"
                   />
                 </label>
                 <label className="grid gap-1 text-xs font-semibold uppercase tracking-[0.14em] text-[color:var(--muted)]">
@@ -222,34 +195,21 @@ export function PomodoroTimer({ owner, subject, subjects=[] }: { subjects?: stri
                     max={120}
                     value={customBreak ?? breakMinutes}
                     onChange={(event) => setCustomBreak(event.target.value)}
-                    className="min-h-11 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] px-3 py-2 text-base font-semibold tracking-normal text-[color:var(--foreground)] outline-none focus:border-[color:var(--accent)]"
+                    className="min-h-11 min-w-0 w-full rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] px-3 py-2 text-base font-semibold tracking-normal text-[color:var(--foreground)] outline-none focus:border-[color:var(--accent)]"
                   />
                 </label>
               </div>
               <button
                 type="button"
+                disabled={isRunning}
                 onClick={applyCustomSettings}
-                className="mt-3 w-full rounded-xl bg-[color:var(--accent)] px-4 py-3 text-sm font-semibold text-white"
+                className="mt-3 w-full rounded-xl bg-[color:var(--accent)] px-4 py-3 text-sm font-semibold text-[var(--background)]"
               >
-                Apply custom timer
+                {isRunning ? "Pause to change duration" : "Apply duration"}
               </button>
-            </div>
+            </details>
           </section>
 
-          <section className="grid grid-cols-2 gap-3">
-            <div className="rounded-[1.25rem] border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] p-4 shadow-[0_16px_45px_var(--shadow-color)]">
-              <p className="text-xs font-bold uppercase tracking-[0.18em] text-[color:var(--muted)]">
-                Sessions
-              </p>
-              <p className="mt-2 text-3xl font-semibold">{sessionsDone}</p>
-            </div>
-            <div className="rounded-[1.25rem] border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] p-4 shadow-[0_16px_45px_var(--shadow-color)]">
-              <p className="text-xs font-bold uppercase tracking-[0.18em] text-[color:var(--muted)]">
-                Cycle
-              </p>
-              <p className="mt-2 text-3xl font-semibold">{modeLabel(mode)}</p>
-            </div>
-          </section>
         </aside>
       </section>
 

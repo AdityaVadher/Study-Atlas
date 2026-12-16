@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 
 import { useCallback, useRef, useState } from "react";
 import { KeyboardShortcuts } from "./keyboard-shortcuts";
-import { Search, Settings, UserCircle, X } from "lucide-react";
+import { Search, UserCircle, X } from "lucide-react";
 
 import { AppNav } from "@/components/app-nav";
 import { GlobalSearch } from "@/components/global-search";
@@ -23,6 +23,7 @@ export function AppShell(props: {
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
+  const fullHeight = props.fullHeight && pathname !== "/study/notes";
   const [searchOpen, setSearchOpen] = useState(false);
   const header = useRef<HTMLElement>(null);
   const searchToggle = useRef<HTMLButtonElement>(null);
@@ -37,12 +38,12 @@ export function AppShell(props: {
     });
   }, []);
   return (
-    <div className={`relative z-10 atlas-workspace text-[color:var(--foreground)] ${props.fullHeight ? "flex h-dvh flex-col" : "min-h-screen"}`}>
+    <div className={`relative z-10 atlas-workspace text-[color:var(--foreground)] ${fullHeight ? "flex h-dvh flex-col" : "flex min-h-dvh flex-col"}`}>
       <NavigationProgress />
       <header
         ref={header}
-        id={props.fullHeight ? "atlas-navigation" : undefined}
-        popover={props.fullHeight ? "auto" : undefined}
+        id={fullHeight ? "atlas-navigation" : undefined}
+        popover={fullHeight ? "auto" : undefined}
         data-search-open={searchOpen}
         onKeyDown={(e) => {
           if (e.key === "Escape" && e.target instanceof HTMLInputElement) {
@@ -52,11 +53,11 @@ export function AppShell(props: {
             searchToggle.current?.focus();
           }
         }}
-        className={`atlas-header shrink-0 px-4 py-3 sm:px-6 lg:px-8 ${props.fullHeight ? "!py-1.5" : ""}`}
+        className={`atlas-header shrink-0 px-4 py-3 sm:px-6 lg:px-8 ${fullHeight ? "!py-1.5" : ""}`}
       >
         <div className="mx-auto atlas-top max-w-[1800px]">
           <Link
-            href="/analysis"
+            href="/"
             prefetch
             className="no-control-motion flex min-h-12 items-center gap-3"
           >
@@ -91,19 +92,12 @@ export function AppShell(props: {
               {searchOpen ? <X size={19} /> : <Search size={19} />}
             </button>
             <KeyboardShortcuts onSearch={openSearch} />
-            <Link
-              href="/settings"
-              title="Settings"
-              aria-label="Settings"
-              className="no-control-motion grid h-12 w-12 place-items-center rounded-full bg-white/48 text-[color:var(--foreground)] ring-1 ring-white/55 backdrop-blur dark:bg-white/8 dark:ring-white/10"
-            >
-              <Settings className="h-5 w-5" strokeWidth={2.35} />
-            </Link>
             <ThemeToggle compact />
             <Link
               href="/account"
-              title="Account"
-              aria-label="Account"
+              aria-current={pathname === "/account" ? "page" : undefined}
+              title="Profile and settings"
+              aria-label="Profile and settings"
               className="no-control-motion grid h-12 w-12 place-items-center rounded-full bg-white/48 text-[color:var(--foreground)] ring-1 ring-white/55 backdrop-blur dark:bg-white/8 dark:ring-white/10"
             >
               <UserCircle className="h-5 w-5" strokeWidth={2.35} />
@@ -112,22 +106,24 @@ export function AppShell(props: {
         </div>
       </header>
 
-      {props.fullHeight ? (
+      {fullHeight ? (
         <main className="flex w-full min-h-0 flex-1 flex-col !pt-0">
           {props.children}
         </main>
       ) : (
-        <main className="mx-auto grid max-w-[1800px] content-start gap-5 px-4 pb-5 pt-6 sm:px-6 lg:px-8">
-          <section
-            key={pathname}
-            className="app-content route-transition grid min-w-0 content-start gap-6"
-          >
-            {props.children}
-            <LegalFooter />
-          </section>
-        </main>
+        <>
+          <main className="mx-auto grid w-full max-w-[1440px] flex-1 content-start gap-5 px-4 pb-5 pt-6 sm:px-6 lg:px-8">
+            <section
+              key={pathname}
+              className="app-content route-transition grid min-w-0 content-start gap-6"
+            >
+              {props.children}
+            </section>
+          </main>
+          <LegalFooter />
+        </>
       )}
-      {!props.fullHeight && pathname !== "/study/focus" && <MiniFocus />}
+      {!fullHeight && pathname !== "/study/focus" && <MiniFocus hideIdle={pathname === "/" || pathname === "/account" || pathname === "/study/flashcards"} />}
     </div>
   );
 }
