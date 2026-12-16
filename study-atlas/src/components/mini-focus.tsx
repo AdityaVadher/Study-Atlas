@@ -6,9 +6,10 @@ import { useEffect, useState } from "react";
 import { useFocusClock } from "./focus-sync";
 
 export function MiniFocus({
+  home = false,
   inline = false,
   hideIdle = false,
-}: { inline?: boolean; hideIdle?: boolean } = {}) {
+}: { home?: boolean; inline?: boolean; hideIdle?: boolean } = {}) {
   const [owner, setOwner] = useState("");
   useEffect(() => {
     const controller = new AbortController();
@@ -19,15 +20,17 @@ export function MiniFocus({
     return () => controller.abort();
   }, []);
   return owner ? (
-    <Controls key={owner} owner={owner} inline={inline} hideIdle={hideIdle} />
+    <Controls key={owner} owner={owner} home={home} inline={inline} hideIdle={hideIdle} />
   ) : null;
 }
 function Controls({
   owner,
+  home,
   inline,
   hideIdle,
 }: {
   owner: string;
+  home: boolean;
   inline: boolean;
   hideIdle: boolean;
 }) {
@@ -49,6 +52,17 @@ function Controls({
     Math.floor(secondsLeft / 60) +
     ":" +
     String(secondsLeft % 60).padStart(2, "0");
+  if (home && !idle) {
+    return (
+      <Link href="/study/focus">
+        <Timer size={22} />
+        <span className="min-w-0">
+          <small>{stateLabel(clock)}{!clock.result && " · " + time + " remaining"}</small>
+          <strong className="truncate">{clock.intention || "Open focus session"}</strong>
+        </span>
+      </Link>
+    );
+  }
   if (!idle)
     return (
       <aside

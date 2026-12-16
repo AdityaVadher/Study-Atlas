@@ -15,6 +15,7 @@ import {
   PenLine,
   Search,
 } from "lucide-react";
+import type { NoteResume } from "@/lib/notes-resume";
 import type { FolderRecord } from "@/lib/types";
 import type { NoteFile } from "./notes-library";
 import { ReaderUpload, requestReader } from "./reader-controls";
@@ -31,14 +32,12 @@ export function folderUrl(id?: string | null) {
   return id ? "/study/notes?folder=" + encodeURIComponent(id) : "/study/notes";
 }
 
-type Position = { document_id: string; document_type: string; page: number };
-
 export function NotesHome({
   folder,
-  position,
+  recent,
 }: {
   folder?: string;
-  position: Position | null;
+  recent: NoteResume | null;
 }) {
   const library = useContext(NotesContext);
   const router = useRouter();
@@ -52,14 +51,18 @@ export function NotesHome({
   const index = new Map(folders.map((f) => [f.id, f]));
   const active = folder ? index.get(folder) : undefined;
   const parent = active?.id ?? null;
-  const trail: FolderRecord[] = [];
-  for (
-    let item = active;
-    item && !trail.includes(item);
-    item = item.parentId ? index.get(item.parentId) : undefined
-  ) {
-    trail.unshift(item);
+  function ancestors(id?: string | null) {
+    const path: FolderRecord[] = [];
+    for (
+      let item = id ? index.get(id) : undefined;
+      item && !path.includes(item);
+      item = item.parentId ? index.get(item.parentId) : undefined
+    ) path.unshift(item);
+    return path;
   }
+  const trail = ancestors(parent);
+  const folderPath = (id?: string | null) =>
+    ancestors(id).map((folder) => folder.name).join(" / ") || "My folders";
   const term = query.trim().toLowerCase();
   const location = (id?: string | null) => (id && index.has(id) ? id : null);
   const groups = folders.filter((f) =>
@@ -79,16 +82,6 @@ export function NotesHome({
   ]) {
     if (id) counts.set(id, (counts.get(id) ?? 0) + 1);
   }
-  const recent = files.find(
-    (f) => f.id === position?.document_id && f.type === position.document_type,
-  );
-  const page =
-    recent?.pages &&
-    position &&
-    position.page > 0 &&
-    position.page <= recent.pages
-      ? position.page
-      : null;
   function reset() {
     setQuery("");
     setCreating(false);
@@ -96,14 +89,14 @@ export function NotesHome({
   }
   return (
     <div className="notes-home" data-list={list}>
-      <header>
+      <header className="page-heading">
         <h1 className="headline">Notes</h1>
         <label className="notes-search">
           <Search size={17} />
           <input
             type="search"
-            aria-label="Search all notes and folders"
-            placeholder="Search notes and folders"
+            aria-label="Filter all notes and folders"
+            placeholder="Filter notes and folders"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
@@ -175,12 +168,13 @@ export function NotesHome({
         <Link
           className="continue-note"
           prefetch={false}
-          href={href(recent) + (page ? "?page=" + page : "")}
+          href={recent.href}
+          title={recent.title}
         >
           <Notebook size={22} />
           <span>Continue</span>
           <strong className="truncate">{recent.title}</strong>
-          {page && <span>Page {page}</span>}
+          {recent.page && <span>Page {recent.page}</span>}
           <ArrowRight size={18} />
         </Link>
       )}
@@ -200,9 +194,8 @@ export function NotesHome({
               </Link>
             </span>
           ))}
-          {term && <span> / Search all</span>}
         </nav>
-        <div className="setting-choice">
+        <div className="view-switch shrink-0" role="group" aria-label="Notes view">
           <button
             aria-label="Grid view"
             aria-pressed={!list}
@@ -219,6 +212,18 @@ export function NotesHome({
           </button>
         </div>
       </div>
+      {term && (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+          <span role="status">
+            {groups.length + notes.length
+              ? `${groups.length + notes.length} matching across all folders`
+              : "No matching folders or notes."}
+          </span>
+          <button type="button" className="tool ghost" onClick={() => setQuery("")}>
+            Clear filter
+          </button>
+        </div>
+      )}
       {groups.length > 0 && (
         <ul className="folder-grid">
           {groups.map((f) => {
@@ -236,6 +241,7 @@ export function NotesHome({
                     <strong>{f.name}</strong>
                     <small>
                       {count} {count === 1 ? "item" : "items"}
+                      {term && " · " + folderPath(f.parentId)}
                     </small>
                   </span>
                   <ChevronRight size={16} />
@@ -269,7 +275,12 @@ export function NotesHome({
                   : FileText;
               return (
                 <li key={href(f)}>
-                  <Link href={href(f)} prefetch={false} aria-label={f.title}>
+                  <Link
+                    href={href(f)}
+                    prefetch={false}
+                    aria-label={f.title}
+                    aria-description={term ? folderPath(f.folderId) : undefined}
+                  >
                     <span className="file-symbol" data-kind={label}>
                       <Icon size={23} />
                     </span>
@@ -282,9 +293,7 @@ export function NotesHome({
                             f.pages +
                             (f.pages === 1 ? " page" : " pages")
                           : ""}
-                        {term && f.folderId && index.has(f.folderId)
-                          ? " · " + index.get(f.folderId)?.name
-                          : ""}
+                        {term && " · " + folderPath(f.folderId)}
                       </small>
                     </span>
                   </Link>
@@ -294,11 +303,10 @@ export function NotesHome({
           </ul>
         </section>
       )}
-      {!groups.length && !notes.length && (
-        <p className="surface text-sm">
-          {term
-            ? "No matching folders or notes."
-            : "Add a note, upload a PDF or create a folder here."}
+      {!term && !groups.length && !notes.length && (
+        <p className="surface text-sm [overflow-wrap:anywhere]">
+          {active ? `“${active.name}” is empty.` : "No notes yet."} Choose Add Note to
+          write here or upload a PDF.
         </p>
       )}
     </div>

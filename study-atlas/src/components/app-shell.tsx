@@ -144,7 +144,7 @@ export function AppShell(props: {
           <LegalFooter />
         </>
       )}
-      {!props.signedOut && !fullHeight && pathname !== "/study/focus" && <MiniFocus hideIdle={pathname === "/" || pathname === "/account" || pathname === "/study/flashcards"} />}
+      {!props.signedOut && !fullHeight && pathname !== "/study/focus" && pathname !== "/" && <MiniFocus hideIdle={pathname === "/account" || pathname === "/study/flashcards"} />}
     </div>
   );
 }

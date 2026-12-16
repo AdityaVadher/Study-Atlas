@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 
 export const pdfId = "e54402ba-6e15-4828-acc0-bed7a9013c52";
-const guideId = "7154a10e-a37e-44db-9ec8-ce6bfe82da02";
+export const guideId = "7154a10e-a37e-44db-9ec8-ce6bfe82da02";
 export const legacyId = "50d6084d-7db3-4cae-8401-a27eaf48f11e";
 export const otherFolder = "22a30a62-8ed8-493f-96dc-cf00cf45ae14";
 export const fixtureURL = "http://127.0.0.1:3277";
@@ -71,6 +71,21 @@ if (process.argv[1]?.endsWith("/notes-fixture.mjs")) {
       if (url.pathname === "/reset") {
         if (method === "POST") {
           reset();
+          const resume = url.searchParams.get("resume");
+          if (resume) {
+            const doc = tables.reader_documents[0];
+            if (resume === "long") doc.title = "Notes".repeat(36);
+            if (resume === "paper") doc.kind = "Past paper";
+            if (resume === "foreign") doc.owner_id = otherOwner;
+            if (resume === "deleted") tables.reader_documents = [];
+            const existing = resume === "file" || resume === "guide";
+            tables.notes_position.push({
+              user_id: resume === "wrong-user" ? otherOwner : owner,
+              document_type: existing ? resume : "reader",
+              document_id: resume === "guide" ? guideId : resume === "file" ? legacyId : pdfId,
+              page: existing ? 1 : Number(url.searchParams.get("page") ?? 2),
+            });
+          }
           if (url.searchParams.has("course")) {
             const subject = crypto.randomUUID();
             tables.course_subjects = [{id:subject,user_id:owner,name:"Financial reporting"}];

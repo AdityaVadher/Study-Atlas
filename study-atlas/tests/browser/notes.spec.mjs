@@ -691,7 +691,15 @@ test("Notes opens a folder browser and keeps the active folder when returning fr
   await button("List view").click();
   await page.getByRole("link",{name:/Finance/}).click();
   await page.getByRole("link",{name:/Revision/}).click();
-  await page.getByLabel("Search all notes and folders").fill("PDF");
+  const filter = page.getByLabel("Filter all notes and folders");
+  await filter.fill("Revision");
+  await expect(page.locator(".folder-grid")).toContainText("1 item · Finance");
+  await filter.fill("no match");
+  await expect(page.getByText("No matching folders or notes.")).toBeVisible();
+  await button("Clear filter").click();
+  await expect(filter).toHaveValue("");
+  await expect(button("List view")).toHaveAttribute("aria-pressed", "true");
+  await filter.fill("PDF");
   await expect(page.getByRole("link",{name:"Existing PDF",exact:true})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
