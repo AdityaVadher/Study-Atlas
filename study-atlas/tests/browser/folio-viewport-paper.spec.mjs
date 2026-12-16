@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
-import { fixtureURL } from "./notes-fixture.mjs";
+import { fixtureURL, pdfId } from "./notes-fixture.mjs";
 
 const dir = process.env.ATLAS_VIEWPORT_CAPTURES;
 const reference = process.env.ATLAS_VIEWPORT_REFERENCE;
@@ -97,3 +97,23 @@ for (const [label, width, height] of [["desktop", 1440, 900], ["phone", 390, 844
     if (mock) await mock.close();
   });
 }
+
+test("all non-study signed-in destinations keep the grey-periwinkle shell and have no subject rack", async ({page}) => {
+  test.slow();
+  for (const path of [
+    "/", "/calendar", "/study/files", "/study/files/" + pdfId, "/course-track", "/analysis",
+    "/ai-studio/ask", "/settings", "/onboarding", "/privacy", "/terms", "/accessibility",
+  ]) {
+    await test.step(path, async () => {
+      await page.goto(path);
+      await expect(page.getByRole("banner")).toBeVisible();
+      await expect(nav(page)).toBeVisible();
+      await expect(rack(page)).toHaveCount(0);
+      await expect.poll(async () => (await paper(page)).fill).toBe("rgb(238, 240, 250)");
+      const p = await paper(page);
+      expect(p).toMatchObject({opacity: "0.7", filter: "saturate(0.38)", left:"0px", top:"0px", right:"0px", bottom:"0px"});
+      expect(p.art).toContain("/recall/book-open.webp");
+      expect(p.width).toBe(p.viewportWidth);
+    });
+  }
+});
