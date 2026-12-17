@@ -26,6 +26,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 
 import type { ReviewCalendarData, StudyDayRecord, StudyTaskRecord } from "@/lib/types";
+import { formatDay } from "@/lib/format-date";
 
 type CalendarView = "daily" | "weekly" | "monthly";
 type CalendarDayCell = ReviewCalendarData["days"][number] & { kind: "day" };
@@ -268,7 +269,7 @@ export function CalendarHeatmap({
           <p className="mt-3 text-4xl font-semibold">{calendar.level}</p>
           <div className="mt-4 h-2 overflow-hidden rounded-full bg-[color:var(--panel)]">
             <div
-              className="h-full rounded-full bg-[color:var(--accent)]"
+              className="h-full rounded-full bg-[color:var(--chart-primary)]"
               style={{ width: `${levelProgress}%` }}
             />
           </div>
@@ -440,7 +441,7 @@ export function CalendarHeatmap({
             </div>
             <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-[color:var(--panel-strong)]">
               <div
-                className="h-full rounded-full bg-[color:var(--accent)]"
+                className="h-full rounded-full bg-[color:var(--chart-primary)]"
                 style={{ width: `${questProgress}%` }}
               />
             </div>
@@ -473,7 +474,7 @@ export function CalendarHeatmap({
                   </div>
                   <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-[color:var(--panel-strong)]">
                     <div
-                      className="h-full rounded-full bg-[color:var(--accent)]"
+                      className="h-full rounded-full bg-[color:var(--chart-primary)]"
                       style={{ width: `${progress}%` }}
                     />
                   </div>
@@ -576,7 +577,7 @@ export function CalendarHeatmap({
                         <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-yellow-300/45 px-2 py-1 text-[0.68rem] font-bold uppercase tracking-[0.14em] text-yellow-800 dark:text-yellow-200">
                           <Star className="h-3 w-3" />
                           {carriedForward ? "Carried forward" : "Most important"}
-                          {task.carriedFromDate ? ` · carried from ${format(parseISO(task.carriedFromDate), "d MMM")}` : ""}
+                          {task.carriedFromDate ? ` · carried from ${formatDay(task.carriedFromDate)}` : ""}
                         </p>
                       ) : null}
                     </div>

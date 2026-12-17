@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Camera,
+  Check,
   CheckCircle2,
 
   LogOut,
@@ -9,7 +9,6 @@ import {
   Shuffle,
   UserPlus,
 } from "lucide-react";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 
@@ -319,21 +318,21 @@ export function AccountAccess({
                 disabled={isPending}
                 className="no-control-motion inline-flex items-center gap-2 rounded-full border border-[color:var(--border-soft)] bg-[color:var(--panel)] px-4 py-2 text-sm font-bold"
               >
-                <Camera className="h-4 w-4" />
+                <Check className="h-4 w-4" />
                 {isPending ? "Saving..." : "Save profile"}
               </button>
             </div>
             <div className="mt-5 grid gap-3 md:grid-cols-2">
               <label className="grid gap-2 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] p-4">
-                <span className="text-xs font-bold uppercase tracking-[0.16em] text-[color:var(--muted)]">Display name</span>
+                <span className="text-[13px] font-medium text-[color:var(--muted)]">Display name</span>
                 <input name="name" required minLength={2} defaultValue={user.name} className="bg-transparent text-sm font-semibold" />
               </label>
               <label className="grid gap-2 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] p-4">
-                <span className="text-xs font-bold uppercase tracking-[0.16em] text-[color:var(--muted)]">Profile photo URL</span>
+                <span className="text-[13px] font-medium text-[color:var(--muted)]">Profile photo URL</span>
                 <input name="avatarUrl" type="url" defaultValue={user.avatarUrl ?? ""} placeholder="https://..." className="bg-transparent text-sm font-semibold" />
               </label>
               <div className="rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] p-4 md:col-span-2">
-                <p className="text-xs font-bold uppercase tracking-[0.16em] text-[color:var(--muted)]">Signed in as</p>
+                <p className="text-[13px] font-medium text-[color:var(--muted)]">Signed in as</p>
                 <p className="mt-2 break-all text-sm font-semibold">{user.email}</p>
               </div>
             </div>
@@ -358,7 +357,7 @@ export function AccountAccess({
             </p>
             <div className="mt-4 grid gap-2">
               <div className="rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--accent-soft)] px-4 py-3">
-                <p className="text-[0.65rem] font-bold uppercase tracking-[0.16em] text-[color:var(--muted)]">Current</p>
+                <p className="text-[13px] font-medium text-[color:var(--muted)]">Current</p>
                 <p className="mt-1 break-all text-sm font-semibold">{user.email}</p>
               </div>
               {switchableAccounts.map((account) => (
@@ -385,7 +384,7 @@ export function AccountAccess({
             {switchEmail ? (
               <form action={handleInlineAccountSwitch} className="mt-4 grid gap-2 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] p-3">
                 <input type="hidden" name="switchEmail" value={switchEmail} />
-                <p className="break-all text-xs font-bold uppercase tracking-[0.14em] text-[color:var(--muted)]">
+                <p className="break-all text-[13px] font-medium text-[color:var(--muted)]">
                   Switch to {switchEmail}
                 </p>
                 <input
@@ -441,14 +440,13 @@ export function AccountAccess({
             </button>
           </div>
 
-          <form
-            action={handleDeletionRequest}
-            className="rounded-[1.5rem] border border-red-500/20 bg-red-50/70 p-6 shadow-[0_18px_50px_var(--shadow-color)] dark:bg-red-950/15"
-          >
-            <div className="flex items-center gap-2">
-              <ShieldAlert className="h-5 w-5 text-red-600 dark:text-red-300" />
-              <h3 className="text-lg font-semibold">Account deletion</h3>
-            </div>
+          {/* Rarely needed: kept collapsed at the end, like a danger zone. */}
+          <details className="rounded-[1.5rem] border border-[color:var(--border-soft)] bg-[color:var(--panel-strong)] px-6 py-4">
+            <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-semibold text-[color:var(--muted)]">
+              <ShieldAlert className="h-4 w-4 text-red-600 dark:text-red-300" />
+              <h3 className="text-sm font-semibold">Delete account</h3>
+            </summary>
+          <form action={handleDeletionRequest} className="pb-2">
             <p className="mt-2 text-sm leading-6 text-[color:var(--muted)]">
               Request deletion of your account and Study Atlas data. This first logs a review request;
               it does not instantly delete your account.
@@ -480,6 +478,7 @@ export function AccountAccess({
               {isPending ? "Logging request..." : "Request account deletion"}
             </button>
           </form>
+          </details>
         </div>
       </section>
     );
@@ -612,16 +611,53 @@ export function AccountAccess({
           </form>
         )}
       </div>
-      <figure className="min-w-0">
-        <figcaption>Read, annotate and review your study material in one place.</figcaption>
-        <Image
-          src="/study-preview.webp"
-          alt="Study Atlas Notes showing a highlighted passage and a recall graph in a lesson on spaced repetition."
-          width={1920}
-          height={1488}
-          unoptimized
-          loading="eager"
-        />
+      <figure className="atlas-showcase min-w-0">
+        <figcaption>
+          <span className="atlas-showcase-title">Your whole study day, in one calm place.</span>
+          <span className="atlas-showcase-sub">
+            Plan the day, focus in sessions, review cards and read your notes, all working towards one exam date.
+          </span>
+        </figcaption>
+        {/* A live-styled sketch of the workspace, so it never goes stale like a screenshot. */}
+        <div className="showcase-desk" aria-hidden="true">
+          <section className="showcase-card showcase-plan">
+            <p className="showcase-label">Today · Thu 17</p>
+            <div className="showcase-week">
+              {["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map((d, i) => (
+                <span key={d} data-on={i === 3 || undefined}>{d.slice(0, 1)}</span>
+              ))}
+            </div>
+            <ul>
+              <li data-done><i><Check size={12} /></i>Read Audit sampling notes</li>
+              <li data-done><i><Check size={12} /></i>Solve 3 FR lease questions</li>
+              <li><i />Review 12 AFM cards</li>
+              <li><i />Two focus sessions on DT</li>
+              <li><i />Mark tomorrow&apos;s chapters</li>
+            </ul>
+          </section>
+          <section className="showcase-card showcase-focus">
+            <p className="showcase-label">Focus</p>
+            <strong>25:00</strong>
+            <span className="showcase-pill">Start focus</span>
+          </section>
+          <section className="showcase-card showcase-recall">
+            <p className="showcase-label">Cards · AFM</p>
+            <q>When does a long forward gain value?</q>
+            <div className="showcase-grades">
+              <span>Again<small>1m</small></span><span>Hard<small>6m</small></span><span>Good<small>10m</small></span><span>Easy<small>4d</small></span>
+            </div>
+          </section>
+          <section className="showcase-card showcase-exam">
+            <p className="showcase-label">CA Final · Jan 2027</p>
+            <strong>42 days left</strong>
+            {[["FR", 72], ["AFM", 55], ["Audit", 64], ["DT", 38]].map(([code, value]) => (
+              <div className="showcase-bar" key={code}><span>{code}</span><b style={{ width: value + "%" }} /></div>
+            ))}
+          </section>
+        </div>
+        <ul className="showcase-pillars">
+          <li>Plan</li><li>Focus</li><li>Review</li><li>Read &amp; annotate</li><li>Track progress</li>
+        </ul>
       </figure>
     </section>
   );

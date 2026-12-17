@@ -36,7 +36,7 @@ function Controls({
 }) {
   const { clock, secondsLeft, toggle, retry, sync } = useFocusClock(owner);
   const [compact, setCompact] = useState(
-    () => window.matchMedia("(max-width: 1023px)").matches,
+    () => !inline || window.matchMedia("(max-width: 1023px)").matches,
   );
   const running = clock.deadline !== null;
   const active = running || !!clock.sessionId || clock.mode === "break";
@@ -47,7 +47,7 @@ function Controls({
     ":" +
     String(secondsLeft % 60).padStart(2, "0");
   const label = retry ? "Sync pending" : stateLabel(clock);
-  const title = clock.intention || (clock.result ? "View session" : "Untitled session");
+  const title = clock.intention || (clock.result ? "View session" : "Open focus");
   if (home && !idle) {
     return (
       <Link href="/study/focus">
@@ -66,24 +66,34 @@ function Controls({
         className={
           inline
             ? "note-timer active-timer"
-            : "fixed bottom-[calc(.75rem+env(safe-area-inset-bottom))] right-3 z-30 flex max-w-[calc(100vw-1.5rem)] items-center rounded-xl border border-[var(--border-soft)] bg-[var(--panel-strong)] shadow-lg"
+            : "folio-mini-float fixed bottom-[calc(.75rem+env(safe-area-inset-bottom))] right-3 z-30 flex max-w-[calc(100vw-1.5rem)] items-center rounded-full border border-[var(--border-soft)] bg-[var(--panel-strong)] shadow-lg"
         }
       >
         <Link
           href="/study/focus"
           title={title}
-          className="flex min-w-0 items-center gap-2 min-h-11 px-3 text-sm tabular-nums"
+          className="flex min-w-0 items-center gap-2 min-h-11 rounded-full px-3 text-sm tabular-nums"
         >
-          <Timer size={16} className="shrink-0" />
-          <span className="min-w-0">
-            <strong className="block truncate max-w-[min(50vw,14rem)]">{title}</strong>
-            <span className="block text-xs">{label}{active && " · " + time + " remaining"}</span>
-          </span>
+          {inline || !active || retry || clock.ending ? (
+            <>
+              <Timer size={16} className="shrink-0" />
+              <span className="min-w-0">
+                <strong className="block truncate max-w-[min(50vw,14rem)]">{title}</strong>
+                <span className="block text-xs">{label}{active && " · " + time + " remaining"}</span>
+              </span>
+            </>
+          ) : (
+            <span className="whitespace-nowrap font-semibold">
+              <span className="sr-only">{title} · {label} · </span>
+              {clock.mode === "break" && "Break "}{time}
+              <span className="sr-only"> remaining</span>
+            </span>
+          )}
         </Link>
         {active && !clock.ending && (
           <button
             aria-label={running ? "Pause timer" : "Resume timer"}
-            className="grid size-11 shrink-0 place-items-center"
+            className="grid size-11 shrink-0 place-items-center rounded-full"
             onClick={toggle}
           >
             {running ? <Pause size={17} /> : <Play size={17} />}
@@ -101,14 +111,14 @@ function Controls({
       className={
         inline
           ? "note-timer"
-          : "fixed z-30 bottom-[calc(.75rem+env(safe-area-inset-bottom))] right-3 flex items-center rounded-full border border-current/10 bg-[var(--panel-strong)] shadow-lg backdrop-blur-xl"
+          : "folio-mini-float fixed z-30 bottom-[calc(.75rem+env(safe-area-inset-bottom))] right-3 flex items-center rounded-full border border-current/10 bg-[var(--panel-strong)] shadow-lg backdrop-blur-xl"
       }
     >
       {compact ? (
         <button
           aria-label="Expand focus timer"
           onClick={() => setCompact(false)}
-          className="flex gap-1 items-center justify-center min-w-11 h-11 px-3 tabular-nums"
+          className="flex gap-1 items-center justify-center min-w-11 h-11 rounded-full px-3 tabular-nums"
         >
           <Timer size={17} />
         </button>

@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -15,6 +15,7 @@ import {
   Notebook,
   PenLine,
   Search,
+  X,
 } from "lucide-react";
 import type { NoteResume } from "@/lib/notes-resume";
 import type { FolderRecord } from "@/lib/types";
@@ -51,7 +52,17 @@ export function NotesHome({
   const router = useRouter();
   const [list, setList] = useState(true);
   const [selected, setSelected] = useState<string>();
-  const inspector = useRef<HTMLElement>(null);
+  const sheet = useRef<HTMLDialogElement>(null);
+  const [showSheet, setShowSheet] = useState(false);
+  useEffect(() => {
+    if (!showSheet) return;
+    const dialog = sheet.current;
+    const desktop = window.matchMedia("(min-width: 721px)");
+    const close = () => dialog?.close();
+    dialog?.showModal();
+    desktop.addEventListener("change", close);
+    return () => desktop.removeEventListener("change", close);
+  }, [showSheet]);
   const [query, setQuery] = useState("");
   const [creating, setCreating] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -116,8 +127,7 @@ export function NotesHome({
   function selectNote(file: NoteFile) {
     setSelected(href(file));
     if (window.matchMedia("(max-width: 720px)").matches) {
-      inspector.current?.focus({ preventScroll: true });
-      inspector.current?.scrollIntoView({ block: "nearest" });
+      setShowSheet(true);
     }
   }
   function reset() {
@@ -130,6 +140,40 @@ export function NotesHome({
     reset();
     router.replace(noteSubjectHref(folderUrl(), next), { scroll: false });
   }
+  const detail = (
+    <>
+      {inspected ? (
+        <NoteInspector
+          key={href(inspected)}
+          file={inspected}
+          owner={owner}
+          path={folderPath(inspected.folderId)}
+          href={scopeHref(href(inspected))}
+          recent={href(inspected) === resumePath ? scopedRecent : null}
+        />
+      ) : (
+        <div className="folio-detail-empty">
+          <Notebook size={24} />
+          <h2>No document selected</h2>
+          <p>Choose a note to see its details.</p>
+        </div>
+      )}
+      {scopedRecent &&
+        (!inspected || href(inspected) !== resumePath) &&
+        !term &&
+        !active && (
+          <Link
+            className="folio-return-note"
+            prefetch={false}
+            href={scopedRecent.href}
+          >
+            Continue {scopedRecent.title}
+            {scopedRecent.page ? ` · Page ${scopedRecent.page}` : ""}{" "}
+            <ArrowRight size={15} />
+          </Link>
+        )}
+    </>
+  );
   return (
     <div className="notes-home study-notes folio-notes study-paper-surface" data-list={list}
       data-subject={scope} data-paper-palette={selectedPaper?.icon}>
@@ -426,43 +470,19 @@ export function NotesHome({
             </p>
           )}
         </section>
-        <aside
-          ref={inspector}
-          className="folio-note-detail"
-          tabIndex={-1}
-          aria-label="Document details"
-        >
-          {inspected ? (
-            <NoteInspector
-              key={href(inspected)}
-              file={inspected}
-              owner={owner}
-              path={folderPath(inspected.folderId)}
-              href={scopeHref(href(inspected))}
-              recent={href(inspected) === resumePath ? scopedRecent : null}
-            />
-          ) : (
-            <div className="folio-detail-empty">
-              <Notebook size={24} />
-              <h2>No document selected</h2>
-              <p>Choose a note to see its details.</p>
-            </div>
-          )}
-          {scopedRecent &&
-            (!inspected || href(inspected) !== resumePath) &&
-            !term &&
-            !active && (
-              <Link
-                className="folio-return-note"
-                prefetch={false}
-                href={scopedRecent.href}
-              >
-                Continue {scopedRecent.title}
-                {scopedRecent.page ? ` · Page ${scopedRecent.page}` : ""}{" "}
-                <ArrowRight size={15} />
-              </Link>
-            )}
-        </aside>
+        {showSheet ? (
+          <dialog ref={sheet} className="folio-detail-dialog" aria-label="Document details"
+            onClose={() => setShowSheet(false)}>
+            <button type="button" aria-label="Close details" onClick={() => sheet.current?.close()}>
+              <X size={19} aria-hidden />
+            </button>
+            {detail}
+          </dialog>
+        ) : (
+          <aside className="folio-note-detail folio-inline-detail" aria-label="Document details">
+            {detail}
+          </aside>
+        )}
       </div>
       <div className="notes-subject-dock subject-bottom-dock">
         <ReviewSubjects subjects={subjects} selected={scope} onSelect={selectSubject} />

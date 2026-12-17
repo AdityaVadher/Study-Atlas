@@ -6,13 +6,14 @@ test("canonical subject identities match full names and codes without duplicatin
   assert.equal(studySubjectKey(" fr "), "fr");
   assert.equal(studySubjectKey("Advanced Auditing, Assurance and Professional Ethics"), "audit");
   const defaults = studySubjectOptions([], ["Financial Reporting", "FR", "Audit"]);
-  assert.deepEqual(defaults.map(option => option.code), ["AFM", "FR", "Audit", "DT", "IDT", "IBS"]);
+  assert.deepEqual(defaults.map(option => option.code), ["FR", "Audit"]);
+  assert.deepEqual(studySubjectOptions(), []);
   const custom = studySubjectOptions(["Film", "Data science", "FR"], ["film", "Financial Reporting"]);
   assert.deepEqual(custom.map(option => option.code), ["FR", "Film", "Data science"]);
 });
 
 test("subject filtering uses explicit names, not fragments or guesses", () => {
-  const options = studySubjectOptions();
+  const options = studySubjectOptions(["AFM", "FR", "Audit", "DT", "IDT", "IBS"]);
   assert.equal(explicitStudySubject("Audit sampling", options), "audit");
   assert.equal(explicitStudySubject("FR: finish lease accounting", options), "fr");
   assert.equal(explicitStudySubject("Indirect tax: a question", options), "idt");

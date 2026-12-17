@@ -45,3 +45,30 @@
 ) {
   display: none;
 }
+/* Phones: one scrolling toolbar row instead of three stacked rows. */
+@media (max-width: 639px) {
+  [data-reader-mode] .note-tools {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  [data-reader-mode] .note-tools::-webkit-scrollbar { display: none; }
+  [data-reader-mode] .note-tools > * { flex-shrink: 0; }
+  [data-reader-mode] .note-tools > [data-ink-bar] {
+    width: auto;
+    margin-inline: 0;
+    border-top: 0;
+    padding-top: 0;
+  }
+  [data-reader-mode] .note-tools > [data-ink-bar] > div:first-child { flex-wrap: nowrap; }
+  /* Popovers leave the scroller so they are not clipped. */
+  [data-reader-mode] [data-ink-panel] {
+    position: fixed;
+    inset: auto 8px 8px 8px;
+    translate: none;
+    transform: none;
+    width: auto;
+    max-width: none;
+  }
+}

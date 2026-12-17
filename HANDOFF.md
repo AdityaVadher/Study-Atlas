@@ -1,9 +1,13 @@
 # Study Atlas · 17 December 2026
 
-Local only: `codex/atlas-folio`. No push, deployment or production writes. From `study-atlas/` with Node 24 and Chrome run `npm run preview:folio`; sample account on 3276/3277. Close the browser to discard test data.
+Local only on `codex/atlas-folio`, based on 261dec8, all work uncommitted. No push, merge, deployment or production writes. Run `npm run preview:folio` from study-atlas/ with Node 24 and Chrome (ports 3276/3277, sample data only).
 
-One global page bar. Only Cards, Notes and Focus get the six subject shortcuts. Tap the active subject again to clear. On Cards, open the subject/count above the question for filters, tagging and Manage cards. Switch AFM → Audit → AFM to recover a revealed answer in this visit. In Notes, use the list's folder and + controls to create or upload. On Focus, expand beside Start/Pause. Running and paused clocks keep their subject.
+Folio is the root design system (palette, DM Sans, Source Serif) on every page; one primary fill and one progress colour; study plan form deduplicated; card grades preview intervals; one name per page (Today, Cards, Focus, Light).
 
-Verified 27 unit tests, TypeScript, targeted lint, 23 selected browser tests and the headless preview smoke. Inspected local Chrome captures, including narrow phone, tablet and desktop. Added regression coverage for extra bars, dialogs, upload menus and subject resets. No release build, complete browser suite, physical device or production checks.
+Second pass: phone bottom tab bar (hidden in the reader), centred ⌘K palette with Go to and Actions, reader one-row phone toolbar with saved zoom, Library rows with chevrons and a quiet Delete, Course Track "Start revision 1", Analysis empty state, one date formatter (`src/lib/format-date.ts`), "Plan done for today", 44px phone tap targets, larger phone Focus timer.
 
-Next: try long answers and touch interactions on the real Galaxy tablet. Keep generated AGENTS.md and next-env.d.ts edits unstaged.
+Evidence: tsc, lint, 28 unit tests and the full Playwright suite (tests updated only for intentional renames and the tab bar). Two specs (notes :61, folio-navigation :101) are occasionally flaky under dev load. 24 captures, no overflow or page errors.
+
+Gaps: Audit icon still matches search; typography scale, Settings sections and Notes previews not started.
+
+Next action — Aditya reviews with `npm run preview:folio`.

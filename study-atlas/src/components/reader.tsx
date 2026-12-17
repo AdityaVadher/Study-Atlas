@@ -74,7 +74,18 @@ export function Reader({ owner, id, pages, start, question, top, fullHeight, han
       /* In-memory presets remain usable. */
     }
   }
-  const [zoom, setZoom] = useState(100);
+  const zoomKey = "study-atlas:zoom:" + owner;
+  // Fit-width (100%) stays the default, including on phones, until the reader picks another zoom.
+  const [zoom, updateZoom] = useState(() => {
+    try {
+      const saved = Number(localStorage.getItem(zoomKey));
+      return saved >= 50 && saved <= 400 ? saved : 100;
+    } catch { return 100; }
+  });
+  function setZoom(next: number) {
+    updateZoom(next);
+    try { localStorage.setItem(zoomKey, String(next)); } catch { /* Not saved. */ }
+  }
   useEffect(() => {
     if (handwritten) return;
     let stopped = false,
@@ -871,10 +882,10 @@ function Page({
           {question && (
             <div
               ref={marker}
-              className="pointer-events-none absolute w-full border-t-2 border-sky-500"
+              className="pointer-events-none absolute w-full border-t-2 border-[var(--highlight)]"
               style={{ top: top + "%" }}
             >
-              <span className="bg-sky-700 text-white px-2 rounded-b">
+              <span className="bg-[var(--highlight)] text-[var(--on-action)] px-2 rounded-b">
                 {question}
               </span>
             </div>

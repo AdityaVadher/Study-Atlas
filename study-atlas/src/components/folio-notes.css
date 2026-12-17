@@ -214,7 +214,7 @@
   max-height: none;
 }
 .folio-notes.study-paper-surface .folio-note-sheet h2 {
-  font: 530 clamp(29px, 4vw, 46px)/1.07 RecallSerif, Georgia, serif;
+  font: 530 clamp(29px, 4vw, 46px)/1.07 var(--folio-serif);
   letter-spacing: -.043em;
 }
 .folio-notes.study-paper-surface .folio-note-sheet .folio-open-note {
@@ -230,4 +230,67 @@
   .folio-notes .folio-note-detail { padding: 13px 10px; }
   .folio-notes .folio-detail-actions { margin-top: 12px; gap: 5px; }
   .folio-notes .folio-detail-actions :is(a, button) { padding-inline: 8px; font-size: 12px; gap: 5px; }
+}
+
+.folio-notes .folio-note-index li[data-selected=true] {
+  position: relative;
+}
+.folio-notes .folio-note-index li[data-selected=true]::before {
+  content: "";
+  position: absolute;
+  inset: 22% auto 22% 0;
+  width: 3px;
+  background: var(--highlight);
+  border-radius: 4px;
+  pointer-events: none;
+}
+.folio-notes .folio-note-sheet .folio-pdf-preview canvas {
+  border-radius: 8px;
+  box-shadow: var(--folio-shadow);
+}
+.folio-notes .folio-note-sheet .folio-detail-actions :is(a,button) {
+  padding-inline: 16px;
+  font-size: 14px;
+}
+.folio-notes .folio-detail-dialog {
+  position: fixed;
+  inset: auto 0 0;
+  width: 100%;
+  max-width: none;
+  max-height: 85dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0;
+  background: var(--panel-strong);
+  color: var(--foreground);
+  padding: 24px 22px calc(30px + env(safe-area-inset-bottom));
+  border: 1px solid var(--study-line);
+  border-radius: 26px 26px 0 0;
+  overflow-wrap: anywhere;
+}
+.folio-detail-dialog::backdrop { background: #15132155; backdrop-filter: blur(4px); }
+.folio-detail-dialog > button {
+  position: absolute;
+  right: 12px;
+  top: 10px;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+}
+.folio-detail-dialog .folio-detail-kicker { padding-right: 38px; }
+body:has(.folio-detail-dialog[open]) { overflow: hidden; }
+@media (max-width:720px) {
+  .folio-notes .folio-inline-detail { display: none; }
+  .folio-notes .folio-note-index { border-bottom: 0; }
+  .folio-notes .folio-inspect { min-width: 44px; }
+}
+@media (min-width:721px) {
+  .folio-inline-detail { align-self: start; position: sticky; top: 12px; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .folio-detail-dialog[open] { animation: folio-sheet var(--folio-shift) var(--folio-ease); }
+  @keyframes folio-sheet { from { opacity: .4; translate: 0 24px; } }
+  .folio-notes .folio-note-index li { transition: background-color var(--folio-reveal); }
 }

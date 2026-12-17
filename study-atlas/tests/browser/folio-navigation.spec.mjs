@@ -37,11 +37,11 @@ test("page navigation is horizontal above the workspace, with five tabs and four
     expect(header.y + header.height).toBeLessThanOrEqual(main.y + 1);
     expect(main.x).toBeLessThanOrEqual(48);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width + 1);
-    await expect(nav(page).getByRole("link")).toHaveText(["Today", "Notes", "Calendar", "Focus", "Cards"]);
+    await expect(nav(page).getByRole("link")).toHaveText(width < 640 ? ["Today", "Notes", "Focus", "Cards"] : ["Today", "Notes", "Calendar", "Focus", "Cards"]);
     for (const item of await nav(page).getByRole("link").all()) await expect(item).toBeInViewport({ ratio: 1 });
     await expect(dock(page)).toHaveCount(0);
     await more(page).click();
-    for (const label of ["Library","Course Track","Analysis","Ask AI"]) await expect(pageLink(page, label)).toBeInViewport({ ratio: 1 });
+    for (const label of width < 640 ? ["Calendar","Library","Course Track","Analysis","Ask AI"] : ["Library","Course Track","Analysis","Ask AI"]) await expect(pageLink(page, label)).toBeInViewport({ ratio: 1 });
     if (width === 390) await capture(page, "05-more-phone");
     await page.keyboard.press("Escape");
     await expect(more(page)).toBeFocused();
@@ -83,11 +83,15 @@ test("bottom racks stay inside the three study pages; FR colours only the tool, 
       await page.goto(path, { waitUntil: "networkidle" });
       await choose(page, "FR").click();
       await expect(surface).toHaveAttribute("data-subject", "fr");
-      const noteAction = await page.getByRole("link", { name: "Open note", exact: true }).boundingBox();
-      const subjectRack = await dock(page).boundingBox();
-      expect(noteAction.y + noteAction.height).toBeLessThan(subjectRack.y);
+      const detail = page.getByRole("button", { name: "Show details for Cash flow examples" });
+      await detail.click();
+      const sheet = page.getByRole("dialog", { name: "Document details" });
+      await expect(sheet.getByRole("link", { name: "Open note", exact: true })).toBeInViewport();
+      await sheet.getByRole("button", { name: "Close details" }).click();
+      await expect(detail).toBeFocused();
       await capture(page, "06-notes-fr-phone", true);
     }
+    if (page.viewportSize().width < 640) await more(page).click();
     await pageLink(page, "Calendar").click();
     await expect(dock(page)).toHaveCount(0);
     await expect(page.locator(".study-paper-surface")).toHaveCount(0);
@@ -200,7 +204,7 @@ test("study tools open from the work itself, not a second page bar", async ({ pa
 });
 
 test("the selected note stays on the paper and only its details control has a fill", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 768 });
   await page.goto("/study/notes");
   await choose(page, "FR").click();
   const details = title => page.getByRole("button", { name: "Show details for " + title, exact: true });

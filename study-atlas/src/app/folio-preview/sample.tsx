@@ -9,7 +9,7 @@ import "@/components/folio-session.css";
 import "@/components/review-paper.css";
 import "./sample.css";
 
-const subjects = studySubjectOptions();
+const subjects = studySubjectOptions(["AFM", "FR", "Audit", "DT", "IDT", "IBS"]);
 const destinations = ["Today", "Notes", "Calendar", "Focus", "Cards"] as const;
 type View = typeof destinations[number];
 const examples: Record<string, [string, string, string]> = {
@@ -62,7 +62,7 @@ export function FolioSample() {
   const setPreset = (minutes: number) => { if (!clock) { setDuration(minutes); setSeconds(minutes * 60); } };
   const rack = <ReviewSubjects subjects={subjects} selected={scope} onSelect={takeSubject} disabled={view === "Focus" && !!clock} />;
   const attrs = { "data-subject": scope, "data-paper-palette": subject?.icon };
-  const heading = subject?.name ?? "Untitled session";
+  const heading = subject?.name ?? "Open focus";
 
   return <div className="relative z-10 atlas-workspace atlas-desk folio-sample flex min-h-dvh flex-col">
     <header className="atlas-header folio-header">
@@ -108,7 +108,7 @@ export function FolioSample() {
                 </button>}
             </div>
             <div className="recall-actions">{!complete && (revealed ? ["Again","Hard","Good","Easy"].map(label=>
-              <button key={label} className={label==="Good"?"primary":""} onClick={()=>setRated(previous=>[...previous,subjectKey])}>{label}</button>) :
+              <button key={label} onClick={()=>setRated(previous=>[...previous,subjectKey])}>{label}</button>) :
               <button className="primary" onClick={reveal}>Show answer</button>)}</div>
           </div>{rack}
         </section>

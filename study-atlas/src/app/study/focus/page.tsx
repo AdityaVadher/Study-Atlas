@@ -15,9 +15,9 @@ import { PomodoroTimer } from "@/components/pomodoro-timer";
 import { absoluteUrl } from "@/lib/site";
 
 export const metadata: Metadata = {
-  title: "Pomodoro Timer",
+  title: "Focus",
   description:
-    "A focused Pomodoro timer for study sessions, revision sprints, and clean break cycles.",
+    "A focus timer for study sessions, revision sprints and clean break cycles.",
   alternates: {
     canonical: absoluteUrl("/pomodoro"),
   },
@@ -50,7 +50,7 @@ export default async function PomodoroPage() {
   return (
     <AppShell
       signedOut={!user}
-      title="Pomodoro focus room."
+      title="Focus room."
       description="A distraction-light timer for deep study blocks, revision sprints, and clean break cycles."
       badge="Focus mode"
     >

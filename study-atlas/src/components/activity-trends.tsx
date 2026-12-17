@@ -14,6 +14,7 @@ import Link from "next/link";
 
 import { timed } from "@/lib/perf";
 import type { AppOverviewData } from "@/lib/types";
+import { formatDay, formatRange } from "@/lib/format-date";
 function percent(value: number, total: number) {
   return total ? Math.round((value / total) * 100) : 0;
 }
@@ -895,13 +896,13 @@ export async function ActivityTrends({
     <>
       <header className="page-heading">
         <h2 className="text-xl font-semibold">
-          Week of {format(selectedWeekStart, "d MMM yyyy")}
+          Week of {formatDay(selectedWeekStart)}
         </h2>
         {weekPager}
       </header>
       <p className="subtle">
         Weekly charts share one week. Monthly charts share a separate month.{" "}
-        History runs from {format(historyStart, "d MMM yyyy")} to {format(today, "d MMM yyyy")} (IST).
+        History runs from {formatDay(historyStart)} to {formatDay(today)}.
       </p>
       {!selectedWeekFocus && !selectedWeekReviews && (
         <p>{weekUnavailable
@@ -941,7 +942,7 @@ export async function ActivityTrends({
 
       <Panel
         title="Focus + Review Analysis"
-        eyebrow={`28 days ending ${format(trendEnd, "d MMM yyyy")}`}
+        eyebrow={`28 days ending ${formatDay(trendEnd)}`}
       >
         {trendEnd > today || subDays(trendEnd, 27) < historyStart ? (
           <p className="subtle">A full 28-day window isn’t available for this week.</p>
@@ -1131,13 +1132,13 @@ export async function ActivityTrends({
         <Panel
           title={
             pomodoroMode === "month"
-              ? "Monthly Pomodoro Analysis"
-              : "Weekly Pomodoro Analysis"
+              ? "Monthly focus analysis"
+              : "Weekly focus analysis"
           }
           eyebrow={
             pomodoroMode === "month"
-              ? format(selectedMonthStart, "MMMM yyyy")
-              : `${format(selectedWeekStart, "d MMM")} - ${format(selectedWeekEnd, "d MMM")}`
+              ? format(selectedMonthStart, "MMM yyyy")
+              : formatRange(selectedWeekStart, selectedWeekEnd)
           }
           className="min-w-0 [&>div:first-child]:flex-wrap"
           action={pomodoroAction}
@@ -1175,7 +1176,7 @@ export async function ActivityTrends({
               <ActivityComboChart
                 data={pomodoroMonthlyChartData}
                 secondaryName="Sessions"
-                ariaLabel="Monthly Pomodoro week on week focus hours and sessions trend"
+                ariaLabel="Monthly focus week on week focus hours and sessions trend"
                 variant="lines"
               />
             </div>
@@ -1199,8 +1200,8 @@ export async function ActivityTrends({
           }
           eyebrow={
             studyHoursMode === "month"
-              ? format(selectedMonthStart, "MMMM yyyy")
-              : `6 weeks ending ${format(selectedWeekEnd, "d MMM")}`
+              ? format(selectedMonthStart, "MMM yyyy")
+              : `6 weeks ending ${formatDay(selectedWeekEnd)}`
           }
           className="min-w-0 [&>div:first-child]:flex-wrap"
           action={studyHoursAction}
@@ -1261,8 +1262,8 @@ export async function ActivityTrends({
           title="Time by Subject"
           eyebrow={
             subjectMode === "month"
-              ? format(selectedMonthStart, "MMMM yyyy")
-              : `${format(selectedWeekStart, "d MMM")} - ${format(selectedWeekEnd, "d MMM")}`
+              ? format(selectedMonthStart, "MMM yyyy")
+              : formatRange(selectedWeekStart, selectedWeekEnd)
           }
           className="min-w-0 [&>div:first-child]:flex-wrap"
           action={subjectAction}

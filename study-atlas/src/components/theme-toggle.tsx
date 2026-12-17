@@ -41,7 +41,7 @@ export function ThemeToggle({ compact = false, choices = false }: { compact?: bo
 
   if (choices) return (
     <div role="group" aria-label="Theme" className="setting-choice">
-      <button type="button" aria-pressed={theme === "light"} onClick={() => setTheme("light")}><SunMedium size={16}/>Ivory</button>
+      <button type="button" aria-pressed={theme === "light"} onClick={() => setTheme("light")}><SunMedium size={16}/>Light</button>
       <button type="button" aria-pressed={theme === "dark"} onClick={() => setTheme("dark")}><MoonStar size={16}/>Dark</button>
     </div>
   );

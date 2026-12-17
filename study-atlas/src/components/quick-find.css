@@ -1,0 +1,109 @@
+/* Quick find: a centred command palette in the Folio card look. */
+dialog.quick-find {
+  position: fixed;
+  inset: 15vh 0 auto;
+  margin: 0 auto;
+  width: min(560px, calc(100vw - 24px));
+  max-height: min(70dvh, 520px);
+  padding: 0;
+  overflow: hidden;
+  color: var(--foreground);
+  background: var(--folio-card-bg, var(--panel-strong));
+  border: 1px solid var(--border-soft);
+  border-radius: var(--folio-radius, 22px);
+  box-shadow: 0 1px 2px #171c3610, 0 24px 60px -20px #1824474d;
+  font-family: var(--font-space-grotesk), system-ui, sans-serif;
+}
+dialog.quick-find[open] {
+  display: flex;
+  flex-direction: column;
+  animation: quick-find-in var(--folio-reveal, 200ms) cubic-bezier(.2, .8, .2, 1);
+}
+dialog.quick-find::backdrop {
+  background: color-mix(in srgb, var(--foreground) 18%, transparent);
+  backdrop-filter: blur(3px);
+}
+.quick-find-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 16px;
+  min-height: 56px;
+  border-bottom: 1px solid var(--border-soft);
+  color: var(--muted);
+}
+.quick-find-field input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  background: transparent;
+  border: 0;
+  font: inherit;
+  font-size: 16px;
+  color: var(--foreground);
+}
+.quick-find-field input::placeholder { color: var(--muted); }
+.quick-find-field input:focus-visible { outline: none; }
+.quick-find-field:has(input:focus-visible) { box-shadow: inset 0 -2px 0 var(--highlight); }
+.quick-find kbd {
+  border: 1px solid var(--border-soft);
+  border-radius: 5px;
+  padding: 1px 6px;
+  font: inherit;
+  font-size: 11px;
+  color: var(--muted);
+}
+.quick-find-list {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px 8px 8px;
+}
+.quick-find-group {
+  margin: 8px 8px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.quick-find-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 42px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  font-size: 14.5px;
+  cursor: pointer;
+  transition: background var(--folio-press, 120ms) cubic-bezier(.2, .8, .2, 1);
+}
+.quick-find-row span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.quick-find-row small { color: var(--muted); }
+.quick-find-row svg { flex: none; color: var(--muted); }
+.quick-find-row[aria-selected=true] { background: var(--highlight-bg); }
+.quick-find-row[aria-selected=true] svg:first-child { color: var(--highlight); }
+.quick-find-empty { padding: 18px 10px; text-align: center; font-size: 14px; color: var(--muted); }
+.quick-find-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border-top: 1px solid var(--border-soft);
+  font-size: 12px;
+  color: var(--muted);
+}
+@keyframes quick-find-in {
+  from { opacity: 0; transform: translateY(-6px) scale(.985); }
+}
+@media (max-width: 740px) {
+  dialog.quick-find { inset-block-start: 10vh; max-height: 78dvh; }
+  .quick-find-hint { display: none; }
+}
+@media (any-pointer: coarse) {
+  .quick-find-row { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  dialog.quick-find[open] { animation: none; }
+  .quick-find-row { transition: none; }
+}

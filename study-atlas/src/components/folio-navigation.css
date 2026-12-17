@@ -55,13 +55,19 @@
   white-space: nowrap;
 }
 .folio-header .folio-top .atlas-nav a[aria-current=page],
-.folio-header .folio-top .folio-more-trigger:is([data-active=true],[aria-expanded=true]) {
-  background: var(--panel-strong);
-  box-shadow: 0 4px 12px -10px #2423289b;
+.folio-header .folio-top .folio-more-trigger:is([data-active=true],[aria-expanded=true]),
+:is(.view-switch, .setting-choice) > :is([aria-current=page], [aria-pressed=true], [aria-selected=true]) {
+  background: var(--folio-selection, var(--panel-strong));
+  box-shadow: var(--folio-shadow);
   color: var(--foreground);
 }
+@media (prefers-reduced-motion: no-preference) {
+  :is(.view-switch, .setting-choice) > :is(a,button) {
+    transition: background-color var(--folio-reveal) ease, box-shadow var(--folio-reveal) ease;
+  }
+}
 .folio-header .folio-top .atlas-nav a:is(:hover,:focus-visible),
-.folio-header .folio-top .folio-more-trigger:is(:hover,:focus-visible) { background: var(--panel-strong); }
+.folio-header .folio-top .folio-more-trigger:not([data-active=true],[aria-expanded=true]):is(:hover,:focus-visible) { background: var(--panel-strong); }
 .folio-header .folio-top .folio-more-trigger svg { opacity: .66; }
 .folio-more { position: relative; }
 .folio-more-panel {
@@ -156,3 +162,100 @@
     box-shadow: none;
   }
 }
+
+/* Reserve a clear area for the floating clock when legal links enter view. */
+@media (min-width: 1024px) {
+  .atlas-desk:has(> [aria-label="Quick focus"]) .atlas-footer > div {
+    justify-content: flex-start;
+    column-gap: 32px;
+  }
+}
+@media (max-width: 1023px) {
+  .atlas-desk:has(> [aria-label="Quick focus"]):not(:has(.subject-bottom-dock, .recall-paper)) .atlas-footer {
+    padding-bottom: calc(68px + env(safe-area-inset-bottom));
+  }
+}
+
+/* Phone bottom tab bar (below 640px); AppNav shows from 640px up. */
+.folio-tabbar { display: none; }
+@media (max-width: 639px) {
+  /* The full-height Notes reader keeps its top navigation popover; it has no tab bar. */
+  .folio-header:not(#atlas-navigation) .folio-top {
+    grid-template: "brand tools" auto / minmax(0, 1fr) auto;
+    padding: 4px 6px 4px 12px;
+    border-radius: 999px;
+  }
+  .folio-header:not(#atlas-navigation) .folio-top > .folio-pages { display: none; }
+  .atlas-workspace:has(> .folio-tabbar) { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+  .folio-tabbar {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 44;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 2px;
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--border-soft);
+    background: color-mix(in srgb, var(--panel-strong) 92%, transparent);
+    backdrop-filter: blur(14px);
+    font-family: var(--font-space-grotesk), system-ui, sans-serif;
+  }
+  .folio-tabbar :is(a, .folio-tabbar-trigger) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    width: 100%;
+    min-height: 48px;
+    border-radius: 14px;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 625;
+    line-height: 1.1;
+  }
+  .folio-tabbar-more { position: relative; }
+  .folio-tabbar > a[aria-current=page],
+  .folio-tabbar .folio-tabbar-trigger:is([data-active=true], [aria-expanded=true]) {
+    background: var(--panel-strong);
+    box-shadow: var(--folio-shadow);
+    color: var(--foreground);
+  }
+  .folio-tabbar > a:is(:hover, :focus-visible),
+  .folio-tabbar .folio-tabbar-trigger:is(:hover, :focus-visible) { color: var(--foreground); }
+  .folio-tabbar-panel {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 12px);
+    display: grid;
+    gap: 2px;
+    width: max-content;
+    min-width: min(188px, 85vw);
+    max-height: calc(100dvh - 160px);
+    overflow-y: auto;
+    padding: 5px;
+    border: 1px solid var(--border-soft);
+    border-radius: 17px;
+    background: var(--panel-strong);
+    box-shadow: 0 15px 42px -17px #1b1a1c5c;
+  }
+  .folio-tabbar-panel[hidden] { display: none; }
+  .folio-tabbar-panel a {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 10px;
+    padding-inline: 11px;
+    border-radius: 11px;
+    color: var(--foreground);
+    font-size: 14px;
+  }
+  .folio-tabbar-panel a:is(:hover, [aria-current=page]) { background: var(--highlight-bg); box-shadow: none; }
+  /* Float the clock above the tab bar (subject workspaces dock it statically instead). */
+  .atlas-workspace:not(:has(.subject-bottom-dock, .recall-paper)) > .folio-mini-float {
+    bottom: calc(72px + env(safe-area-inset-bottom));
+  }
+  .atlas-desk:has(> .folio-mini-float) .atlas-footer { padding-bottom: 68px; }
+}
+
+/* Keep the last content clear of the floating clock. */
+.atlas-desk:has(> .folio-mini-float) #atlas-main { padding-bottom: 5.5rem; }

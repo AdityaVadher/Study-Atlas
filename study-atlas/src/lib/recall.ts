@@ -32,7 +32,10 @@ export function recall(
   for (const c of cards) {
     const id = key(c);
     const d = decks.get(id) ?? {
-      name: c.deckTitle,
+      // Personal decks often share titles ("Revision"); prefix the subject.
+      name: c.subjectCode && !c.deckTitle.startsWith(c.subjectCode)
+        ? c.subjectCode + " · " + c.deckTitle
+        : c.deckTitle,
       total: 0,
       seen: 0,
       reviews: 0,

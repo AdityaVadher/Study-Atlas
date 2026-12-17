@@ -8,12 +8,14 @@ import { ThemeToggle } from "./theme-toggle";
 export function WorkspacePreferences({ owner }: { owner: string }) {
   const key = "study-atlas:brushes:" + owner;
   const [pen, setPen] = useState<Presets>();
+  const [plain, setPlain] = useState(false);
   const [compact, setCompact] = useState(false);
   const [mini, setMini] = useState(true);
   const [error, setError] = useState("");
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
       setPen(loadTools(key).Pen);
+      setPlain(document.documentElement.dataset.paper === "plain");
       setCompact(document.documentElement.dataset.density === "compact");
       setMini(document.documentElement.dataset.mini !== "hidden");
     });
@@ -39,6 +41,20 @@ export function WorkspacePreferences({ owner }: { owner: string }) {
     <section className="surface">
       <h2><Palette size={18}/>Appearance</h2>
       <div className="preference-row"><span>Theme</span><ThemeToggle choices /></div>
+      <div className="preference-row">
+        <span>Background</span>
+        <div role="group" aria-label="Background" className="setting-choice">
+          {["Paper", "Plain"].map(label => (
+            <button key={label} disabled={!pen} aria-pressed={plain === (label === "Plain")}
+              onClick={() => {
+                const value = label.toLowerCase();
+                document.documentElement.dataset.paper = value;
+                setPlain(value === "plain");
+                save("study-atlas-paper", value);
+              }}>{label}</button>
+          ))}
+        </div>
+      </div>
       <div className="preference-row">
         <span>Spacing</span>
         <div role="group" aria-label="Spacing" className="setting-choice">

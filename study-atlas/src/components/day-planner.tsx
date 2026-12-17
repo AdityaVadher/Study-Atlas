@@ -67,7 +67,8 @@ export function DayPlanner({
           Number(a.task.priority === "important"),
     );
   const carried = rows.filter((row) => row.carried);
-  const scheduled = rows.filter((row) => !row.carried);
+  const scheduled = rows.filter((row) => !row.carried && !row.task.completed);
+  const completed = rows.filter((row) => !row.carried && row.task.completed);
 
   useEffect(() => {
     const timer = setTimeout(
@@ -337,7 +338,11 @@ export function DayPlanner({
           {busy
             ? "Saving…"
             : rows.length
-              ? rows.filter((r) => !r.task.completed).length + " open"
+              ? rows.some((r) => !r.task.completed)
+                ? rows.filter((r) => !r.task.completed).length + " open"
+                : date === today
+                  ? "Plan done for today"
+                  : "All done"
               : "No tasks"}
         </small>
       </div>
@@ -370,6 +375,12 @@ export function DayPlanner({
           </>
         )}
         {addTask}
+        {completed.length > 0 && (
+          <details className="completed-tasks">
+            <summary>Completed ({completed.length})</summary>
+            {completed.map(renderTask)}
+          </details>
+        )}
       </fieldset>
       {error && <p role="alert">{error}</p>}
     </section>

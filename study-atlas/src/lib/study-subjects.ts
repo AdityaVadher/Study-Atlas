@@ -19,8 +19,7 @@ export function studySubjectKey(label: string) {
 
 export function studySubjectOptions(configured: string[] = [], observed: string[] = []): StudySubject[] {
   const used = new Map<string, StudySubject>();
-  const labels = configured.length ? configured : papers.map(paper => paper.name);
-  for (const name of [...labels, ...observed]) {
+  for (const name of [...configured, ...observed]) {
     if (!name.trim()) continue;
     const key = studySubjectKey(name);
     if (used.has(key)) continue;

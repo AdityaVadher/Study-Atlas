@@ -52,7 +52,7 @@ export function LibraryActions({ materialId, title }: { materialId: string; titl
 
   return (
     <div className="mt-4 grid gap-2">
-      <div className="flex flex-wrap gap-2">
+      <div className="folio-library-actions">
         <button
           type="button"
           disabled={isGenerating || isGeneratingNotes || isDeleting}
@@ -67,7 +67,7 @@ export function LibraryActions({ materialId, title }: { materialId: string; titl
           disabled={isGenerating || isGeneratingNotes || isDeleting}
           onClick={handleDelete}
           aria-describedby={"material-" + materialId}
-          className="tool ghost"
+          className="folio-quiet-danger"
         >
           {isDeleting ? "Deleting…" : "Delete material"}
         </button>

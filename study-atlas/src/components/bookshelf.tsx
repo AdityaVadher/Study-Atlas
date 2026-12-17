@@ -1,3 +1,4 @@
+import "./folio-library.css";
 import { ResumeNote } from "./reading-position";
 import Link from "next/link";
 import { paperProgress, questionHref } from "@/lib/reader";
@@ -21,7 +22,7 @@ export async function Bookshelf({
   const heading = papers ? "paper-heading" : "notes-heading";
   return (
     <section className="min-w-0 grid gap-3" aria-labelledby={heading}>
-      <h2 id={heading} className="text-xl font-semibold">
+      <h2 id={heading} className="text-2xl">
         {papers ? "Exam papers" : "Notes"} <small>{docs.length}</small>
       </h2>
       {indexed && <small className="subtle">A question counts as solved when all its linked cards earn Good or Easy.</small>}
@@ -31,7 +32,7 @@ export async function Bookshelf({
             solvedQuestion(q, solved),
           ).length;
           return (
-            <article key={d.id} className="surface grid min-w-0 grid-cols-1 content-start gap-3 [overflow-wrap:anywhere]">
+            <article key={d.id} className="surface folio-row grid min-w-0 grid-cols-1 content-start gap-3 [overflow-wrap:anywhere]">
               <small>
                 {d.kind} · {d.pages} {d.pages === 1 ? "page" : "pages"} ·{" "}
                 {d.published ? "Official" : "Private"}
@@ -61,7 +62,7 @@ export async function Bookshelf({
                         via cards
                       </small>
                       <details>
-                        <summary className="py-3">Question index</summary>
+                        <summary>Question index</summary>
                         {d.questions.map((q) => (
                           <Link
                             className="flex min-h-11 items-center text-accent"

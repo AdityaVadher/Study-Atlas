@@ -45,6 +45,9 @@ test.beforeEach(async ({ page, context, request, baseURL }) => {
 for (const [label, width, height] of [["desktop", 1440, 900], ["phone", 390, 844], ["wide", 1720, 960]]) {
   test("FR uses the full viewport behind navigation and the footer on " + label, async ({ page, context }) => {
     await page.setViewportSize({ width, height });
+    // The dev-only Next.js badge sits over the phone tab bar's first tab.
+    await page.addInitScript(() => addEventListener("DOMContentLoaded", () =>
+      document.head.append(Object.assign(document.createElement("style"), { textContent: "nextjs-portal{display:none!important}" }))));
     let mock;
     if (dir && reference && label !== "wide") {
       mock = await context.newPage();
@@ -57,7 +60,7 @@ for (const [label, width, height] of [["desktop", 1440, 900], ["phone", 390, 844
     ]) {
       await page.goto(path, { waitUntil: "networkidle" });
       await expect(surface(page)).toHaveAttribute("data-subject", "all");
-      await expect.poll(async () => (await paper(page)).fill).toBe("rgb(248, 248, 247)");
+      await expect.poll(async () => (await paper(page)).fill).toBe("rgb(238, 240, 250)");
       await rack(page).getByRole("button", { name: /^FR/ }).click();
       await expect(surface(page)).toHaveAttribute("data-subject", "fr");
       const p = await paper(page);
@@ -88,6 +91,7 @@ for (const [label, width, height] of [["desktop", 1440, 900], ["phone", 390, 844
     await expect.poll(async () => (await paper(page)).fill).toBe("rgb(238, 240, 250)");
     expect(await paper(page)).toMatchObject({opacity: "0.7", filter: "saturate(0.38)"});
     if (label !== "wide") await capture(page, "actual-" + label + "-today");
+    if (label === "phone") await nav(page).getByRole("button", { name: /^More destinations/ }).click();
     await nav(page).getByRole("link", { name: "Calendar", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Calendar", exact: true })).toBeVisible();
     await expect(rack(page)).toHaveCount(0);
@@ -117,3 +121,21 @@ test("all non-study signed-in destinations keep the grey-periwinkle shell and ha
     });
   }
 });
+
+for (const theme of ["light","dark"]) {
+  test("neutral paper is consistent across planning and study pages in " + theme, async ({page}) => {
+    await page.addInitScript(value => localStorage.setItem("study-atlas-theme", value),theme);
+    let first;
+    for (const path of ["/","/calendar","/study/focus","/study/flashcards","/study/notes","/account"]) {
+      await page.goto(path);
+      const state = await paper(page);
+      expect(state.art).toContain("book-open.webp");
+      expect(Number(state.opacity)).toBeGreaterThan(.45);
+      if (theme === "dark") expect(state.filter).toContain("invert(1)");
+      first ??= state;
+      for (const key of ["fill","backing","art","opacity","filter","bar"]) {
+        expect(state[key],path + " " + key).toBe(first[key]);
+      }
+    }
+  });
+}

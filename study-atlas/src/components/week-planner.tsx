@@ -22,7 +22,7 @@ export function WeekPlanner({ owner, week }: { owner: string; week: Day[] }) {
   const today = week[0].date;
   const current = week[index];
   return (
-    <div className="week-planner">
+    <div className="week-planner folio-card">
       <div className="week-dates" role="group" aria-label="Next seven days">
         {week.map((d, i) => {
           const open = d.days.reduce(
@@ -35,6 +35,7 @@ export function WeekPlanner({ owner, week }: { owner: string; week: Day[] }) {
           return (
             <button
               key={d.date}
+              aria-current={i === 0 ? "date" : undefined}
               aria-pressed={index === i}
               aria-label={d.long + ", " + open + " open tasks"}
               title={d.long}

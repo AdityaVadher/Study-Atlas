@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useRef } from "react";
 import { KeyboardShortcuts } from "./keyboard-shortcuts";
-import { Search, UserCircle, X } from "lucide-react";
+import { Search, UserCircle } from "lucide-react";
 
-import { AppNav } from "@/components/app-nav";
+import { AppNav, AppTabBar } from "@/components/app-nav";
 import { GlobalSearch } from "@/components/global-search";
 import { LegalFooter } from "@/components/legal-footer";
 import { NavigationProgress } from "@/components/navigation-progress";
@@ -27,21 +27,10 @@ export function AppShell(props: {
   const fullHeight = props.fullHeight && pathname !== "/study/notes";
   const showGlobalTimer = !props.signedOut && !fullHeight && pathname !== "/study/focus" && pathname !== "/";
   const timerAboveStudy = pathname === "/study/notes" || pathname === "/study/flashcards";
-  const [searchOpen, setSearchOpen] = useState(false);
-  const header = useRef<HTMLElement>(null);
   const searchToggle = useRef<HTMLButtonElement>(null);
-  const priorFocus = useRef<HTMLElement | null>(null);
+  // Quick find lives in GlobalSearch's own dialog; the button and Cmd/Ctrl+K just ask it to open.
   const openSearch = useCallback(() => {
-    const source = document.activeElement;
-    priorFocus.current = source instanceof HTMLElement && source !== document.body ? source : null;
-    if (header.current?.popover) header.current.showPopover();
-    setSearchOpen(true);
-    requestAnimationFrame(() => {
-      const field =
-        header.current?.querySelector<HTMLInputElement>("input[type=search]");
-      field?.focus();
-      field?.select();
-    });
+    window.dispatchEvent(new Event("study-atlas:quick-find"));
   }, []);
   return (
     <div className={`relative z-10 atlas-workspace ${!props.signedOut && !fullHeight ? "atlas-desk" : ""} text-[color:var(--foreground)] ${fullHeight ? "flex h-dvh flex-col" : "flex min-h-dvh flex-col"}`}>
@@ -50,23 +39,8 @@ export function AppShell(props: {
         <a href="#atlas-main" className="atlas-skip no-control-motion">Skip to content</a>
       )}
       <header
-        ref={header}
         id={fullHeight ? "atlas-navigation" : undefined}
         popover={fullHeight ? "auto" : undefined}
-        data-search-open={searchOpen}
-        onKeyDown={(e) => {
-          if (e.key !== "Escape" || e.nativeEvent.isComposing || e.defaultPrevented ||
-              !(e.target instanceof HTMLInputElement) || e.target.type !== "search") return;
-          e.preventDefault();
-          setSearchOpen(false);
-          const source = priorFocus.current;
-          priorFocus.current = null;
-          const fallback = searchToggle.current?.getClientRects().length
-            ? searchToggle.current
-            : e.currentTarget.querySelector<HTMLElement>("a[aria-current]") ??
-              e.currentTarget.querySelector<HTMLElement>("a[href='/']");
-          (source?.getClientRects().length ? source : fallback)?.focus();
-        }}
         className={`atlas-header shrink-0 px-4 py-3 sm:px-6 lg:px-8 ${!props.signedOut ? "folio-header" : ""} ${fullHeight ? "!py-1.5" : ""}`}
       >
         <div className={props.signedOut ? "mx-auto flex max-w-[1140px] items-center justify-between" : "mx-auto atlas-top folio-top"}>
@@ -99,13 +73,11 @@ export function AppShell(props: {
                 <button
                   type="button"
                   ref={searchToggle}
-                  aria-expanded={searchOpen}
-                  aria-controls="library-search"
                   className="folio-search-toggle size-11 place-items-center rounded-full"
-                  aria-label={searchOpen ? "Hide Library search" : "Open Library search"}
-                  onClick={() => (searchOpen ? setSearchOpen(false) : openSearch())}
+                  aria-label="Open Library search"
+                  onClick={openSearch}
                 >
-                  {searchOpen ? <X size={19} /> : <Search size={19} />}
+                  <Search size={19} />
                 </button>
                 <KeyboardShortcuts onSearch={openSearch} />
                 <ThemeToggle compact />
@@ -119,12 +91,7 @@ export function AppShell(props: {
                   <UserCircle className="h-5 w-5" strokeWidth={2.35} />
                 </Link>
               </div>
-              <div className="folio-search-layer" hidden={!searchOpen}
-                onBlur={event => {
-                  if (event.relatedTarget !== searchToggle.current && !event.currentTarget.contains(event.relatedTarget)) {
-                    setSearchOpen(false);
-                  }
-                }}>
+              <div className="folio-search-layer" hidden>
                 <GlobalSearch key={props.searchQuery ?? ""} initialQuery={props.searchQuery} />
               </div>
             </>
@@ -150,6 +117,7 @@ export function AppShell(props: {
           <LegalFooter />
         </>
       )}
+      {!props.signedOut && !fullHeight && <AppTabBar />}
       {showGlobalTimer && !timerAboveStudy && <MiniFocus hideIdle={pathname === "/account"} />}
     </div>
   );

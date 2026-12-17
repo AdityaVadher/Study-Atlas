@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 
 const destinations = [
-  ["Home", "/"],
-  ["Flashcards", "/study/flashcards"],
+  ["Today", "/"],
+  ["Cards", "/study/flashcards"],
   ["Notes", "/study/notes"],
   ["Focus", "/study/focus"],
   ["Library", "/study/files"],
@@ -14,6 +14,7 @@ const destinations = [
   ["Course Track", "/course-track"],
   ["Ask AI", "/ai-studio/ask"],
   ["Analysis", "/analysis"],
+  ["Settings", "/account"],
 ] as const;
 
 export function KeyboardShortcuts({ onSearch }: { onSearch: () => void }) {
@@ -59,7 +60,7 @@ export function KeyboardShortcuts({ onSearch }: { onSearch: () => void }) {
         return;
       if (document.querySelector('[contenteditable="true"]')) return;
       e.preventDefault();
-      router.push(destinations[Number(e.code.slice(-1)) - 1][1]);
+      router.push(destinations[Number(e.code.slice(-1)) - 1]?.[1] ?? "/");
     }
     window.addEventListener("keydown", keydown);
     return () => window.removeEventListener("keydown", keydown);
@@ -101,9 +102,9 @@ export function KeyboardShortcuts({ onSearch }: { onSearch: () => void }) {
         <dl>
           {[
             ["Show shortcuts", "?"],
-            ["Quick find", "Ctrl K or /"],
+            ["Quick find", "⌘K, Ctrl K or /"],
             ["Choose a result, then open", "↑ ↓ Enter"],
-            ...destinations.map(([name], i) => [name, "Alt " + (i + 1)]),
+            ...destinations.slice(0, 9).map(([name], i) => [name, "Alt " + (i + 1)]),
             ["Reveal flashcard", "Space or Enter"],
             ["Again, Hard, Good, Easy", "1 2 3 4"],
             ["Previous or next PDF page", "← →"],

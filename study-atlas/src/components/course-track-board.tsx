@@ -26,7 +26,7 @@ function difficultyClass(difficulty: CourseChapterRecord["difficulty"]) {
 
 function priorityClass(priority: CourseChapterRecord["priorityLabel"]) {
   if (priority === "High yield") {
-    return "border-blue-400/40 bg-blue-400/15 text-blue-700 dark:text-blue-200";
+    return "border-[color:var(--chart-primary)] bg-[color:var(--chart-primary)]/15 text-[color:var(--foreground)]";
   }
 
   if (priority === "Build mastery") {
@@ -220,7 +220,7 @@ export function CourseTrackBoard({ data }: { data: CourseTrackData }) {
             if (subject) subject.open = true;
             row?.querySelector<HTMLButtonElement>('button[aria-pressed="false"]')?.focus();
           }}>
-            Go to {stepLabels[stepKeys.findIndex(key => !nextChapter[key])]}
+            {["Start the lecture", "Start revision 1", "Start revision 2", "Start revision 3"][stepKeys.findIndex(key => !nextChapter[key])]}
           </button>
         </section>
       )}

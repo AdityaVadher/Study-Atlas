@@ -23,7 +23,7 @@
 }
 .folio-focus .focus-expand:hover { background: var(--study-glass); }
 .folio-focus .focus-clock {
-  font-size: clamp(4rem, 15vw, 8rem);
+  font-size: clamp(4.5rem, 26vw, 10rem);
   letter-spacing: -.07em;
 }
 .folio-focus-progress { display: block; max-inline-size: 17rem; margin: 8px auto 12px; }
@@ -62,10 +62,10 @@
 }
 .folio-focus.study-paper-surface .focus-session .action {
   border-radius: 999px;
-  background: #1b1919;
-  color: #fffefa;
+  background: var(--highlight);
+  color: var(--on-action);
 }
-.folio-focus.study-paper-surface .focus-session .action:hover { background: #3a3534; }
+.folio-focus.study-paper-surface .focus-session .action:hover { filter: brightness(1.1); }
 .folio-focus.study-paper-surface .focus-session .action:focus-visible { outline-offset: 4px; }
 .folio-focus.study-paper-surface .focus-setup,
 .folio-focus.study-paper-surface .focus-setup button { border-color: var(--study-line); }

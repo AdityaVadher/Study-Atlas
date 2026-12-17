@@ -42,3 +42,18 @@ test("Date strip retains drafts and lets students plan and edit tomorrow without
   await dates.nth(1).click();
   await expect(page.getByRole("checkbox", { name: "Practice leases" })).toBeVisible();
 });
+
+test("Today keeps completed work available to reopen", async ({ page }) => {
+  const input = page.getByRole("textbox", { name: "Study task" });
+  await input.fill("Review lease example");
+  await input.press("Enter");
+  const item = page.getByRole("checkbox", { name: "Review lease example" });
+  await item.click();
+  const completed = page.getByText("Completed (1)", { exact: true });
+  await expect(completed).toBeVisible();
+  await completed.click();
+  await expect(item).toBeChecked();
+  await item.click();
+  await expect(completed).toHaveCount(0);
+  await expect(item).not.toBeChecked();
+});

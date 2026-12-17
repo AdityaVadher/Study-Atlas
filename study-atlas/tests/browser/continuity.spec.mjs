@@ -18,6 +18,7 @@ test("Home and Notes resume the same accessible page, including narrow screens",
   await expect(actions.first()).toHaveAttribute("href", url);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await page.goto("/study/notes");
+  await page.getByRole("button", { name: /Show details for Notes/ }).click();
   const resume = page.getByRole("link", { name: /Continue.*Notes.*Page 2/ });
   await expect(resume).toHaveAttribute("href", url);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);

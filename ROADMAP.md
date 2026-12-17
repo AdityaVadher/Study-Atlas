@@ -52,6 +52,10 @@ The first beta is for friends. Keep personal notes, planning and revision useful
 
 - [x] Local review only: Folio ties the week planner, Quick find, Notes preview, Read/Markup, Focus and review progress together. Flashcards now remembers each subject’s chapter and revealed card during a visit. No production changes.
 
+- [x] Folio local preview: add Paper and Plain backgrounds, reduced-motion-aware highlights, stable short-card reveals, long-form review, equal-weight grades and mobile Notes details. Pending physical-device review before merge.
+
+- [x] Folio local preview: use the same grey-periwinkle paper on all neutral pages in both themes. Use cards for Today and the month calendar, with completed tasks, revision and exam markers. Keep Focus open with a centered timer and inline presets. Use compact floating controls and match view and preference switches to the navigation pill.
+
 ## B · Phase 7 · Offline · On hold
 
 - [ ] Installable PWA, downloaded PDFs, offline notes and reviews. Test offline restart, reconnect, duplicate replay, conflicting edits and account switching.

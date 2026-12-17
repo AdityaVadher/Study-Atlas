@@ -584,7 +584,7 @@ test("central navigation exposes Home without competing with Back to notes", asy
   await nav.getByRole("button", { name: "More destinations" }).click();
   await nav.getByRole("link", { name: "Today", exact: true }).click();
   await expect(page).toHaveURL(baseURL + "/", {timeout:15000});
-  await expect(nav.getByRole("button", { name: /More destinations, current page: Home/ })).toBeVisible();
+  await expect(nav.getByRole("button", { name: /More destinations, current page: Today/ })).toBeVisible();
   await nav.getByRole("link",{name:"Cards",exact:true}).click();
   await expect(nav.locator("[aria-current]")).toHaveText("Cards",{timeout:15000});
   await expect(page.getByRole("navigation",{name:"Section navigation"})).toHaveCount(0);
@@ -621,7 +621,7 @@ test("Profile settings save targets and device preferences and apply them in Not
   await nav.getByRole("button", { name: "More destinations" }).click();
   await expect(nav.getByRole("link")).toHaveCount(9);
   await page.keyboard.press("Escape");
-  await button("Ivory").click();
+  await button("Light").click();
   await expect(page.locator("html")).not.toHaveAttribute("data-theme","dark");
   await page.goto("/study/notes/"+pdfId);
   await saved(page);
@@ -638,7 +638,7 @@ test("study pages fit an ivory phone and dark tablet", async ({page,context,requ
   for (const width of [390,820]) {
     await page.setViewportSize({width,height:844});
     await page.goto("/account");
-    await page.getByRole("button",{name: width===390 ? "Ivory":"Dark",exact:true}).click();
+    await page.getByRole("button",{name: width===390 ? "Light":"Dark",exact:true}).click();
     for (const path of ["/account","/","/analysis","/analysis?view=activity","/study/flashcards","/study/focus","/calendar","/course-track","/study/files","/ai-studio"]) {
       await page.goto(path);
       await expect(page.getByRole("navigation",{name:"Primary navigation"})).toBeVisible();
@@ -843,7 +843,7 @@ test("Focus session supports choosing, saving early, completing and skipping bre
   await button("Add task").click();
   await expect(button("Focus on Evidence")).toBeEnabled();
   await page.goto("/study/focus");
-  await expect(page.getByRole("heading",{name:"Untitled session"})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Open focus"})).toBeVisible();
   await button("Choose a task").click();
   await page.getByRole("button",{name:/Evidence ·/}).click();
   await button("Start focus").click();
@@ -858,6 +858,7 @@ test("Focus session supports choosing, saving early, completing and skipping bre
   await button("Skip break").click();
   await expect(button("Start focus")).toBeVisible();
   await page.goto("/calendar");
+  await page.getByText("Completed (1)",{exact:true}).click();
   await expect(page.getByRole("checkbox",{name:/Evidence/})).toBeChecked();
   await expect(page.getByText("2 min focused")).toBeVisible();
 });
@@ -882,7 +883,7 @@ test("workspace navigation keeps focus visible and shortcuts out of typed search
   await expect(search).toBeFocused();
   await search.pressSequentially("FR / audit?");
   await expect(search).toHaveValue("FR / audit?");
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("dialog", {name:"Keyboard shortcuts"})).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(current).toBeFocused();
   await page.setViewportSize({width:360,height:850});
@@ -900,7 +901,7 @@ test("workspace navigation keeps focus visible and shortcuts out of typed search
   await page.keyboard.press("Enter");
   await expect(links.last()).toHaveText("Ask AI");
   await page.keyboard.press("Tab");
-  await expect(nav.getByRole("link", { name: "Library", exact: true })).toBeFocused();
+  await expect(nav.getByRole("link", { name: "Calendar", exact: true })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(more).toBeFocused();
   const toggle = page.getByRole("button",{name:"Open Library search"});

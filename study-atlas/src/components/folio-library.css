@@ -1,0 +1,66 @@
+/* Library: Folio rows, serif headings and a rotating chevron in place of native disclosure triangles. */
+#paper-heading, #notes-heading, #material-heading {
+  font-family: var(--font-atlas-display), serif;
+  font-weight: 500;
+  letter-spacing: -.01em;
+}
+.material-list > h3 { color: var(--muted); }
+.material-list article, .folio-row {
+  background: var(--folio-card-bg);
+  border: 1px solid var(--border-soft);
+  border-radius: 16px;
+  box-shadow: 0 6px 18px -12px color-mix(in srgb, var(--foreground) 35%, transparent);
+  min-height: 44px;
+}
+.material-list article { padding: 14px 16px; margin-bottom: 10px; }
+.material-list article:last-child { margin-bottom: 0; }
+
+#add-material > summary, .folio-row summary, .material-list summary, .folio-disclosure > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  cursor: pointer;
+}
+/* Title and hint stack as blocks so the hint cannot squeeze the title to nothing; the chevron sits at the edge. */
+#add-material > summary { display: block; position: relative; padding-right: 24px; }
+#add-material > summary::after { position: absolute; right: 4px; top: 50%; margin-top: -4px; }
+:is(#add-material > summary, .folio-row summary, .material-list summary, .folio-disclosure > summary)::-webkit-details-marker { display: none; }
+:is(#add-material > summary, .folio-row summary, .material-list summary, .folio-disclosure > summary)::after {
+  content: "";
+  order: 2;
+  margin-left: auto;
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-right: 1.5px solid var(--muted);
+  border-bottom: 1.5px solid var(--muted);
+  rotate: 45deg;
+  translate: 0 -2px;
+  transition: rotate var(--folio-shift, 180ms) cubic-bezier(.2,.8,.2,1);
+}
+:is(details[open] > summary)::after { rotate: 225deg; translate: 0 2px; }
+@media (prefers-reduced-motion: reduce) {
+  :is(#add-material > summary, .folio-row summary, .material-list summary, .folio-disclosure > summary)::after { transition: none; }
+}
+
+/* Delete is deliberately quieter than Regenerate. */
+.folio-library-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.folio-quiet-danger {
+  margin-left: auto;
+  min-height: 44px;
+  padding: 0 10px;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  color: var(--muted);
+  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.folio-quiet-danger:hover:not(:disabled) { color: #c2410c; }
+html[data-theme=dark] .folio-quiet-danger:hover:not(:disabled) { color: #fdba74; }
+.folio-quiet-danger:disabled { opacity: .5; cursor: default; }
+.folio-quiet-danger:focus-visible { outline: 2px solid var(--highlight); outline-offset: 2px; border-radius: 8px; }

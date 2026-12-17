@@ -17,6 +17,7 @@ import {
   type StudyPlan,
 } from "@/lib/study-plan";
 import type { AppSettings } from "@/lib/types";
+import { studySubjectKey } from "@/lib/study-subjects";
 
 type Course = (typeof courses)[number];
 type Group = (typeof groups)[number];
@@ -58,7 +59,14 @@ export function StudyPlanForm({
   const [error, setError] = useState("");
   const grouped = course === "CA Final" || course === "CA Intermediate";
   const offered = options(course, group);
-  const available = [...new Set([...offered, ...subjects])];
+  // Saved plans may hold short codes (AFM) for offered papers. Match them by
+  // subject key so each paper appears once, under its offered name.
+  const offeredKeys = new Set(offered.map(studySubjectKey));
+  const available = [
+    ...offered,
+    ...subjects.filter((s, i) => !offeredKeys.has(studySubjectKey(s)) &&
+      subjects.findIndex((t) => studySubjectKey(t) === studySubjectKey(s)) === i),
+  ];
   const plan: StudyPlan = {
     course: course === "Other" ? custom.trim() : course,
     group: grouped ? group : null,
@@ -76,7 +84,7 @@ export function StudyPlanForm({
     const name = extra.trim();
     if (!name) return;
     if (subjects.length >= 20) return setError("Choose up to 20 subjects.");
-    if (subjects.some((s) => s.toLowerCase() === name.toLowerCase()))
+    if (subjects.some((s) => studySubjectKey(s) === studySubjectKey(name)))
       return setError("That subject is already selected.");
     setSubjects([...subjects, name]);
     setExtra("");
@@ -207,22 +215,23 @@ export function StudyPlanForm({
             </p>
             <div className="grid gap-2">
               {available.map((name) => {
-                const active = subjects.includes(name);
+                const key = studySubjectKey(name);
+                const active = subjects.some((s) => studySubjectKey(s) === key);
                 return (
                   <button
                     type="button"
                     key={name}
                     aria-pressed={active}
-                    className="flex items-center gap-3 text-left rounded-xl border border-[var(--border-soft)] min-h-12 px-3 py-2 aria-pressed:bg-[var(--accent-soft)]"
+                    className="flex items-center gap-3 text-left rounded-xl border border-transparent min-h-12 px-3 py-2 text-[var(--muted)] aria-pressed:text-[var(--foreground)] aria-pressed:bg-[var(--panel-strong)] aria-pressed:shadow-[0_1px_2px_#171c3610]"
                     onClick={() =>
                       setSubjects(
                         active
-                          ? subjects.filter((s) => s !== name)
+                          ? subjects.filter((s) => studySubjectKey(s) !== key)
                           : [...subjects, name],
                       )
                     }
                   >
-                    <span className="grid size-5 shrink-0 place-items-center rounded-md border border-[var(--border-strong)]">
+                    <span className={`grid size-5 shrink-0 place-items-center rounded-md border ${active ? "border-transparent bg-[var(--highlight)] text-[var(--on-action)]" : "border-[var(--border-strong)]"}`}>
                       {active && <Check size={16} />}
                     </span>
                     <span className="min-w-0">{name}</span>

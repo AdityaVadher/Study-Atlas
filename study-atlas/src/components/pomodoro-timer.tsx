@@ -58,7 +58,7 @@ export function PomodoroTimer({
   const shownTasks = selectedPaper ? tasks.filter(item => explicitStudySubject(item.text, subjectOptions) === scope) : tasks;
   const shownRecent = !selectedPaper || (recent?.subject ? studySubjectKey(recent.subject)
     : explicitStudySubject(recent?.title ?? "", subjectOptions)) === scope ? recent : null;
-  const name = intention || selectedPaper?.name || "Untitled session";
+  const name = intention || selectedPaper?.name || "Open focus";
   const label = stateLabel(clock);
   const minutes = focusMinutes - Math.ceil(secondsLeft / 60);
   const elapsedSeconds = (focusMinutes * 60 - secondsLeft) % 60;

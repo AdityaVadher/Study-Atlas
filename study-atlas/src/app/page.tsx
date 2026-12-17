@@ -17,9 +17,10 @@ import {
   listSupabasePomodoroSessions,
   listSupabaseStudyDays,
 } from "@/lib/supabase-productivity";
+import { formatDay } from "@/lib/format-date";
 
 export const metadata = {
-  title: "Home",
+  title: "Today",
   robots: { index: false, follow: false },
 };
 
@@ -52,7 +53,7 @@ export default async function Home() {
       date: key,
       label: format(d, "EEE"),
       number: format(d, "d"),
-      long: format(d, "EEEE, d MMMM"),
+      long: format(d, "EEEE") + ", " + formatDay(d),
       days: plannerDays(
         i ? days : days.filter((day) => day.date <= today),
         key,
@@ -63,7 +64,7 @@ export default async function Home() {
     };
   });
   return (
-    <AppShell title="Home" description="Today’s study plan">
+    <AppShell title="Today" description="Today’s study plan">
       <div className="study-home folio-today">
         <header className="page-heading">
           <h1 className="headline">
@@ -71,12 +72,12 @@ export default async function Home() {
             Today
           </h1>
           <Link className="date-link" href="/calendar">
-            {format(date, "EEEE, d MMMM")}
+            {format(date, "EEEE") + ", " + formatDay(date)}
           </Link>
         </header>
         <div className="study-agenda">
           <div className="day-desk">
-            <section className="home-actions" aria-label="Study actions">
+            <section className="home-actions folio-card" aria-label="Study actions">
               <MiniFocus home hideIdle />
               {recent && (
                 <Link
@@ -104,7 +105,10 @@ export default async function Home() {
                       Review {queue} {queue === 1 ? "card" : "cards"}
                     </strong>
                     <small>
-                      {counts.dueReviews} due · {counts.newAvailable} new
+                      {[
+                        counts.dueReviews && counts.dueReviews + " due",
+                        counts.newAvailable && counts.newAvailable + " new",
+                      ].filter(Boolean).join(" · ")}
                     </small>
                   </span>
                   <ArrowRight />
@@ -121,14 +125,14 @@ export default async function Home() {
                 </Link>
               )}
             </section>
-            <div className="home-focus-progress grid gap-2 text-sm text-[var(--muted)]">
+            <div className="home-focus-progress folio-card grid gap-2 text-sm text-[var(--muted)]">
               <Link href="/study/focus" className="goal-link">
                 <Timer size={18} />
                 Focus today
                 <ArrowRight size={15} />
               </Link>
-              <span>
-                {minutes} of {settings.dailyFocusMinutes} min logged
+              <span className="folio-focus-amount">
+                <strong>{minutes}</strong> of {settings.dailyFocusMinutes} min logged
               </span>
               <progress
                 aria-label="Focus today"

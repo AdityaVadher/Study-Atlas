@@ -22,6 +22,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useMemo, useState } from "react";
+import { formatRange } from "@/lib/format-date";
 
 type ActivityDay = {
   date: string;
@@ -59,7 +60,7 @@ function weekKey(date: Date) {
 function weekLabel(date: Date) {
   const start = startOfWeek(date, { weekStartsOn: 1 });
   const end = addDays(start, 6);
-  return `${format(start, "d MMM")} - ${format(end, "d MMM")}`;
+  return formatRange(start, end);
 }
 
 function studyWindow(sessions: PomodoroSession[]) {
@@ -179,7 +180,7 @@ export function AnalyticsInsightCard({
         <p className="mt-2 truncate text-xs text-[color:var(--muted)]">{detail}</p>
         {typeof progress === "number" ? (
           <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[color:var(--panel)]">
-            <div className="h-full rounded-full bg-[color:var(--accent)]" style={{ width: `${Math.min(100, Math.max(0, progress))}%` }} />
+            <div className="h-full rounded-full bg-[color:var(--chart-primary)]" style={{ width: `${Math.min(100, Math.max(0, progress))}%` }} />
           </div>
         ) : null}
       </button>
@@ -204,7 +205,7 @@ export function AnalyticsInsightCard({
                   <span className="font-bold">{row.value}%</span>
                 </div>
                 <div className="mt-2 h-2 overflow-hidden rounded-full bg-[color:var(--panel-strong)]">
-                  <div className="h-full rounded-full bg-[color:var(--accent)]" style={{ width: `${Math.min(100, Math.max(0, row.value))}%` }} />
+                  <div className="h-full rounded-full bg-[color:var(--chart-primary)]" style={{ width: `${Math.min(100, Math.max(0, row.value))}%` }} />
                 </div>
                 <p className="mt-2 text-xs text-[color:var(--muted)]">{row.detail}</p>
               </div>
@@ -364,7 +365,7 @@ export function ActivityRingsPanel({
                   <span className="font-bold">{row.value}%</span>
                 </div>
                 <div className="mt-2 h-2 overflow-hidden rounded-full bg-[color:var(--panel-strong)]">
-                  <div className="h-full rounded-full bg-[color:var(--accent)]" style={{ width: `${Math.min(100, Math.max(0, row.value))}%` }} />
+                  <div className="h-full rounded-full bg-[color:var(--chart-primary)]" style={{ width: `${Math.min(100, Math.max(0, row.value))}%` }} />
                 </div>
                 <p className="mt-2 text-xs text-[color:var(--muted)]">{row.detail}</p>
               </div>
@@ -628,7 +629,7 @@ export function WeeklyActivityExplorer({
                         <span>{minutes}m</span>
                       </div>
                       <div className="mt-1 h-2 overflow-hidden rounded-full bg-[color:var(--panel-strong)]">
-                        <div className="h-full rounded-full bg-[color:var(--accent)]" style={{ width: `${percent(minutes, currentFocus)}%` }} />
+                        <div className="h-full rounded-full bg-[color:var(--chart-primary)]" style={{ width: `${percent(minutes, currentFocus)}%` }} />
                       </div>
                     </div>
                   ))}

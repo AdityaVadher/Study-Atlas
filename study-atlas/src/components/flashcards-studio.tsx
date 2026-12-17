@@ -7,6 +7,7 @@ import { allStudySubjects, studySubjectKey, studySubjectOptions } from "@/lib/st
 import { ArrowLeft, ChevronDown, Library, Tags, X } from "lucide-react";
 
 import { formatDistanceToNow } from "date-fns";
+import { createEmptyCard, fsrs, State, type Card as FsrsCard, type Grade } from "ts-fsrs";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -18,6 +19,30 @@ import {
   type FlashcardsPageData,
   type StudyCardRecord,
 } from "@/lib/types";
+
+/** Unfuzzed preview of the next interval, shown under each grade like Anki.
+ *  Only New and Review cards: their schedule needs no learning-step state. */
+const previewScheduler = fsrs({ enable_fuzz: false });
+function nextIntervalLabel(card: StudyCardRecord, rating: number, now: Date) {
+  if (card.state !== State.New && card.state !== State.Review) return null;
+  const base: FsrsCard = card.state === State.New ? createEmptyCard(now) : {
+    ...createEmptyCard(now),
+    due: new Date(card.dueAt),
+    stability: card.stability,
+    difficulty: card.difficulty,
+    reps: card.reps,
+    lapses: card.lapses,
+    state: State.Review,
+    last_review: card.lastReviewedAt ? new Date(card.lastReviewedAt) : undefined,
+  };
+  const minutes = (previewScheduler.next(base, now, rating as Grade).card.due.getTime() - now.getTime()) / 60000;
+  if (minutes < 60) return Math.max(1, Math.round(minutes)) + "m";
+  if (minutes < 1440) return Math.round(minutes / 60) + "h";
+  const days = minutes / 1440;
+  if (days < 30) return Math.round(days) + "d";
+  if (days < 365) return Math.round(days / 30) + "mo";
+  return (days / 365).toFixed(1).replace(/\.0$/, "") + "y";
+}
 
 /** Swiping after the answer is shown: left = Again, right = Good. */
 const swipeRatings = { left: 1, right: 3 } as const;
@@ -777,6 +802,7 @@ export function FlashcardsStudio({ data, links, configuredSubjects }: {
                 title="Review options" aria-label="Review options" aria-describedby="card-context"
                 onClick={() => options.current?.showModal()}>
                 <span id="card-context">
+                  {topCard && !selectedPaper && dockSubjects.length > 1 && "All subjects · "}
                   {practice && "Practice · "}
                   {topCard ? currentSubject : selectedPaper?.name ?? "All subjects"}
                   {topCard?.topic && topCard.topic !== currentSubject ? " · " + topCard.topic : ""}
@@ -784,7 +810,7 @@ export function FlashcardsStudio({ data, links, configuredSubjects }: {
                 </span>
                 <ChevronDown aria-hidden size={16} />
               </button>
-              {topCard && <progress className="sr-only" aria-label="Cards reviewed" value={doneInQueue} max={doneInQueue + activeDeck.length} />}
+              {topCard && <progress className="recall-progress" aria-label="Cards reviewed" value={doneInQueue} max={doneInQueue + activeDeck.length} />}
               <div className="recall-scroll" key={topCard?.id ?? "complete"}>
                 {topCard ? (
                   <button
@@ -830,9 +856,13 @@ export function FlashcardsStudio({ data, links, configuredSubjects }: {
                     className="recall-content touch-pan-y [overflow-wrap:anywhere]"
                     style={{ transform: `translateX(${dragX}px) rotate(${dragX / 18}deg)` }}
                   >
-                    <span id="study-question">{topCard.prompt}</span>
+                    <span id="study-question" data-length={
+                      topCard.prompt.length > 120 || topCard.prompt.includes("\n") ? "long" :
+                        topCard.prompt.length > 58 ? "medium" : "short"
+                    }>{topCard.prompt}</span>
                     {revealed && (
-                      <span id="study-answer" ref={answer}>
+                      <span id="study-answer" ref={answer}
+                        data-reading={topCard.answer.length > 125 || topCard.answer.includes("\n") || !!topCard.explanation}>
                         <span>{topCard.answer}</span>
                         {topCard.explanation && <span>{topCard.explanation}</span>}
                         {sourceLine(topCard) && <small>Source: {sourceLine(topCard)}</small>}
@@ -881,10 +911,16 @@ export function FlashcardsStudio({ data, links, configuredSubjects }: {
                 {topCard && (revealed ? (
                   reviewRatings.map(option => (
                     <button type="button" key={option.value} ref={option.value === 1 ? firstRating : undefined}
-                      className={option.value === 3 ? "primary" : ""}
                       aria-keyshortcuts={option.key} title={option.label + " (" + option.key + ")"}
                       disabled={isPending && activeCardId === topCard.id}
-                      onClick={() => review(topCard, option.value)}>{option.label}</button>
+                      data-grade={option.value}
+                      onClick={() => review(topCard, option.value)}>
+                      <span>{option.label}<kbd aria-hidden="true">{option.key}</kbd></span>
+                      {(() => {
+                        const next = nextIntervalLabel(topCard, option.value, new Date());
+                        return next && <small className="recall-interval" aria-hidden="true">{next}</small>;
+                      })()}
+                    </button>
                   ))
                 ) : (
                   <button type="button" onClick={reveal} ref={revealButton} className="primary" aria-keyshortcuts="Space">
@@ -914,7 +950,7 @@ export function FlashcardsStudio({ data, links, configuredSubjects }: {
               ))}
             </dl>
             {localAllCards.length > 0 && <div className="grid min-w-0 gap-3 mt-3">
-              <label className="grid min-w-0 gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--muted)]">
+              <label className="grid min-w-0 gap-2 text-[13px] font-medium text-[color:var(--muted)]">
                 Subject
                 <select
                   value={studySubject}
@@ -927,7 +963,7 @@ export function FlashcardsStudio({ data, links, configuredSubjects }: {
                   ))}
                 </select>
               </label>
-              <label className="grid min-w-0 gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--muted)]">
+              <label className="grid min-w-0 gap-2 text-[13px] font-medium text-[color:var(--muted)]">
                 Chapter / deck
                 <select
                   value={studyDeck}

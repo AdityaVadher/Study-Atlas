@@ -1,0 +1,276 @@
+/* The planner, calendar and timer share one family of paper cards. */
+:root {
+  --folio-card-bg: #fafbfff0;
+  --folio-card-line: #ffffffda;
+  --folio-inset: #e9ebf5;
+  --folio-ink: #393e59;
+  --folio-tint: #656f9c;
+  --folio-inverse: #fff;
+  --folio-pad: clamp(16px, 2vw, 26px);
+  --folio-radius: 22px;
+  --folio-gap: clamp(14px, 1.6vw, 22px);
+}
+html[data-theme=dark] {
+  --folio-card-bg: #303346f2;
+  --folio-card-line: #ffffff21;
+  --folio-inset: #42465d;
+  --folio-ink: #d9ddfa;
+  --folio-tint: #bcc5fa;
+  --folio-inverse: #212436;
+}
+html[data-theme=dark] .atlas-desk:not(:has([data-paper-palette])) {
+  --panel-strong: #36394d;
+  --panel: #383c51;
+  --highlight-bg: #454962;
+  --highlight: #d9ddfa;
+  --accent-soft: #43465b;
+  --muted: #c1c5dc;
+  --foreground: #f5f5fd;
+  --foreground-soft: #d5d8e8;
+  --border-soft: #ffffff21;
+}
+.atlas-desk .app-content :is(.folio-card,.day-desk>.surface, .settings-page .surface, .atlas-grid > article.surface, details[id="add-material"], details[id="add-paper"], .material-list, .analysis-card) {
+  min-width: 0;
+  padding: var(--folio-pad);
+  border-radius: var(--folio-radius);
+  border: 1px solid var(--folio-card-line);
+  background: var(--folio-card-bg);
+  box-shadow: 0 1px 2px #171c3610, 0 8px 28px -15px #18244724;
+}
+.atlas-desk .app-content :is(.folio-today,.folio-calendar) {
+  width: min(100%, 1110px);
+  margin: clamp(4px,1.5vh,20px) auto 0;
+  min-width: 0;
+}
+.atlas-desk .app-content :is(.folio-today,.folio-calendar) .page-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  border: 0;
+  margin: 0 0 var(--folio-gap);
+  padding: 0;
+}
+.atlas-desk #atlas-main :is(.folio-calendar,.folio-today) .headline {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: clamp(36px,4vw,48px);
+}
+.atlas-desk #atlas-main :is(.folio-calendar,.folio-today) .headline svg {
+  color: var(--folio-tint);
+  width: 26px;
+  height: 26px;
+}
+.atlas-desk .app-content :is(.folio-calendar,.folio-today) h2 {
+  font: 530 clamp(21px,2vw,26px)/1.15 var(--folio-serif);
+  letter-spacing: -.035em;
+  margin: 0;
+}
+.folio-today .study-agenda,.calendar-layout {
+  display: grid;
+  grid-template-columns: minmax(0,1.65fr) minmax(310px,1fr);
+  align-items: start;
+  gap: var(--folio-gap);
+}
+.folio-today .day-desk {
+  display: grid;
+  min-width: 0;
+  gap: var(--folio-gap);
+  padding: 0;
+  border: 0;
+}
+.atlas-desk .app-content .day-desk .folio-card { padding-block: 16px; }
+.atlas-desk .day-desk .home-actions > a {
+  padding-block: 14px;
+  min-height: 66px;
+}
+.day-desk .home-actions > a + a { border-top: 1px solid var(--border-soft); }
+.atlas-desk .day-desk .home-actions > a:first-child { padding-top: 0; }
+.atlas-desk .day-desk .home-actions > a:last-child { padding-bottom: 0; }
+.atlas-desk .day-desk .home-actions > a.resume-row strong {
+  font: 540 24px/1.15 var(--folio-serif);
+  letter-spacing: -.035em;
+}
+.atlas-desk .day-desk :is(.home-actions>a,.goal-link)>svg:first-child {
+  box-sizing: content-box;
+  color: var(--folio-ink);
+  background: var(--folio-inset);
+  padding: 10px;
+  border-radius: 13px;
+}
+.day-desk .home-focus-progress { margin: 0; }
+.folio-focus-amount strong { font: 510 28px var(--folio-serif); color: var(--foreground); }
+.atlas-desk .app-content .day-desk>.surface { gap: 12px; font-size: 14px; }
+.atlas-desk .app-content .day-desk>.surface h2 {
+  font: 620 15px/1.4 var(--folio-sans);
+  letter-spacing: -.013em;
+}
+.day-desk>.surface p { margin-top: 6px; color: var(--muted); }
+.day-desk>.surface strong { font-weight: 500; }
+.atlas-desk :is(.day-desk,.calendar-goals) progress {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 6px;
+  margin: 4px 0;
+  border: 0;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--folio-inset);
+}
+.atlas-desk :is(.day-desk,.calendar-goals) progress::-webkit-progress-bar { background: var(--folio-inset); }
+.atlas-desk :is(.day-desk,.calendar-goals) progress::-webkit-progress-value { background: var(--chart-primary); border-radius: inherit; }
+.atlas-desk :is(.day-desk,.calendar-goals) progress::-moz-progress-bar { background: var(--chart-primary); }
+.folio-today .week-dates {
+  border-bottom: 1px solid var(--border-soft);
+  margin-bottom: 20px;
+  padding-bottom: 18px;
+  gap: clamp(2px,1vw,12px);
+}
+.folio-today .week-dates button { border-radius: 15px; font-size: 18px; }
+.folio-today .week-dates button[aria-pressed=true] { background: var(--folio-ink); color: var(--folio-inverse); }
+.folio-today .week-dates button i { background: currentColor; }
+.folio-today .week-dates button[aria-current=date]:not([aria-pressed=true]) { box-shadow: inset 0 0 0 1px var(--folio-tint); }
+.folio-today .revision-line {
+  color: var(--folio-ink);
+  background: var(--folio-inset);
+  padding: 7px 13px;
+  width: fit-content;
+  border-radius: 10px;
+  font-size: 13px;
+  margin-bottom: 20px;
+}
+.atlas-desk :is(.folio-today,.folio-calendar) .task-plan .task-row { min-height: 52px; }
+.atlas-desk :is(.folio-today,.folio-calendar) .task-row input { width: 18px; height: 18px; accent-color: var(--folio-tint); }
+.atlas-desk .folio-today .agenda-calendar { color: var(--folio-ink); margin-top: 12px; }
+.atlas-desk :is(.folio-calendar,.day-desk) .tool {
+  padding: 8px 13px;
+  min-height: 40px;
+  font-size: 13px;
+  border: none;
+  border-radius: 12px;
+  background: var(--folio-inset);
+  color: var(--folio-ink);
+}
+.atlas-desk :is(.folio-calendar,.day-desk) .tool:hover { background: var(--folio-ink); color: var(--folio-inverse); }
+
+/* The month precedes the agenda at every width. */
+.folio-calendar .page-heading strong { color: var(--muted); font-weight: 550; font-size: 14px; }
+.calendar-layout { grid-template-columns: minmax(0,1.38fr) minmax(320px,1fr); }
+.calendar-layout .calendar-month > div:first-child { flex-direction: row; align-items: center; margin-bottom: 14px; }
+.calendar-layout .calendar-month a[aria-haspopup=dialog] {
+  font-size: 15px;
+  font-weight: 530;
+  border-radius: 15px;
+  min-height: clamp(44px, 6vh, 60px);
+}
+.atlas-desk .calendar-layout .calendar-month a[aria-current=date] {
+  box-shadow: inset 0 0 0 1.5px var(--folio-tint);
+  color: var(--folio-ink);
+  background: var(--folio-inset);
+  font-weight: 740;
+}
+.atlas-desk .calendar-layout .calendar-month a[aria-haspopup=dialog]:is([data-selected=true],:hover) {
+  background: var(--folio-ink);
+  color: var(--folio-inverse);
+}
+.folio-calendar { --heat-1: var(--folio-inset); --heat-2: #adb6e3; --heat-3: var(--folio-ink); }
+html[data-theme=dark] .folio-calendar { --heat-2: #595e81; }
+.date-marks,.calendar-key,.calendar-key span { display: flex; align-items: center; gap: 5px; }
+.date-marks { position: absolute; bottom: 6px; }
+.calendar-key {
+  border-top: 1px solid var(--border-soft);
+  padding-top: 16px;
+  margin-top: 16px;
+  gap: 8px 18px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--muted);
+}
+:is(.date-marks,.calendar-key) i { width: 5px; height: 5px; background: currentColor; border-radius: 50%; }
+:is(.date-marks,.calendar-key) .date-revision { width: 10px; height: 3px; border-radius: 3px; background: var(--folio-tint); }
+.calendar-month a:is(:hover,[data-selected=true]) .date-revision { background: currentColor; }
+.calendar-key .date-activity { width: 12px; height: 12px; background: var(--heat-2); border-radius: 4px; }
+.calendar-revisions { margin-block: var(--folio-gap); }
+.revision-dates { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(126px,100%),1fr)); gap: 8px; margin-top: 16px; }
+.revision-dates a { background: var(--folio-inset); font-size: 14px; }
+.revision-dates a:hover { box-shadow: inset 0 0 0 1px var(--folio-tint); }
+
+@media (prefers-reduced-motion:no-preference) {
+  .folio-focus .focus-setup button,.folio-calendar .calendar-month a {
+    transition: background-color var(--folio-reveal), color var(--folio-reveal), box-shadow var(--folio-reveal);
+  }
+}
+@media (max-width: 860px) {
+  .folio-today .study-agenda,.calendar-layout { grid-template-columns: minmax(0,1fr); }
+  .folio-today .day-desk { grid-area: auto; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .folio-today .week-planner { grid-area: 1/1; }
+  .folio-today .day-desk>.surface { grid-column: 1/-1; }
+  .calendar-layout>div { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 620px) {
+  .folio-today .day-desk,.calendar-layout>div { grid-template-columns: minmax(0,1fr); }
+  :root { --folio-pad: 15px; --folio-radius: 18px; }
+  .folio-today .week-dates button { min-height: 57px; font-size: 15px; border-radius: 11px; }
+  .folio-today .week-dates { padding-bottom: 12px; margin-bottom: 14px; }
+  .atlas-desk .app-content .calendar-month { padding-inline: 9px; }
+  .calendar-layout .calendar-month a[aria-haspopup=dialog] { border-radius: 11px; font-size: 14px; }
+  .calendar-layout .calendar-month > div:first-child { gap: 4px; margin-inline: 5px; }
+  .calendar-key { gap: 10px; }
+  .folio-calendar .calendar-layout .calendar-month nav { gap: 0; }
+  .folio-calendar .calendar-layout .calendar-month nav .tool { font-size: 12px; padding-inline: 8px; }
+  .calendar-layout .calendar-month .date-marks { gap: 3px; }
+  .date-marks .date-revision { width: 8px; }
+  .atlas-desk .folio-today .study-agenda { gap: var(--folio-gap); }
+  .atlas-desk .folio-today .task-row button[title^=Focus] { width: 44px; }
+  .atlas-desk .folio-today .task-row button[title^=Focus]::after { display: none; }
+}
+@media (hover:hover) and (pointer:fine) {
+  .atlas-desk .task-row > div:last-child { flex-direction: row-reverse; }
+  .atlas-desk .task-row > div:last-child:has(.tool) { flex-direction: row; }
+}
+.atlas-desk #atlas-main .app-content .page-heading > .headline {
+  font-size: clamp(32px,3.5vw,44px);
+}
+/* One page frame: workspace pages share the Today/Calendar width, a quiet
+   header without a rule, and the same distance from the navigation. */
+.atlas-desk #atlas-main .app-content:not(:has(.study-paper-surface, .note-studio, .folio-today, .folio-calendar)) {
+  width: min(100%, 1110px);
+  margin-inline: auto;
+}
+.atlas-desk :where(#atlas-main .app-content) .page-heading {
+  border: 0;
+  padding: clamp(4px, 1.5vh, 20px) 0 0;
+  margin-bottom: 4px;
+}
+.atlas-desk .completed-tasks summary {
+  cursor: pointer;
+  color: var(--muted);
+  padding: 13px 0;
+  font-weight: 560;
+  min-height: 44px;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .completed-tasks[open] .task-row { animation: folio-lift var(--folio-reveal) var(--folio-ease); }
+  .task-row input[type=checkbox]:checked { animation: folio-check var(--folio-shift) var(--folio-ease); }
+  @keyframes folio-check { from { scale: .78; } }
+}
+@media (min-width:721px) {
+  .atlas-desk .folio-notes.study-paper-surface .folio-note-index {
+    background: var(--folio-card-bg);
+    border: 1px solid var(--folio-card-line);
+    border-radius: var(--folio-radius);
+    padding: clamp(12px, 1.6vw, 22px);
+    box-shadow: var(--folio-shadow);
+  }
+  .folio-notes.study-paper-surface .folio-note-index .notes-search {
+    background: var(--folio-inset);
+    border: 1px solid transparent;
+  }
+}
+@media (max-width: 640px) {
+  .atlas-desk .task-row button,
+  .atlas-desk .task-row button.size-11 { min-width: 44px; min-height: 44px; }
+  .atlas-desk .task-composer button { min-height: 44px; }
+}

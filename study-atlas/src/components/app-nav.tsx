@@ -1,5 +1,6 @@
 "use client";
 
+import { useFolioIndicator } from "./use-folio-indicator";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -8,7 +9,7 @@ import {
   CalendarRange, GraduationCap,
   House, ChartColumn,
   Brain, NotebookTabs, TimerReset, FolderOpen, ChevronDown,
-  WandSparkles,
+  WandSparkles, Ellipsis,
   type LucideIcon,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -26,11 +27,11 @@ export type NavItem = {
 };
 
 export const navItems: NavItem[] = [
-  { id: "home", href: "/", label: "Home", icon: House },
+  { id: "home", href: "/", label: "Today", icon: House },
   { id: "calendar", href: "/calendar", label: "Calendar", icon: CalendarRange },
   { id: "notes", href: "/study/notes", label: "Notes", icon: NotebookTabs },
   { id: "library", href: "/study/files", label: "Library", icon: FolderOpen },
-  { id: "flashcards", href: "/study/flashcards", label: "Flashcards", icon: Brain },
+  { id: "flashcards", href: "/study/flashcards", label: "Cards", icon: Brain },
   { id: "focus", href: "/study/focus", label: "Focus", icon: TimerReset },
   { id: "course-track", href: "/course-track", label: "Course Track", icon: GraduationCap },
   { id: "analysis", href: "/analysis", label: "Analysis", icon: ChartColumn },
@@ -103,6 +104,7 @@ export function AppNav() {
   const secondary = items.slice(topCount);
   const active = items.filter(item => isActivePath(pathname, item.href))
     .sort((a, b) => b.href.length - a.href.length)[0];
+  const indicator = useFolioIndicator(active?.id);
   const fromMore = active && secondary.some(item => item.id === active.id);
 
   useEffect(() => {
@@ -115,7 +117,7 @@ export function AppNav() {
   }, [open]);
 
   function link({ id, href, label, icon: Icon }: NavItem, extra = false) {
-    const text = id === "home" ? "Today" : id === "flashcards" && !extra ? "Cards" : label;
+    const text = label;
     return <Link key={id} data-page={id} href={href} title={id === "home" ? "Today’s study plan" : label}
       aria-current={active?.id === id ? "page" : undefined}
       className="no-control-motion"
@@ -129,7 +131,7 @@ export function AppNav() {
   }
   return (
     <nav className="atlas-nav" aria-label="Primary navigation">
-      <div className="atlas-links">{primary.map(item => link(item))}</div>
+      <div className="atlas-links" ref={indicator}>{primary.map(item => link(item))}</div>
       <div className="folio-more" ref={disclosure}
         onBlur={event => {
           if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
@@ -149,6 +151,72 @@ export function AppNav() {
         </button>
         <div id="folio-more-destinations" className="folio-more-panel" hidden={!open}>
           {secondary.map(item => link(item, true))}
+        </div>
+      </div>
+    </nav>
+  );
+}
+
+const tabIds = ["home", "notes", "focus", "flashcards"];
+
+/** Phone-only bottom tab bar; hidden by CSS from 640px up, where AppNav shows. */
+export function AppTabBar() {
+  const pathname = usePathname();
+  const disclosure = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  const ordered = useOrderedNavItems();
+  const tabs = ordered.filter(item => tabIds.includes(item.id));
+  const more = ordered.filter(item => !tabIds.includes(item.id));
+  const active = ordered.filter(item => isActivePath(pathname, item.href))
+    .sort((a, b) => b.href.length - a.href.length)[0];
+  const fromMore = active && more.some(item => item.id === active.id);
+
+  useEffect(() => {
+    if (!open) return;
+    function closeOutside(event: PointerEvent) {
+      if (event.target instanceof Node && !disclosure.current?.contains(event.target)) setOpen(false);
+    }
+    document.addEventListener("pointerdown", closeOutside);
+    return () => document.removeEventListener("pointerdown", closeOutside);
+  }, [open]);
+
+  function link({ id, href, label, icon: Icon }: NavItem, extra = false) {
+    return <Link key={id} href={href} title={id === "home" ? "Today’s study plan" : label}
+      aria-current={active?.id === id ? "page" : undefined}
+      className="no-control-motion"
+      onClick={() => {
+        setOpen(false);
+        trackStudyAtlasEvent("navigation_click", { section: id, variant: extra ? "more" : "tab" });
+      }}>
+      <Icon size={extra ? 17 : 20} aria-hidden />
+      <span>{label}</span>
+    </Link>;
+  }
+
+  return (
+    <nav className="folio-tabbar" aria-label="Primary navigation">
+      {tabs.map(item => link(item))}
+      <div className="folio-tabbar-more" ref={disclosure}
+        onBlur={event => {
+          if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+        }}
+        onKeyDown={event => {
+          if (!open || event.key !== "Escape") return;
+          event.preventDefault();
+          event.stopPropagation();
+          setOpen(false);
+          trigger.current?.focus();
+        }}>
+        <button type="button" className="folio-tabbar-trigger" ref={trigger}
+          aria-label={fromMore ? "More destinations, current page: " + active.label : "More destinations"}
+          aria-expanded={open} aria-controls="folio-tabbar-destinations" data-active={Boolean(fromMore)}
+          onClick={() => setOpen(value => !value)}>
+          <Ellipsis size={20} aria-hidden />
+          <span>More</span>
+        </button>
+        <div id="folio-tabbar-destinations" className="folio-tabbar-panel" hidden={!open}>
+          {more.map(item => link(item, true))}
         </div>
       </div>
     </nav>

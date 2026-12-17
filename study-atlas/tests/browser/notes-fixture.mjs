@@ -136,6 +136,10 @@ if (process.argv[1]?.endsWith("/notes-fixture.mjs")) {
             created_at:new Date().toISOString(), due:new Date().toISOString(),
           });
           if (url.searchParams.has("folio")) {
+            tables.app_settings.push({ user_id: owner, key: "studyPlan", value: {
+              course: "CA Final", group: "Both groups", subjects: ["AFM", "FR", "Audit", "DT", "IDT", "IBS"],
+              days: [0,1,2,3,4,5,6], start: "2026-01-01", examDate: "2027-01-01",
+            } });
             tables.reader_documents[0].title = "Audit sampling";
             tables.materials[0].title = "Lease accounting";
             tables.lecture_notes[0].title = "Valuation formulas";
@@ -157,6 +161,10 @@ if (process.argv[1]?.endsWith("/notes-fixture.mjs")) {
             });
           }
           if (url.searchParams.has("subjectCanvas")) {
+            tables.app_settings.push({ user_id: owner, key: "studyPlan", value: {
+              course: "CA Final", group: "Both groups", subjects: ["AFM", "FR", "Audit", "DT", "IDT", "IBS"],
+              days: [0,1,2,3,4,5,6], start: "2026-01-01", examDate: "2027-01-01",
+            } });
             tables.reader_documents[0].title = "Audit sampling";
             tables.materials[0].title = "Lease accounting";
             tables.materials[0].subject = "Financial Reporting";
@@ -188,6 +196,16 @@ if (process.argv[1]?.endsWith("/notes-fixture.mjs")) {
               ["Indirect Tax Laws", "What does input tax credit offset?", "Eligible output tax liability."],
               ["Integrated Business Solutions", "What belongs in a recommendation?", "A decision, evidence and key risks."],
             ];
+            if (url.searchParams.has("longReview")) {
+              samples[6][1] = "A retailer reports rising sales but is struggling to pay suppliers. Which parts of its working capital cycle would you examine before recommending a larger credit facility?";
+              samples[6][2] = [
+                "Start with the cash conversion cycle. Compare inventory days and collection days with the time the business takes to pay suppliers.",
+                "1. Inventory\nBreak down stock by age and product line. Rising sales can hide unsold seasonal goods. Check whether slow-moving stock can be returned or marked down.",
+                "2. Receivables\nCompare actual collections with agreed terms. Review overdue balances, disputes and the concentration of credit sales among a few customers.",
+                "3. Payables\nCheck for lost discounts, shorter supplier terms or payments already overdue. Extending payment dates without agreement could interrupt deliveries.",
+                "4. Recommendation\nModel weekly cash flows under slower collection and lower sales. Address avoidable delays first, then size the facility for the remaining seasonal funding gap.",
+              ].join("\n\n");
+            }
             tables.cards.push(...samples.map(([subject_name, prompt, answer], i) => ({
               id: crypto.randomUUID(), subject_name, prompt, answer, is_official: false,
               state: 0, material_id: crypto.randomUUID(), material_title: i === 0 ? "Forwards" : "Revision",

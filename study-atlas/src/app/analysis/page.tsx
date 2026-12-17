@@ -14,6 +14,7 @@ import {
   type ActivityParams,
 } from "@/components/activity-trends";
 import { recall } from "@/lib/recall";
+import { formatRange } from "@/lib/format-date";
 
 export const metadata = {
   title: "Analysis",
@@ -82,6 +83,7 @@ async function RecallOverview({
     a.total && a.previous
       ? Math.round(100 * (a.previousMiss / a.previous - a.ratings[0] / a.total))
       : null;
+  const subjects = new Set(cards.map((c) => c.subjectCode).filter(Boolean));
   const queue = counts.dueReviews + counts.newAvailable;
   const stats = [
     [
@@ -104,14 +106,16 @@ async function RecallOverview({
   return (
     <>
       {!cards.length && !a.total ? (
-        <section className="surface">
-          <h2>Recall</h2>
-          <p className="subtle my-3">
+        <section className="surface analysis-card grid gap-2 justify-items-start">
+          <h2 className="font-[family-name:var(--font-atlas-display)] text-2xl">
+            Recall
+          </h2>
+          <p className="subtle">
             Review flashcards to see your recall rate and which decks need
             practice.
           </p>
-          <Link className="action" href="/study/flashcards">
-            Open flashcards <ArrowUpRight size={17} />
+          <Link className="tool" href="/study/flashcards">
+            Go to Cards <ArrowUpRight size={16} />
           </Link>
         </section>
       ) : (
@@ -119,7 +123,7 @@ async function RecallOverview({
           <header className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <h2 className="text-xl font-semibold">Recall · last {span} days</h2>
-              <p className="subtle">{a.days[0].date} to {a.days[span-1].date} · IST</p>
+              <p className="subtle">{formatRange(a.days[0].date, a.days[span - 1].date)}</p>
             </div>
             <div className="view-switch" role="group" aria-label="Recall period">
               {[7, 28].map((n) => (
@@ -159,7 +163,7 @@ async function RecallOverview({
           </div>
           <section className="grid gap-4 md:grid-cols-[minmax(0,1.8fr)_minmax(280px,1fr)]">
             {a.total > 0 && (
-              <article className="surface">
+              <article className="surface analysis-card">
                 <h2>Daily reviews</h2>
                 <small>
                   Recall counts Hard, Good and Easy. Each rating counts once.
@@ -217,14 +221,14 @@ async function RecallOverview({
               className={a.total ? "grid gap-4 content-start" : "md:col-span-2"}
             >
               {next?.miss ? (
-                <article className="surface">
+                <article className="surface analysis-card">
                   <h2>Revisit {next.name}</h2>
                   <p className="mt-2 text-sm">
                     Again: {next.miss} of {next.reviews} ratings.
                   </p>
                 </article>
               ) : null}
-              <article className="surface">
+              <article className="surface analysis-card">
                 <h2>Upcoming reviews</h2>
                 <small>Next six days, as currently scheduled</small>
                 <div className="flex justify-between mt-3">
@@ -245,7 +249,7 @@ async function RecallOverview({
               </article>
             </div>
           </section>
-          <section className="surface">
+          <section className="surface analysis-card">
             <h2>Current learning stages</h2>
             <div className="atlas-grid mt-3">
               {["New", "Learning", "Review", "Relearning"].map((s, i) => (
@@ -260,7 +264,7 @@ async function RecallOverview({
               ))}
             </div>
           </section>
-          <section className="surface">
+          <section className="surface analysis-card">
             <h2>Deck progress</h2>
             <small>
               Sorted by Again ratings over {span} days. Coverage and lapses show
@@ -277,7 +281,20 @@ async function RecallOverview({
                 className="grid [overflow-wrap:anywhere] sm:grid-cols-[2fr_1fr_1fr] items-center gap-3 border-t border-[var(--border-soft)] mt-4 pt-4"
               >
                 <div>
-                  <b>{d.name}</b>
+                  {(() => {
+                    const [head, ...rest] = d.name.split(" · ");
+                    const chip = rest.length && subjects.has(head) ? head : "";
+                    return (
+                      <>
+                        {chip && (
+                          <span className="mr-2 inline-block rounded-full bg-[var(--highlight-bg)] px-2 py-0.5 align-middle text-xs text-[var(--highlight)]">
+                            {chip}
+                          </span>
+                        )}
+                        <b>{chip ? rest.join(" · ") : d.name}</b>
+                      </>
+                    );
+                  })()}
                   <progress aria-label={d.name} value={d.seen} max={d.total} />
                   <small>
                     {d.seen} / {d.total} seen

@@ -4,12 +4,13 @@ import { revisionSubject, examLabel, daysBetween } from "@/lib/study-plan";
 import { DayDialog } from "@/components/day-dialog";
 import type { Metadata } from "next";
 import { addDays, format, startOfMonth, subMonths } from "date-fns";
-import { Check, ChevronLeft, ChevronRight } from "lucide-react";
+import { CalendarDays, Flag, Check, ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { AppShell } from "@/components/app-shell";
 import { getCurrentAccountUser } from "@/lib/auth";
+import { formatDay } from "@/lib/format-date";
 import { timed } from "@/lib/perf";
 import {
   analysisHrefWithState,
@@ -91,7 +92,6 @@ export default async function CalendarPage({
     activityByDate,
     monthDays,
     monthLength,
-    weekDays,
     selectedWeekFocus,
     selectedMonthFocus,
   } = studyPeriod(data, {
@@ -160,19 +160,26 @@ export default async function CalendarPage({
       days: 1,
     },
     {
-      label: "Week of " + format(selectedWeekStart, "d MMM"),
+      label: "Week of " + formatDay(selectedWeekStart),
       minutes: selectedWeekFocus,
       days: 7,
       hours: settings.weeklyFocusHours,
     },
     {
-      label: format(selectedMonthStart, "MMMM yyyy"),
+      label: format(selectedMonthStart, "MMM yyyy"),
       minutes: selectedMonthFocus,
       days: monthLength,
       hours: settings.monthlyFocusHours,
     },
   ];
   const currentMonthStart = startOfMonth(today);
+  const revisionStrip = Array.from({ length: 7 }, (_, i) => {
+    const date = format(addDays(today, i), "yyyy-MM-dd");
+    return {
+      date,
+      focusMinutes: activityByDate.get(date)?.focusMinutes ?? 0,
+    };
+  });
   const monthPager = (
     <nav aria-label="Calendar month" className="flex flex-wrap items-center gap-1">
       <Link
@@ -213,203 +220,213 @@ export default async function CalendarPage({
       title="Calendar"
       description="Plan study tasks and revisions, and review logged focus time."
     >
-      <div className="page-heading">
-        <h1 className="headline">Calendar</h1>
-        {plan && countdown !== undefined ? (
-          <strong>
-            {countdown < 0
-              ? "Past exam"
-              : countdown === 0
-                ? "Exam today"
-                : countdown === 1
-                  ? "Exam tomorrow"
-                  : countdown + " days to exam"}
-            {" · "}
-            {format(new Date(plan.examDate + "T00:00:00"), "d MMM yyyy")}
-          </strong>
-        ) : (
-          <Link className="tool" href="/onboarding">
-            Set exam date
-          </Link>
-        )}
-      </div>
-      <div className="grid items-start gap-4 min-[800px]:grid-cols-[1fr_1.1fr]">
-        <div className="grid min-w-0 gap-4">
-          <section className="surface min-w-0">
-            {!selectedDayParam ? planner : <h2>Daily plan</h2>}
-            <Link className="tool mt-3 mr-2" href="/study/focus">
-              Open Focus
+      <div className="folio-calendar">
+        <div className="page-heading">
+          <h1 className="headline"><CalendarDays aria-hidden />Calendar</h1>
+          {plan && countdown !== undefined ? (
+            <strong>
+              {countdown < 0
+                ? "Past exam"
+                : countdown === 0
+                  ? "Exam today"
+                  : countdown === 1
+                    ? "Exam tomorrow"
+                    : countdown + " days to exam"}
+              {" · "}
+              {format(new Date(plan.examDate + "T00:00:00"), "d MMM yyyy")}
+            </strong>
+          ) : (
+            <Link className="tool" href="/onboarding">
+              Set exam date
             </Link>
-            <Link
-              className="tool mt-3"
-              aria-haspopup="dialog"
-              scroll={false}
-              href={calendarHref(selectedMonthStart, selectedWeekStart, {
-                day: format(addDays(today, 1), "yyyy-MM-dd"),
+          )}
+        </div>
+        <div className="calendar-layout">
+          <Panel
+            title={format(selectedMonthStart, "MMMM yyyy")}
+            className="calendar-month folio-card min-w-0"
+            action={monthPager}
+          >
+            <div className="grid grid-cols-7 gap-1 lg:gap-2">
+              {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => (
+                <span key={d} className="text-center text-xs text-muted pb-2">
+                  {d}
+                </span>
+              ))}
+              {Array.from(
+                { length: (selectedMonthStart.getDay() + 6) % 7 },
+                (_, i) => (
+                  <span key={i} />
+                ),
+              )}
+              {monthDays.map((day) => {
+                const score =
+                  day.reviews * 8 + day.focusMinutes + day.tasksDone * 15;
+                const dayDate = new Date(`${day.date}T00:00:00`);
+                const isFuture = day.date > todayKey;
+                const isSelected = day.date === selectedDayParam;
+                const todayCell = day.date === todayKey;
+                const count = plans.get(day.date)?.tasks.length ?? 0;
+                const exam = plan?.examDate === day.date;
+                const revisionLabel = plan && !exam && day.date >= todayKey && revisionSubject(plan, day.date);
+                const dateLabel = [
+                  format(dayDate, "d MMMM yyyy"),
+                  todayCell && "Today",
+                  exam && "Exam day",
+                  revisionLabel && "Revision: " + revisionLabel,
+                  isSelected && "Selected",
+                  count > 0 && count + (count === 1 ? " task" : " tasks"),
+                  activityByDate.has(day.date) &&
+                    day.focusMinutes + " min logged, " + day.reviews + " reviews",
+                ].filter(Boolean).join(", ");
+                return (
+                  <Link
+                    key={day.date}
+                    id={"day-" + day.date}
+                    title={dateLabel}
+                    aria-haspopup="dialog"
+                    href={calendarHref(selectedMonthStart, selectedWeekStart, {
+                      day: day.date,
+                    })}
+                    scroll={false}
+                    prefetch={false}
+                    aria-label={dateLabel}
+                    data-selected={isSelected}
+                    data-activity={score > 0 && !isFuture ? "recorded" : undefined}
+                    aria-current={todayCell ? "date" : undefined}
+                    className={`relative grid min-w-0 min-h-11 place-items-center rounded-lg text-sm font-semibold hover:border-current ${heatClass(score, isFuture)}`}
+                  >
+                    <span>
+                      {format(dayDate, "d")}
+                    </span>
+                    {isSelected && <Check aria-hidden size={12} className="absolute top-0.5 right-0.5" />}
+                    {exam && <Flag aria-hidden size={11} fill="currentColor" className="absolute top-1 left-1" />}
+                    <span className="date-marks" aria-hidden>
+                      {count > 0 && <i />}
+                      {revisionLabel && <i className="date-revision" />}
+                    </span>
+                  </Link>
+                );
               })}
-            >
-              Plan tomorrow
-            </Link>
-          </section>
-          <section className="surface grid gap-2">
-            <div className="flex flex-wrap justify-between items-center gap-2">
-              <h2>Focus targets</h2>
-              <Link className="tool" href="/account#targets">
-                Edit targets
+            </div>
+            <div className="calendar-key">
+              <span><i />Tasks</span>
+              {plan && <span><i className="date-revision" />Revision</span>}
+              {plan && <span><Flag size={12} fill="currentColor" aria-hidden />Exam</span>}
+              <span><i className="date-activity" />Study activity</span>
+            </div>
+          </Panel>
+          <div className="grid min-w-0 gap-4">
+            <section className="surface folio-card min-w-0">
+              {!selectedDayParam ? planner : <h2>Daily plan</h2>}
+              <Link className="tool mt-3 mr-2" href="/study/focus">
+                Open Focus
+              </Link>
+              <Link
+                className="tool mt-3"
+                aria-haspopup="dialog"
+                scroll={false}
+                href={calendarHref(selectedMonthStart, selectedWeekStart, {
+                  day: format(addDays(today, 1), "yyyy-MM-dd"),
+                })}
+              >
+                Plan tomorrow
+              </Link>
+            </section>
+            <section className="surface folio-card calendar-goals grid gap-2">
+              <div className="flex flex-wrap justify-between items-center gap-2">
+                <h2>Focus targets</h2>
+                <Link className="tool" href="/account#targets">
+                  Edit targets
+                </Link>
+              </div>
+              {goals.map(({ label, minutes, days, hours }) => {
+                const target = hours
+                  ? hours * 60
+                  : settings.dailyFocusMinutes * days;
+                return (
+                  <div key={label} className="grid gap-1 text-sm">
+                    <div className="flex flex-wrap justify-between gap-1">
+                      <strong>{label}</strong>
+                      <span>
+                        {formatHoursFromMinutes(minutes)} of{" "}
+                        {formatHoursFromMinutes(target)}
+                      </span>
+                    </div>
+                    <progress
+                      className="w-full h-2"
+                      aria-label={label}
+                      value={Math.min(minutes, target)}
+                      max={target}
+                    />
+                  </div>
+                );
+              })}
+            </section>
+          </div>
+        </div>
+        {plan && (
+          <section className="surface folio-card calendar-revisions">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <div>
+                <h2>Revision schedule</h2>
+                <small>
+                  {examLabel(plan)} · {settings.dailyFocusMinutes} min daily
+                  goal
+                </small>
+              </div>
+              <Link className="tool" href="/onboarding">
+                Edit study plan
               </Link>
             </div>
-            {goals.map(({ label, minutes, days, hours }) => {
-              const target = hours
-                ? hours * 60
-                : settings.dailyFocusMinutes * days;
-              return (
-                <div key={label} className="grid gap-1 text-sm">
-                  <div className="flex flex-wrap justify-between gap-1">
-                    <strong>{label}</strong>
-                    <span>
-                      {formatHoursFromMinutes(minutes)} of{" "}
-                      {formatHoursFromMinutes(target)}
-                    </span>
-                  </div>
-                  <progress
-                    className="w-full h-2 accent-[var(--accent)]"
-                    aria-label={label}
-                    value={Math.min(minutes, target)}
-                    max={target}
-                  />
-                </div>
-              );
-            })}
-          </section>
-        </div>
-        <Panel
-          title={format(selectedMonthStart, "MMMM yyyy")}
-          className="calendar-month min-w-0"
-          action={monthPager}
-        >
-          <div className="grid grid-cols-7 gap-1 lg:gap-2">
-            {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => (
-              <span key={d} className="text-center text-xs text-muted pb-2">
-                {d}
-              </span>
-            ))}
-            {Array.from(
-              { length: (selectedMonthStart.getDay() + 6) % 7 },
-              (_, i) => (
-                <span key={i} />
-              ),
-            )}
-            {monthDays.map((day) => {
-              const score =
-                day.reviews * 8 + day.focusMinutes + day.tasksDone * 15;
-              const dayDate = new Date(`${day.date}T00:00:00`);
-              const isFuture = day.date > todayKey;
-              const isSelected = day.date === selectedDayParam;
-              const todayCell = day.date === todayKey;
-              const count = plans.get(day.date)?.tasks.length ?? 0;
-              const dateLabel = [
-                format(dayDate, "d MMMM yyyy"),
-                todayCell && "Today",
-                isSelected && "Selected",
-                count > 0 && count + (count === 1 ? " task" : " tasks"),
-                activityByDate.has(day.date) &&
-                  day.focusMinutes + " min logged, " + day.reviews + " reviews",
-              ].filter(Boolean).join(", ");
-              return (
-                <Link
-                  key={day.date}
-                  id={"day-" + day.date}
-                  title={dateLabel}
-                  aria-haspopup="dialog"
-                  href={calendarHref(selectedMonthStart, selectedWeekStart, {
-                    day: day.date,
-                  })}
-                  scroll={false}
-                  prefetch={false}
-                  aria-label={dateLabel}
-                  data-activity={score > 0 && !isFuture ? "recorded" : undefined}
-                  aria-current={todayCell ? "date" : undefined}
-                  className={`relative grid min-w-0 min-h-11 place-items-center rounded-lg text-sm font-semibold hover:border-current ${heatClass(score, isFuture)}`}
-                >
-                  <span className={todayCell ? "underline decoration-2 underline-offset-4" : ""}>
-                    {format(dayDate, "d")}
-                  </span>
-                  {isSelected && <Check aria-hidden size={12} className="absolute top-0.5 right-0.5" />}
-                  {count > 0 && <span aria-hidden className="absolute bottom-1 size-1 rounded-full bg-current" />}
-                </Link>
-              );
-            })}
-          </div>
-          <p className="subtle mt-3">
-            {format(currentMonthStart, "yyyy-MM") === format(selectedMonthStart, "yyyy-MM") &&
-              "Today is underlined. "}
-            A dot marks tasks. Stronger shading means more study activity.
-          </p>
-        </Panel>
-      </div>
-      {plan && (
-        <section className="surface">
-          <div className="flex items-center justify-between flex-wrap gap-2">
-            <div>
-              <h2>Revision schedule</h2>
-              <small>
-                {examLabel(plan)} · {settings.dailyFocusMinutes} min daily
-                goal
-              </small>
-            </div>
-            <Link className="tool" href="/onboarding">
-              Edit study plan
-            </Link>
-          </div>
-          <div className="grid gap-2 mt-3 sm:grid-cols-2 lg:grid-cols-4">
-            {weekDays.map((day) => {
-              const subject = revisionSubject(plan, day.date);
-              const exam = day.date === plan.examDate;
-              if (!subject && !exam) return null;
-              return (
-                <Link
-                  key={day.date}
-                  aria-haspopup="dialog"
-                  scroll={false}
-                  className="rounded-xl bg-[var(--accent-soft)] p-3 grid gap-1 content-start"
-                  href={calendarHref(selectedMonthStart, selectedWeekStart, {
-                    day: day.date,
-                  })}
-                >
-                  <small>
-                    {format(new Date(day.date + "T00:00:00"), "EEE, d MMM")}
-                  </small>
-                  <strong>{exam ? "Exam day" : subject}</strong>
-                  {day.date <= todayKey && activityByDate.has(day.date) && (
+            <div className="revision-dates">
+              {revisionStrip.map((day) => {
+                const subject = revisionSubject(plan, day.date);
+                const exam = day.date === plan.examDate;
+                if (!subject && !exam) return null;
+                return (
+                  <Link
+                    key={day.date}
+                    aria-haspopup="dialog"
+                    scroll={false}
+                    className="rounded-xl bg-[var(--accent-soft)] p-3 grid gap-1 content-start"
+                    href={calendarHref(selectedMonthStart, selectedWeekStart, {
+                      day: day.date,
+                    })}
+                  >
+                    <small>
+                      {format(new Date(day.date + "T00:00:00"), "EEE") + ", " + formatDay(day.date)}
+                    </small>
+                    <strong>{exam ? "Exam day" : subject}</strong>
                     <small>{day.focusMinutes} min logged</small>
-                  )}
-                </Link>
-              );
-            })}
-            {!weekDays.some(
-              (day) =>
-                revisionSubject(plan, day.date) || day.date === plan.examDate,
-            ) && (
-              <small className="col-span-full">
-                No revision scheduled for this week.
-              </small>
-            )}
-          </div>
-        </section>
-      )}
-      <Link
-        href={analysisHrefWithState(selectedMonthStart, selectedWeekStart)}
-        className="tool justify-self-start"
-      >
-        Focus and review trends
-      </Link>
+                  </Link>
+                );
+              })}
+              {!revisionStrip.some(
+                (day) =>
+                  revisionSubject(plan, day.date) || day.date === plan.examDate,
+              ) && (
+                <small className="col-span-full">
+                  No revision scheduled for this week.
+                </small>
+              )}
+            </div>
+          </section>
+        )}
+        <Link
+          href={analysisHrefWithState(selectedMonthStart, selectedWeekStart)}
+          className="tool justify-self-start"
+        >
+          Focus and review trends
+        </Link>
+      </div>
       {selectedDayParam && (
         <DayDialog
           day={selectedDayKey}
           closeHref={closeSelectedDayHref}
           title={
             (isToday ? "Today · " : "") +
-            format(new Date(selectedDayKey + "T00:00:00"), "EEEE, d MMMM yyyy")
+            format(new Date(selectedDayKey + "T00:00:00"), "EEEE") + ", " + formatDay(selectedDayKey)
           }
         >
           {isPast && progress}

@@ -15,7 +15,6 @@
 :is(.atlas-desk, .note-studio) {
   isolation: isolate;
   --study-art: url(/recall/book-open.webp);
-  --study-neutral: #f8f8f7;
 }
 .atlas-desk {
   --font-space-grotesk: RecallSans, system-ui, sans-serif;
@@ -23,22 +22,22 @@
   background: var(--page-bg);
 }
 html:not([data-theme=dark]) .atlas-desk {
-  --page-bg: #f8f8f7;
-  --background: #f8f8f7;
+  --page-bg: #eef0fa;
+  --background: #f5f6fb;
   --nav-bg: #f1f1ef;
   --topbar-bg: #f6f6f5;
   --nav-active-bg: #e7e7e4;
-  --panel: #f0f0ee;
+  --panel: #eceef6;
   --panel-strong: #fff;
-  --border-soft: #dededa;
+  --border-soft: #373e5e24;
   --border-strong: #827e79;
-  --foreground: #242220;
-  --muted: #595653;
-  --accent: #2d2a28;
-  --accent-soft: #ededea;
-  --highlight: #2d2a28;
-  --highlight-bg: #e9e9e5;
-  --action-hover: #45413d;
+  --foreground: #232534;
+  --muted: #545868;
+  --accent: #393e59;
+  --accent-soft: #e9ebf5;
+  --highlight: #34374b;
+  --highlight-bg: #e1e5f5;
+  --action-hover: #484e71;
   --on-action: #fffefa;
 }
 .atlas-desk .atlas-top .atlas-nav a[data-page] svg { color: currentColor; }
@@ -89,35 +88,35 @@ html:not([data-theme=dark]) .atlas-desk {
   background-size: 100% 100%;
   background-blend-mode: normal, multiply;
 }
+/* One unfiltered paper across routes. Invert the entire neutral sheet in
+   charcoal so the printed waves become highlights instead of disappearing. */
+:is(.atlas-desk, .note-studio, dialog.study-paper-surface) {
+  --page-bg: #eef0fa;
+  --study-neutral: #eef0fa;
+  --folio-bar-glass: #ffffff85;
+  --folio-bar-line: #ffffff99;
+}
+html[data-theme=dark] :is(.atlas-desk, .note-studio, dialog.study-paper-surface) {
+  --page-bg: #222944;
+  --study-neutral: #f6f6f6;
+  --folio-bar-glass: #303345d9;
+  --folio-selection: #595f80;
+  --folio-bar-line: #ffffff20;
+}
+.note-studio:not([data-paper-palette]),
+.folio-focus.study-paper-surface dialog.study-paper-surface[data-subject=all] {
+  background: var(--page-bg);
+}
 .atlas-desk:not(:has(#atlas-main [data-paper-palette]))::before,
 .note-studio:not([data-paper-palette])::before,
 dialog.study-paper-surface[data-subject=all]::before {
-  filter: grayscale(1);
-  opacity: .25;
-}
-html[data-theme=dark] :is(.atlas-desk, .note-studio) { --study-neutral: #232527; }
-html[data-theme=dark] .atlas-desk:not(:has(#atlas-main [data-paper-palette]))::before,
-html[data-theme=dark] .note-studio:not([data-paper-palette])::before,
-html[data-theme=dark] dialog.study-paper-surface[data-subject=all]::before {
-  opacity: .12;
-}
-/* The rest of the app keeps the same waves in cool grey, with a trace of
-   periwinkle. Study tools without a selection keep the lighter white paper. */
-html:not([data-theme=dark]) .atlas-desk:not(:has(#atlas-main .study-paper-surface)) {
-  --page-bg: #f1f2f7;
-  --study-neutral: #eef0fa;
-}
-html:not([data-theme=dark]) .atlas-desk:not(:has(#atlas-main .study-paper-surface))::before {
   filter: saturate(.38);
   opacity: .7;
 }
-html[data-theme=dark] .atlas-desk:not(:has(#atlas-main .study-paper-surface)) {
-  --page-bg: #1d2029;
-  --study-neutral: #282d40;
-}
-html[data-theme=dark] .atlas-desk:not(:has(#atlas-main .study-paper-surface))::before {
-  filter: saturate(.34);
-  opacity: .38;
+html[data-theme=dark] :is(.atlas-desk:not(:has(#atlas-main [data-paper-palette])),
+  .note-studio:not([data-paper-palette]), dialog.study-paper-surface[data-subject=all])::before {
+  filter: grayscale(1) invert(1);
+  opacity: .52;
 }
 .atlas-desk:has(#atlas-main [data-paper-palette]) {
   /* The glass navigation and bottom legal links sit directly on the art.
@@ -144,8 +143,8 @@ html[data-theme=dark] .atlas-desk:not(:has(#atlas-main .study-paper-surface))::b
 .atlas-desk .folio-today .goal-link svg:first-child { color: var(--muted); }
 
 .study-paper-surface {
-  --study-neutral: #f4f4f2;
-  --study-room-height: max(345px, 100svh - 180px);
+
+  --study-room-height: max(345px, 100svh - 195px);
   --study-glass: #ffffff91;
   --study-line: #29262328;
   --study-sheet: #fffffff0;
@@ -157,7 +156,7 @@ html[data-theme=dark] .atlas-desk:not(:has(#atlas-main .study-paper-surface))::b
   -webkit-tap-highlight-color: transparent;
 }
 html[data-theme=dark] .study-paper-surface[data-subject=all] {
-  --study-neutral: #232527;
+
   --study-glass: #ffffff14;
   --study-line: #ffffff29;
   --study-sheet: #292b2d;
@@ -181,10 +180,7 @@ html[data-theme=dark] .study-paper-surface[data-subject=all] {
 }
 .study-paper-surface :is(button,a):focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .study-paper-surface .recall-subjects button[aria-pressed=true] {
-  background: #fffefa;
-  border-color: #292422;
   color: #181716;
-  box-shadow: 0 4px 11px -6px #4a261833;
 }
 .study-paper-surface[data-subject=all] .recall-subjects button { border-color: transparent; }
 
@@ -237,3 +233,106 @@ html[data-theme=dark] .study-paper-surface[data-subject=all] .recall-subjects im
 .study-focus-paper { display: flex; flex-direction: column; }
 .study-focus-paper .subject-bottom-dock { margin-block-start: auto; }
 .folio-notes.study-paper-surface .subject-bottom-dock { margin-block-start: 12px; }
+
+/* Folio surfaces share type, paper, focus and motion across the workspace. */
+:root {
+  --folio-serif: RecallSerif, Georgia, serif;
+  --folio-sans: RecallSans, system-ui, sans-serif;
+  --folio-press: 90ms;
+  --folio-reveal: 150ms;
+  --folio-shift: 180ms;
+  --folio-wash: 350ms;
+  --folio-ease: cubic-bezier(.2,.8,.2,1);
+  --folio-shadow: 0 2px 4px #231d3010, 0 10px 30px -16px #231d3038;
+}
+.atlas-desk:has(#atlas-main [data-paper-palette])::before {
+  background-image: linear-gradient(180deg, #ffffff59, #ffffff6b 45%, transparent), var(--study-art);
+}
+html[data-theme=dark] .atlas-desk:has(#atlas-main [data-paper-palette]),
+html[data-theme=dark] .study-paper-surface[data-paper-palette] {
+  color-scheme: dark;
+  --foreground: #f6f4ef;
+  --foreground-soft: #e4e1de;
+  --muted: #cbc8cc;
+  --panel: #36394a;
+  --panel-strong: #2c2e3e;
+  --border-soft: #ffffff30;
+  --highlight: #faf8f3;
+  --on-action: #232126;
+  --accent: #faf8f3;
+  --action-hover: #dedbe4;
+  --highlight-bg: #ffffff19;
+  --study-glass: #ffffff12;
+  --study-line: #ffffff29;
+  --study-sheet: #292b2d;
+  --folio-bar-glass: #242328bb;
+  --folio-bar-line: #ffffff22;
+  color: var(--foreground);
+}
+html[data-theme=dark] .atlas-desk:has(#atlas-main [data-paper-palette]) {
+  background-color: #1d1c21;
+}
+html[data-theme=dark] .note-studio[data-paper-palette] > .note-strip { background: var(--panel); }
+html[data-theme=dark] .note-studio[data-paper-palette]::before,
+html[data-theme=dark] dialog.study-paper-surface[data-paper-palette]::before,
+html[data-theme=dark] .atlas-desk:has(#atlas-main [data-paper-palette])::before {
+  background-color: color-mix(in srgb, var(--study-wash) 36%, #faf9f9);
+  background-image: var(--study-art);
+  filter: invert(1) hue-rotate(180deg) brightness(.85);
+}
+html[data-theme=dark] .study-paper-surface[data-paper-palette] .recall-subjects button:not([aria-pressed=true]) img {
+  filter: invert(1);
+}
+.study-paper-surface .recall-subjects button[aria-pressed=true],
+.folio-header .folio-top .atlas-links a[aria-current=page] {
+  position: relative;
+  isolation: isolate;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+.study-paper-surface .recall-subjects button[aria-pressed=true]::before,
+.folio-header .folio-top .atlas-links a[aria-current=page]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--folio-selection, var(--panel-strong));
+  box-shadow: var(--folio-shadow);
+  pointer-events: none;
+}
+.study-paper-surface .recall-subjects button[aria-pressed=true]::before {
+  background: #fffefa;
+  border: 1px solid #24212855;
+}
+@keyframes folio-lift {
+  from { opacity: 0; translate: 0 4px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .atlas-desk, .atlas-desk::before {
+    transition: background-color var(--folio-wash) ease, opacity var(--folio-wash) ease;
+  }
+  .folio-header .folio-more-panel, .recall-options[open], .folio-note-sheet,
+  .folio-pdf-preview, .recall-scroll, #study-answer, .recall-actions button:not(:only-child) {
+    animation: folio-lift var(--folio-reveal) var(--folio-ease) backwards;
+  }
+  .study-paper-surface :is(.recall-actions button,.folio-preview-note,.folio-open-note,.folio-inspect,.note-add,.note-new-folder),
+  .folio-header .folio-top .atlas-nav a {
+    transition: scale var(--folio-press) ease, background-color var(--folio-reveal) ease, box-shadow var(--folio-reveal) ease;
+  }
+  .study-paper-surface :is(.recall-actions button,.folio-preview-note,.folio-open-note,.folio-inspect,.note-add,.note-new-folder):active {
+    scale: .97;
+  }
+}
+
+/* Plain removes the art while preserving the selected subject and theme. */
+html[data-paper=plain] :is(.atlas-desk, .note-studio, dialog.study-paper-surface)::before {
+  display: none;
+}
+html[data-paper=plain]:not([data-theme=dark]) body :is(.atlas-desk, .note-studio, dialog.study-paper-surface) {
+  background-color: #faf9f5;
+}
+html[data-paper=plain][data-theme=dark] body :is(.atlas-desk, .note-studio, dialog.study-paper-surface) {
+  background-color: #202023;
+}

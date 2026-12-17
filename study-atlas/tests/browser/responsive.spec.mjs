@@ -8,9 +8,7 @@ for (const [width, height] of [[390, 844], [820, 1180], [1366, 768]]) {
       expect(response.status()).toBe(200);
       await expect(page.getByRole("navigation", { name: "Primary navigation" })).toHaveCount(0);
       if (path === "/account") {
-        await expect(page.getByText("Read, annotate and review your study material in one place.")).toBeVisible();
-        await expect(page.getByRole("img", { name: /Study Atlas Notes/ })).toHaveJSProperty("complete", true);
-        await expect(page.getByRole("img", { name: /Study Atlas Notes/ })).toHaveJSProperty("naturalWidth", 1920);
+        await expect(page.getByText("Your whole study day, in one calm place.")).toBeVisible();
         await expect(page.getByText("Verified account backend")).toHaveCount(0);
         await expect(page.locator('input[type="email"]')).toBeInViewport();
       } else {

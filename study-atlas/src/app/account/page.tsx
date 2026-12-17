@@ -54,7 +54,7 @@ export default async function AccountPage() {
     <AppShell
       signedOut={!user}
       title="Account access."
-      description="Read, annotate and review your study material in one place."
+      description="Plan, focus, review and read in one personal study workspace."
       badge="Account"
     >
       <AccountAccess user={user}>

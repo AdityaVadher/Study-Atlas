@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import "./globals.css";
 import "@/components/study-canvas.css";
 import "@/components/folio-navigation.css";
+import "@/components/folio-planning.css";
 
 import { FocusSync } from "@/components/focus-sync";
 import { AppAnalytics } from "@/components/app-analytics";
@@ -83,7 +84,7 @@ export default async function RootLayout({
       className="h-full antialiased"
     >
       <body className="min-h-full flex flex-col">
-        <script nonce={nonce} dangerouslySetInnerHTML={{__html: "try{const d=document.documentElement.dataset;if(localStorage.getItem('study-atlas-theme')==='dark')d.theme='dark';if(localStorage.getItem('study-atlas-density')==='compact')d.density='compact';if(localStorage.getItem('study-atlas-mini')==='hidden')d.mini='hidden'}catch{}"}} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{__html: "try{const d=document.documentElement.dataset;if(localStorage.getItem('study-atlas-theme')==='dark')d.theme='dark';if(localStorage.getItem('study-atlas-paper')==='plain')d.paper='plain';if(localStorage.getItem('study-atlas-density')==='compact')d.density='compact';if(localStorage.getItem('study-atlas-mini')==='hidden')d.mini='hidden'}catch{}"}} />
         <script
           type="application/ld+json"
           nonce={nonce}

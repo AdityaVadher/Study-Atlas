@@ -153,12 +153,12 @@ test("Course Track opens a specific unchecked step without marking it; plan rema
   await page.goto("/course-track");
   await page.getByRole("button", {name:"Necessary only"}).click();
   await expect(page.getByRole("heading", {name:"Leases",level:2})).toBeVisible();
-  await page.getByRole("button", {name:"Go to Rev 1"}).click();
+  await page.getByRole("button", {name:"Start revision 1"}).click();
   await expect(page.getByRole("button", {name:"Rev 1 · Leases",pressed:false})).toBeFocused();
   await expect(page.getByLabel("Chapter name")).toBeVisible();
   await expect(page.getByRole("button", {name:"Lecture · Leases",pressed:true})).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
-  await page.goto("/onboarding");
+  await page.goto("/onboarding", { waitUntil: "networkidle" });
   await page.getByLabel("Target exam date").fill(studyDate(30));
   await page.getByRole("button", {name:"Sun", exact:true}).click();
   await expect(page.getByText("Revise today: Financial Reporting")).toBeVisible();

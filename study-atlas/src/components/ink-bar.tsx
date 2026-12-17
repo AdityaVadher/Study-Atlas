@@ -129,6 +129,7 @@ export function InkBar({
   return (
     <div
       ref={root}
+      data-ink-bar
       className="relative w-full border-t border-[var(--border-soft)] pt-1"
     >
       <div className="flex flex-wrap justify-center gap-y-1 sm:gap-x-3 items-center">
@@ -158,7 +159,7 @@ export function InkBar({
               type="button"
               className={
                 keyClass +
-                " aria-pressed:bg-sky-500/15 aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-sky-500/30"
+                " aria-pressed:bg-[var(--highlight-bg)] aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-[var(--border-soft)]"
               }
               aria-pressed={t === tool}
               aria-label={t}
@@ -251,7 +252,7 @@ export function InkBar({
             ))}
             <button type="button" aria-label="Ink options" title="Shapes, favourites and input"
               aria-expanded={panel === "options"} disabled={drawing}
-              className={keyClass + (pen && shape !== "Freehand" ? " bg-sky-500/15 text-sky-600" : "")}
+              className={keyClass + (pen && shape !== "Freehand" ? " bg-[var(--highlight-bg)] text-[var(--highlight)]" : "")}
               onClick={() => setPanel(panel === "options" ? null : "options")}>
               <Options size={20}/>
             </button>
@@ -262,6 +263,7 @@ export function InkBar({
         <div
           role="group"
           aria-label="Edit preset"
+          data-ink-panel
           className="absolute top-full z-20 left-1/2 -translate-x-1/2 mt-2 w-full max-w-xs rounded-2xl border border-[var(--border-soft)] bg-[var(--panel-strong)] shadow-xl backdrop-blur-xl p-3 grid gap-2 max-h-[45dvh] overflow-auto"
         >
           <div className="flex items-center justify-between text-sm font-semibold">
@@ -332,7 +334,7 @@ export function InkBar({
               <div className="flex items-center gap-3">
                 <input
                   type="range"
-                  className="min-w-0 flex-1 h-11 accent-sky-600"
+                  className="min-w-0 flex-1 h-11 accent-[var(--highlight)]"
                   aria-label="Stroke thickness"
                   min={pen ? 0.5 : 4}
                   max={pen ? 10 : 48}

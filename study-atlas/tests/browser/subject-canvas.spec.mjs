@@ -51,7 +51,7 @@ test("Flashcards opens neutral, then subject art and the real queue change toget
   await page.goto("/study/flashcards");
   await expect(canvas(page)).toHaveAttribute("data-subject", "all");
   await expect(subjectRack(page).getByRole("button", { pressed: true })).toHaveCount(0);
-  await expectViewportPaper(page, "rgb(248, 248, 247)");
+  await expectViewportPaper(page, "rgb(238, 240, 250)");
   await capture(page, "01-flashcards-neutral");
   await subject(page, "FR").click();
   await expectViewportPaper(page, "rgb(204, 221, 255)");
@@ -63,7 +63,7 @@ test("Flashcards opens neutral, then subject art and the real queue change toget
   await expect(page.locator("#study-question")).toContainText("test of controls");
   await clear(page).click();
   await expect(canvas(page)).toHaveAttribute("data-subject", "all");
-  await expectViewportPaper(page, "rgb(248, 248, 247)");
+  await expectViewportPaper(page, "rgb(238, 240, 250)");
 });
 
 test("Notes uses actual material/folder labels; untagged notes stay visible in All", async ({ page }) => {
