@@ -11,4 +11,6 @@ Gaps: Audit icon still matches search; typography scale, Settings sections and N
 
 CA Final data (17 Dec, live DB): approved reset deleted 41 load-test accounts, the sample course and all study data of the 4 real accounts (logins kept). Backup: ~/Documents/Codex/Study-Atlas-backups/. Imported with `scripts/import-ca-final.mjs`: published course `ca-final`, 6 papers, 1,675 cards, 76 ICAI PDFs as published reader documents linking 458 FR/Audit cards to cited pages, 3,513 questions/MCQs in new `exam_questions`/`exam_cases`. Questions page `/study/questions` is on branch `claude/project-thread-1usrfs`, not yet rendered in a browser. `scripts/host-chapter-modules.mjs` hosts 75 AFM/DT/IDT chapter PDFs (cached in ~/Claude/Audit Theory/icai-modules), each card linked to its chapter start. Every card except IBS (no study material) opens a source in-app.
 
-Next action — Merge the branch, deploy on Aditya's go, then sign in and click through Cards source links and Questions on phone and desktop.
+Live check 17 Dec (signed in): Questions, MCQ checking and card source links work; Cards now skips the 2 MB data cache (deck payload is 7 MB). Cards loads slowly because the whole deck goes to the browser.
+
+Next action — Ask Aditya which chapter panel he means; consider sending Cards a lighter payload.
