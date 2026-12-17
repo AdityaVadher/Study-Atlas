@@ -52,7 +52,8 @@
 }
 .questions-option input { margin-top: 4px; accent-color: var(--accent); }
 .questions-option:focus-within { outline: 2px solid var(--highlight); outline-offset: 2px; }
-.questions-letter { color: var(--muted); }
+.questions-letter { color: var(--muted); flex-shrink: 0; white-space: nowrap; }
+.questions-option-text { flex: 1; min-width: 0; }
 .questions-flag { margin-left: auto; font-size: 12px; font-weight: 600; white-space: nowrap; }
 .questions-option[data-state="correct"] { border-color: #2f7d4f; background: color-mix(in srgb, #2f7d4f 16%, transparent); }
 .questions-option[data-state="wrong"] { border-color: #b3402f; background: color-mix(in srgb, #b3402f 14%, transparent); }

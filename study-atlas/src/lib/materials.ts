@@ -978,7 +978,9 @@ export function getCachedLibraryPageDataForUser(userId: string): Promise<Library
 }
 
 export function getCachedFlashcardsPageDataForUser(userId: string): Promise<FlashcardsPageData> {
-  return cachedUserData(userId, "flashcards", () => getFlashcardsPageDataForUser(userId));
+  // Not cached: with the full CA Final deck this payload is several MB, above the data cache's
+  // 2 MB item limit, so a cached copy never refreshes and an old empty deck keeps being served.
+  return getFlashcardsPageDataForUser(userId);
 }
 
 export function getCachedNotesPageDataForUser(userId: string): Promise<NotesPageData> {

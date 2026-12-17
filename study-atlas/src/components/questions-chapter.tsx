@@ -74,7 +74,7 @@ function Mcq({ question }: { question: ExamQuestion }) {
                 onChange={() => setChosen(letter)}
               />
               <span className="questions-letter">({letter})</span>
-              <span>{text}</span>
+              <span className="questions-option-text">{text}</span>
               {isAccepted ? <span className="questions-flag">Correct</span> : null}
               {isWrongPick ? <span className="questions-flag">Your answer</span> : null}
             </label>
