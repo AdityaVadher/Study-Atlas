@@ -1,5 +1,6 @@
 import "server-only";
 
+import { ensureCourseTrackSeeded, seedCourseTrackFromCatalog, sortTrackSubjects } from "@/lib/course-track-seed";
 import { createSupabaseAdminClient } from "@/lib/supabase";
 import type { ChapterDifficulty, CourseChapterRecord, CourseSubjectRecord } from "@/lib/types";
 
@@ -82,12 +83,22 @@ export async function listSupabaseCourseSubjects(userId: string): Promise<Course
 
   const chapters = chapterRows.map(toChapterRecord);
 
-  return subjectRows.map((subject) => ({
+  return sortTrackSubjects(subjectRows).map((subject) => ({
     id: subject.id,
     name: subject.name,
     createdAt: subject.created_at,
     chapters: chapters.filter((chapter) => chapter.subjectId === subject.id),
   }));
+}
+
+/** First visit: create the CA Final papers and chapters once. True when rows were created. */
+export function ensureSupabaseCourseTrackSeeded(userId: string) {
+  return ensureCourseTrackSeeded(getCourseTrackClient(), userId);
+}
+
+/** The "Add the CA Final syllabus" button: adds any missing papers, never touches existing ones. */
+export function seedSupabaseCourseTrack(userId: string) {
+  return seedCourseTrackFromCatalog(getCourseTrackClient(), userId);
 }
 
 export async function insertSupabaseCourseSubject(userId: string, name: string): Promise<CourseSubjectRecord> {

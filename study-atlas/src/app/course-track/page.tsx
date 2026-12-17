@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 
 import { AppShell } from "@/components/app-shell";
 import { CourseTrackBoard } from "@/components/course-track-board";
@@ -25,11 +26,35 @@ export default async function CourseTrackPage() {
     redirect("/account");
   }
 
-  const { getCachedCourseTrackPageDataForUser } =
-    await import("@/lib/materials");
-  const data = await timed("page.courseTrack.totalData", () =>
-    getCachedCourseTrackPageDataForUser(user.id),
-  );
+  const {
+    ensureCourseTrackSeeded,
+    getCachedCourseTrackPageDataForUser,
+    getCourseTrackPageDataForUser,
+    invalidateUserDataCache,
+  } = await import("@/lib/materials");
+  // First visit creates the CA Final papers once. A failure must not hide the page.
+  const seeded = await ensureCourseTrackSeeded(user.id).catch((error) => {
+    console.error("Course Track seed failed", error);
+    return false;
+  });
+  if (seeded) {
+    // Revalidation is not allowed while rendering, so refresh other pages' cached
+    // copies once the response is out and read this page fresh.
+    after(() => {
+      try {
+        invalidateUserDataCache(user.id);
+      } catch (error) {
+        console.error("Course Track cache refresh failed", error);
+      }
+    });
+  }
+  let data = seeded
+    ? await getCourseTrackPageDataForUser(user.id)
+    : await timed("page.courseTrack.totalData", () => getCachedCourseTrackPageDataForUser(user.id));
+  // An empty cached copy may predate a seed made by another request.
+  if (!seeded && data.courseTrack.stats.subjects === 0) {
+    data = await getCourseTrackPageDataForUser(user.id);
+  }
 
   return (
     <AppShell

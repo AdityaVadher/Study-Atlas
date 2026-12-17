@@ -1,0 +1,49 @@
+/* Course Track: one collapsible row per paper. The tone follows the subject switcher's colours. */
+.track-subject {
+  --tone: var(--highlight);
+  border: 1px solid var(--border-soft);
+  border-left: 4px solid var(--tone);
+  border-radius: 0 12px 12px 0;
+  background: color-mix(in srgb, var(--tone) 8%, var(--panel-strong));
+  overflow: hidden;
+}
+.track-subject[data-subject-tone="chart-line-up"] { --tone: #e9a93a; }
+.track-subject[data-subject-tone="book-open"] { --tone: #5b86e0; }
+.track-subject[data-subject-tone="magnifying-glass"] { --tone: #a972d6; }
+.track-subject[data-subject-tone="scales"] { --tone: #5aa83a; }
+.track-subject[data-subject-tone="receipt"] { --tone: #e0705e; }
+.track-subject[data-subject-tone="briefcase"] { --tone: #d2b21f; }
+
+.track-summary {
+  display: grid;
+  grid-template-columns: minmax(8rem, 14rem) minmax(0, 1fr) minmax(7rem, 10rem) auto;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  min-height: 44px;
+  padding: 0.65rem 0.9rem;
+  cursor: pointer;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+.track-summary::-webkit-details-marker { display: none; }
+.track-summary:focus-visible { outline: 2px solid var(--tone); outline-offset: -2px; }
+.track-name { display: grid; min-width: 0; }
+.track-name strong { font-size: 1.05rem; }
+.track-name small { color: var(--muted); line-height: 1.25; }
+.track-stats { display: flex; flex-wrap: wrap; gap: 0.15rem 0.9rem; font-size: 0.8rem; color: var(--foreground-soft, var(--muted)); }
+.track-flagged { color: #c0392b; font-weight: 700; }
+.track-progress { display: grid; gap: 0.15rem; font-size: 0.75rem; text-align: right; }
+.track-progress progress { width: 100%; height: 0.55rem; }
+.track-progress progress::-webkit-progress-value { background: var(--tone); }
+.track-progress progress::-moz-progress-bar { background: var(--tone); }
+.track-chevron { transition: transform 0.15s; }
+.track-subject[open] > .track-summary .track-chevron { transform: rotate(180deg); }
+.track-subject > div { border-top: 1px solid var(--border-soft); }
+.track-empty { display: grid; gap: 0.75rem; justify-items: start; }
+
+@media (max-width: 720px) {
+  .track-summary { grid-template-columns: minmax(0, 1fr) auto; }
+  .track-stats, .track-progress { grid-column: 1 / -1; }
+  .track-progress { grid-template-columns: 1fr auto; align-items: center; text-align: left; gap: 0.5rem; }
+}
+@media (prefers-reduced-motion: reduce) { .track-chevron { transition: none; } }

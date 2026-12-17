@@ -20,6 +20,8 @@ import {
   deleteSupabaseCourseChapter,
   deleteSupabaseCourseChapters,
   deleteSupabaseCourseSubject,
+  ensureSupabaseCourseTrackSeeded,
+  seedSupabaseCourseTrack,
   insertSupabaseCourseChapter,
   insertSupabaseCourseSubject,
   listSupabaseCourseSubjects,
@@ -1067,6 +1069,18 @@ export async function getCourseTrackPageDataForUser(userId: string): Promise<Cou
   return {
     courseTrack: await timed("page.courseTrack.data", () => getCourseTrackDataForUser(userId)),
   };
+}
+
+/** True when this call created the account's first subjects. Does not touch caches: it runs during render. */
+export function ensureCourseTrackSeeded(userId: string) {
+  return timed("courseTrack.ensureSeeded", () => ensureSupabaseCourseTrackSeeded(userId));
+}
+
+/** Explicit seed from the empty state. Call from a route handler: it invalidates the cache. */
+export async function seedCourseTrackFromCatalog(userId: string) {
+  const result = await seedSupabaseCourseTrack(userId);
+  invalidateUserDataCache(userId);
+  return result;
 }
 
 export async function createCourseSubject(userId: string, input: { name: string }) {

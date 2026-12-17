@@ -18,3 +18,5 @@ Notes home (17 Dec, unreleased, branch claude/project-thread-1usrfs): published 
 Question papers: `scripts/host-question-papers.mjs` hosted 140 papers (8 reused); all 3,513 questions open in the reader, 1,719 at their exact page. Notes files 291 course PDFs in collapsible per-paper branches. Subject switcher defaults to all six papers when no plan exists.
 
 Next action — Aditya to review Notes, Questions and Cards on his tablet.
+
+Course Track (17 Dec, unreleased, branch claude/project-thread-1usrfs): first visit seeds the six CA Final papers and 119 chapters per account once; empty state has an Add the CA Final syllabus button; paper rows show lectures, R1-R3, difficult flags. Seed checked live with a throwaway account (concurrent calls, no duplicates), UI with a fixture. Study time per paper not shown: focus sessions store no subject.

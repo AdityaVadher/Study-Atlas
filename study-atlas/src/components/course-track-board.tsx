@@ -1,10 +1,13 @@
 "use client";
 
-import { BookOpenCheck, Check, ChevronDown, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { Check, ChevronDown, Flag, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
+import { summarizeSubject } from "@/lib/course-track-summary";
+import { studySubjectOptions } from "@/lib/study-subjects";
 import type { CourseChapterRecord, CourseTrackData } from "@/lib/types";
+import "./course-track.css";
 
 const stepKeys = ["lectureDone", "revision1Done", "revision2Done", "revision3Done"] as const;
 const stepLabels = ["Lecture", "Rev 1", "Rev 2", "Rev 3"] as const;
@@ -39,42 +42,6 @@ function priorityClass(priority: CourseChapterRecord["priorityLabel"]) {
 function chapterCompletion(chapter: CourseChapterRecord) {
   const done = stepKeys.filter((key) => chapter[key]).length;
   return Math.round((done / stepKeys.length) * 100);
-}
-
-function subjectCompletion(chapters: CourseChapterRecord[]) {
-  if (chapters.length === 0) {
-    return 0;
-  }
-
-  const doneSteps = chapters.reduce(
-    (total, chapter) => total + stepKeys.filter((key) => chapter[key]).length,
-    0,
-  );
-
-  return Math.round((doneSteps / (chapters.length * stepKeys.length)) * 100);
-}
-
-function subjectLectureCompletion(chapters: CourseChapterRecord[]) {
-  if (chapters.length === 0) {
-    return 0;
-  }
-
-  const done = chapters.filter((chapter) => chapter.lectureDone).length;
-  return Math.round((done / chapters.length) * 100);
-}
-
-function subjectRevisionCompletion(chapters: CourseChapterRecord[]) {
-  if (chapters.length === 0) {
-    return 0;
-  }
-
-  const done = chapters.reduce(
-    (total, chapter) =>
-      total + Number(chapter.revision1Done) + Number(chapter.revision2Done) + Number(chapter.revision3Done),
-    0,
-  );
-
-  return Math.round((done / (chapters.length * 3)) * 100);
 }
 
 export function CourseTrackBoard({ data }: { data: CourseTrackData }) {
@@ -113,6 +80,10 @@ export function CourseTrackBoard({ data }: { data: CourseTrackData }) {
       }),
       () => setSubjectName(current => current === subjectName ? "" : current),
     );
+  }
+
+  function addSyllabus() {
+    refreshAfter(fetch("/api/course-track/seed", { method: "POST" }));
   }
 
   function addChapter(subjectId: string) {
@@ -233,9 +204,22 @@ export function CourseTrackBoard({ data }: { data: CourseTrackData }) {
         <small>Lectures {data.stats.lecturePercent}% · Revisions {data.stats.revisionPercent}% across 3 rounds</small>
       </section>}
 
-      <details className="surface" open={!data.subjects.length}>
+      {!data.subjects.length && (
+        <section className="surface track-empty">
+          <h2>Track the whole course here</h2>
+          <p className="subtle">
+            Add the six CA Final papers with every chapter, then tick lectures and three revisions, and flag the chapters that need more work.
+            Or start with a subject of your own below.
+          </p>
+          <button type="button" className="action" onClick={addSyllabus} disabled={isPending}>
+            Add the CA Final syllabus
+          </button>
+        </section>
+      )}
+
+      <details className="surface" open={false}>
         <summary className="min-h-11 cursor-pointer font-semibold">
-          {data.subjects.length ? "New subject" : "Add your first subject"}
+          {data.subjects.length ? "New subject" : "Add a subject of your own"}
         </summary>
         <p className="subtle">Track one lecture and three revisions per chapter. Your study plan schedules subjects separately.</p>
         <div className="mt-3 flex flex-wrap items-end gap-3">
@@ -265,9 +249,8 @@ export function CourseTrackBoard({ data }: { data: CourseTrackData }) {
 
       <section className="grid gap-4">
         {data.subjects.map((subject) => {
-          const progress = subjectCompletion(subject.chapters);
-          const lectureProgress = subjectLectureCompletion(subject.chapters);
-          const revisionProgress = subjectRevisionCompletion(subject.chapters);
+          const summary = summarizeSubject(subject.chapters);
+          const paper = studySubjectOptions([subject.name])[0];
           const subjectChapterIds = subject.chapters.map((chapter) => chapter.id);
           const selectedSubjectChapterIds = subjectChapterIds.filter((id) =>
             selectedChapterIds.includes(id),
@@ -282,55 +265,25 @@ export function CourseTrackBoard({ data }: { data: CourseTrackData }) {
                 const open = event.currentTarget.open;
                 setExpanded(current => ({ ...current, [subject.id]: open }));
               }}
-              className="group overflow-hidden rounded-xl border border-[var(--border-soft)] bg-[var(--panel-strong)]"
+              className="track-subject"
+              data-subject-tone={paper?.icon}
             >
-              <summary className="cursor-pointer list-none p-3">
-                <div className="flex flex-wrap items-center justify-between gap-4">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <div className="rounded-xl bg-[color:var(--accent-soft)] p-3 text-[color:var(--accent)]">
-                      <BookOpenCheck className="h-5 w-5" />
-                    </div>
-                    <div className="min-w-0">
-                      <h3 className="text-xl font-semibold">{subject.name}</h3>
-                      <p className="text-sm text-[color:var(--muted)]">
-                        {subject.chapters.length ? `${subject.chapters.length} chapter${subject.chapters.length === 1 ? "" : "s"} · ${progress}% overall` : "Add your first chapter"}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-2">
-                    <div className="inline-flex items-center gap-2 rounded-full border border-[color:var(--border-soft)] bg-[color:var(--panel)] px-3 py-2 text-xs font-semibold text-[color:var(--foreground-soft)]">
-                      <span className="hidden group-open:inline">Hide chapters</span>
-                      <span className="group-open:hidden">Show chapters</span>
-                      <ChevronDown className="h-4 w-4 transition group-open:rotate-180" />
-                    </div>
-                  </div>
-                </div>
-                <div className="mt-4 hidden gap-2 sm:grid-cols-2 group-open:grid">
-                  <div>
-                    <div className="mb-1 flex items-center justify-between text-[0.68rem] font-bold uppercase tracking-[0.16em] text-[color:var(--muted)]">
-                      <span>Lectures</span>
-                      <span>{lectureProgress}%</span>
-                    </div>
-                    <div className="h-3 overflow-hidden rounded-full bg-[color:var(--panel)]">
-                      <div
-                        className="h-full rounded-full bg-[color:var(--accent)] transition-[width]"
-                        style={{ width: `${lectureProgress}%` }}
-                      />
-                    </div>
-                  </div>
-                  <div>
-                    <div className="mb-1 flex items-center justify-between text-[0.68rem] font-bold uppercase tracking-[0.16em] text-[color:var(--muted)]">
-                      <span>Revisions</span>
-                      <span>{revisionProgress}%</span>
-                    </div>
-                    <div className="h-3 overflow-hidden rounded-full bg-[color:var(--panel)]">
-                      <div
-                        className="h-full rounded-full bg-[color:var(--heat-3)] transition-[width]"
-                        style={{ width: `${revisionProgress}%` }}
-                      />
-                    </div>
-                  </div>
-                </div>
+              <summary className="track-summary">
+                <span className="track-name">
+                  <strong>{paper && !paper.key.startsWith("custom:") ? paper.code : subject.name}</strong>
+                  {paper && !paper.key.startsWith("custom:") && <small>{subject.name}</small>}
+                </span>
+                <span className="track-stats" aria-label={`${subject.name} summary`}>
+                  <span>{summary.chapters} chapter{summary.chapters === 1 ? "" : "s"}</span>
+                  <span>Lectures {summary.lectures}/{summary.chapters}</span>
+                  <span>Revisions R1 {summary.revisions[0]} · R2 {summary.revisions[1]} · R3 {summary.revisions[2]}</span>
+                  <span className={summary.difficult ? "track-flagged" : undefined}>{summary.difficult} difficult</span>
+                </span>
+                <span className="track-progress">
+                  <progress aria-label={`${subject.name} progress`} value={summary.percent} max={100} />
+                  <span>{summary.percent}%</span>
+                </span>
+                <ChevronDown className="track-chevron" size={18} aria-hidden />
               </summary>
 
               <div className="border-t border-[color:var(--border-soft)] p-5 pt-4">
@@ -434,6 +387,18 @@ export function CourseTrackBoard({ data }: { data: CourseTrackData }) {
                           </div>
                         </div>
                         <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            aria-pressed={chapter.difficulty === "difficult"}
+                            aria-label={`Needs better understanding · ${chapter.title}`}
+                            title="Flag as difficult: needs better understanding"
+                            disabled={isPending}
+                            onClick={() => updateDifficulty(chapter, chapter.difficulty === "difficult" ? "medium" : "difficult")}
+                            className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold transition ${chapter.difficulty === "difficult" ? "border-rose-400/60 bg-rose-400/20 text-rose-700 dark:text-rose-200" : "border-[color:var(--border-soft)] bg-[color:var(--panel)] text-[color:var(--muted)]"}`}
+                          >
+                            <Flag className="h-3.5 w-3.5" aria-hidden />
+                            Needs work
+                          </button>
                           <select
                             disabled={isPending}
                             value={chapter.difficulty}
