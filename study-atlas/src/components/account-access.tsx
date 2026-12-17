@@ -16,12 +16,7 @@ import { trackStudyAtlasEvent } from "@/lib/client-analytics";
 import type { AccountUser } from "@/lib/types";
 
 type AuthMode = "sign-in" | "register" | "reset";
-type PendingRegistration = {
-  name: string;
-  email: string;
-  password: string;
-  expiresAt: string;
-};
+type PendingRegistration = { email: string };
 type PendingPasswordReset = {
   email: string;
   expiresAt: string;
@@ -53,7 +48,11 @@ function readRecentAccounts() {
 export function AccountAccess({
   user,
   children,
+  google = false,
+  googleRetry = false,
 }: {
+  google?: boolean;
+  googleRetry?: boolean;
   user: AccountUser | null;
   children?: React.ReactNode;
 }) {
@@ -61,7 +60,7 @@ export function AccountAccess({
   const [mode, setMode] = useState<AuthMode>("sign-in");
   const [pendingRegistration, setPendingRegistration] = useState<PendingRegistration | null>(null);
   const [pendingPasswordReset, setPendingPasswordReset] = useState<PendingPasswordReset | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(googleRetry ? "Google sign-in didn’t finish. Try again or use email." : null);
   const [recentAccounts, setRecentAccounts] = useState<string[]>([]);
   const [prefillEmail, setPrefillEmail] = useState("");
   const [switchEmail, setSwitchEmail] = useState("");
@@ -98,15 +97,22 @@ export function AccountAccess({
     }
   }, [user?.email]);
 
-  function submit(endpoint: string, body: Record<string, string>, onSuccess?: (payload: Record<string, unknown>) => void) {
+  function submit(endpoint: string, body: Record<string, string | boolean>, onSuccess?: (payload: Record<string, unknown>) => void) {
     setMessage(null);
     startTransition(async () => {
-      const response = await fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      const payload = (await response.json()) as Record<string, unknown> & { error?: string };
+      let response: Response;
+      let payload: Record<string, unknown> & { error?: string };
+      try {
+        response = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        payload = await response.json();
+      } catch {
+        setMessage("We couldn’t reach Study Atlas. Check your connection and try again.");
+        return;
+      }
 
       if (!response.ok) {
         trackStudyAtlasEvent("auth_action_failed", { endpoint });
@@ -137,19 +143,17 @@ export function AccountAccess({
 
   function handleRegister(formData: FormData) {
     const next = {
-      name: fieldValue(formData, "name"),
       email: fieldValue(formData, "email"),
       password: fieldValue(formData, "password"),
     };
 
     submit("/api/auth/register", next, (payload) => {
-      const verification = payload.verification as { expiresAt?: string; delivery?: string } | undefined;
-      setPendingRegistration({ ...next, expiresAt: verification?.expiresAt ?? "" });
-      setMessage(
-        verification?.delivery === "development-log"
-          ? "Verification code generated. In development, check the terminal for the OTP."
-          : "Verification code sent. Enter it below to finish creating your account.",
-      );
+      if ((payload.verification as { signedIn?: boolean })?.signedIn) {
+        rememberRecentAccount(next.email);
+        router.replace("/welcome");
+        return;
+      }
+      setPendingRegistration({ email: next.email });
     });
   }
 
@@ -157,12 +161,10 @@ export function AccountAccess({
     if (!pendingRegistration) return;
     submit("/api/auth/verify-registration", {
       email: pendingRegistration.email,
-      password: pendingRegistration.password,
       otp: fieldValue(formData, "otp"),
     }, () => {
       rememberRecentAccount(pendingRegistration.email);
-      router.replace("/onboarding");
-      router.refresh();
+      router.replace("/welcome");
     });
   }
 
@@ -506,24 +508,31 @@ export function AccountAccess({
         {pendingRegistration ? (
           <form action={handleVerifyOtp} className="mt-5 grid gap-3">
             <p className="text-sm leading-6 text-[color:var(--muted)]">
-              Enter the 6-digit code sent to {pendingRegistration.email}. The account is created only after this step.
+              Enter the code sent to {pendingRegistration.email}.
             </p>
             <input
               name="otp"
               required
               inputMode="numeric"
-              pattern="[0-9]{6}"
-              maxLength={6}
-              placeholder="6-digit OTP"
+              autoComplete="one-time-code"
+              aria-label="Email code"
+              pattern="[0-9]{6,10}"
+              maxLength={10}
+              placeholder="Email code"
               className="rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] px-4 py-3 text-sm outline-none focus:border-[color:var(--accent)]"
             />
             {message ? (
-              <p className="rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] px-4 py-3 text-sm font-semibold text-[color:var(--foreground-soft)]">
+              <p role="status" className="text-sm font-semibold text-[color:var(--foreground-soft)]">
                 {message}
               </p>
             ) : null}
-            <button type="submit" disabled={isPending} className="rounded-xl bg-[color:var(--accent)] px-4 py-3 text-sm font-semibold text-white disabled:opacity-60">
+            <button type="submit" disabled={isPending} className="action disabled:opacity-60">
               {isPending ? "Verifying..." : "Verify and create account"}
+            </button>
+            <button type="button" className="account-link min-h-11" disabled={isPending}
+              onClick={() => submit("/api/auth/register", {email: pendingRegistration.email, resend: true},
+                () => setMessage("Check your inbox for a fresh code."))}>
+              Resend code
             </button>
             <button
               type="button"
@@ -539,24 +548,26 @@ export function AccountAccess({
         ) : pendingPasswordReset ? (
           <form action={handlePasswordResetConfirm} className="mt-5 grid gap-3">
             <p className="text-sm leading-6 text-[color:var(--muted)]">
-              Enter the 6-digit code sent to {pendingPasswordReset.email}, then choose a new password.
+              Enter the code sent to {pendingPasswordReset.email}, then choose a new password.
             </p>
             <input
               name="otp"
               required
               inputMode="numeric"
-              pattern="[0-9]{6}"
-              maxLength={6}
-              placeholder="6-digit reset code"
+              autoComplete="one-time-code"
+              aria-label="Email code"
+              pattern="[0-9]{6,10}"
+              maxLength={10}
+              placeholder="Reset code"
               className="rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] px-4 py-3 text-sm outline-none focus:border-[color:var(--accent)]"
             />
             <input name="password" type="password" required minLength={8} placeholder="New password" className="rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] px-4 py-3 text-sm outline-none focus:border-[color:var(--accent)]" />
             {message ? (
-              <p className="rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] px-4 py-3 text-sm font-semibold text-[color:var(--foreground-soft)]">
+              <p role="status" className="text-sm font-semibold text-[color:var(--foreground-soft)]">
                 {message}
               </p>
             ) : null}
-            <button type="submit" disabled={isPending} className="rounded-xl bg-[color:var(--accent)] px-4 py-3 text-sm font-semibold text-white disabled:opacity-60">
+            <button type="submit" disabled={isPending} className="action disabled:opacity-60">
               {isPending ? "Resetting..." : "Reset password"}
             </button>
             <button
@@ -573,8 +584,13 @@ export function AccountAccess({
           </form>
         ) : (
           <form action={mode === "sign-in" ? handleSignIn : mode === "reset" ? handlePasswordResetRequest : handleRegister} className="mt-5 grid gap-4">
-            {mode === "register" && (
-              <label>Name<input name="name" autoComplete="name" required minLength={2} /></label>
+            {google && mode !== "reset" && (
+              <>
+                <button type="button" disabled={isPending} className="tool flex min-h-12 justify-center gap-2 rounded-full" onClick={()=>window.location.assign("/api/auth/google/start")}>
+                  <span aria-hidden="true" className="text-lg font-bold">G</span> Continue with Google
+                </button>
+                <span className="text-center text-sm text-[var(--muted)]">or use email</span>
+              </>
             )}
             <label>
               Email

@@ -20,6 +20,8 @@ export default defineConfig({
     url: baseURL + "/account",
     reuseExistingServer: false,
     env: {
+      NEXT_PUBLIC_SITE_URL: baseURL,
+      GOOGLE_SIGN_IN_ENABLED: "true",
       NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:3277",
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "local-fixture-public-key",
       SUPABASE_SERVICE_ROLE_KEY: "local-fixture-service-key",

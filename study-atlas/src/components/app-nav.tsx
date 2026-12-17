@@ -183,7 +183,7 @@ export function AppTabBar() {
   }, [open]);
 
   function link({ id, href, label, icon: Icon }: NavItem, extra = false) {
-    return <Link key={id} href={href} title={id === "home" ? "Today’s study plan" : label}
+    return <Link key={id} data-page={id} href={href} title={id === "home" ? "Today’s study plan" : label}
       aria-current={active?.id === id ? "page" : undefined}
       className="no-control-motion"
       onClick={() => {

@@ -47,3 +47,26 @@ Then go to `Authentication` -> `Users` and confirm new signup users have UUID id
 ## Current implementation
 
 The app now reads and writes user-owned study data through Supabase only. The old local database fallback has been removed from the app runtime.
+
+## First sign-in and the welcome tour
+
+Use a separate staging project and a disposable inbox to check delivery before rollout.
+Set the public project URL, publishable key, server-only service key and canonical
+`NEXT_PUBLIC_SITE_URL` (including scheme and port). Turn on email signups and confirmation.
+Include `{{ .Token }}` in both the confirmation and recovery [email templates](https://supabase.com/docs/guides/auth/auth-email-templates).
+Check that a new account receives a code, wrong and reused codes fail, resend works,
+reset invalidates the old password and a subsequent login reaches Today.
+
+Google login is independent of Google Drive. Configure a web OAuth client following
+[Supabase’s Google guide](https://supabase.com/docs/guides/auth/social-sign-in/auth-google).
+In Google, authorize the app origin and the callback supplied by Supabase
+(`https://<project-ref>.supabase.co/auth/v1/callback`). Set the Google client ID and secret
+in Supabase Auth and enable the provider. Allow the exact app URL
+`<NEXT_PUBLIC_SITE_URL>/api/auth/google/callback` in Supabase redirect URLs.
+Then set `GOOGLE_SIGN_IN_ENABLED=true` server-side and restart. Use the configured origin
+throughout. Check cancellation, first sign-in, returning sign-in, and the same verified
+email across both providers. Confirm saved settings and notes still belong to the same user.
+Disable the flag to hide the button and close both routes.
+
+`npm run test:local -- welcome.spec` exercises the app with a loopback provider.
+The dummy code is 123456. These tests neither deliver mail nor visit Google.

@@ -1,3 +1,4 @@
+import { FirstTour } from "@/components/first-tour";
 import { addDays, format, subDays } from "date-fns";
 import { ArrowRight, NotebookTabs, Layers, Star, Timer } from "lucide-react";
 import Link from "next/link";
@@ -24,7 +25,7 @@ export const metadata = {
   robots: { index: false, follow: false },
 };
 
-export default async function Home() {
+export default async function Home({searchParams}: {searchParams: Promise<{tour?: string}>}) {
   const user = await getCurrentAccountUser();
   if (!user) redirect("/account");
   const date = studyDate();
@@ -65,6 +66,7 @@ export default async function Home() {
   });
   return (
     <AppShell title="Today" description="Today’s study plan">
+      {(await searchParams).tour === "1" && <FirstTour />}
       <div className="study-home folio-today">
         <header className="page-heading">
           <h1 className="headline">
