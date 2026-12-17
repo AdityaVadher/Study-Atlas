@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Undo2, Redo2, Repeat2, Lasso, SlidersHorizontal, RectangleHorizontal, Circle, Minus, Pencil, Star, Hand, Eraser, Check, X } from "lucide-react";
+import { Undo2, Redo2, Repeat2, Lasso, SlidersHorizontal, RectangleHorizontal, Circle, Minus, Pencil, Star, Hand, Eraser, Check, X, Crop } from "lucide-react";
 import {
   defaults,
   selectedInk,
@@ -12,7 +12,7 @@ import {
 } from "@/lib/ink-tools";
 import type { Stroke } from "@/lib/reader-types";
 
-export type Tool = Stroke["tool"] | "Lasso" | "Scroll" | "Eraser";
+export type Tool = Stroke["tool"] | "Lasso" | "Clip" | "Scroll" | "Eraser";
 const palette = [
   "#19212e",
   "#526174",
@@ -66,6 +66,7 @@ export function InkBar({
   setEraserMode,
   shape, setShape,
   selectionControls,
+  clipControls,
   cyclePen,
   undo,
   redo,
@@ -80,6 +81,8 @@ export function InkBar({
   shape: Shape;
   setShape: (s: Shape) => void;
   selectionControls: React.ReactNode;
+  /** Rectangle clipping is offered only where a side note can receive clips. */
+  clipControls?: React.ReactNode;
   cyclePen?: () => void;
   undo?: () => void;
   redo?: () => void;
@@ -153,7 +156,9 @@ export function InkBar({
             <Redo2 size={20} />
           </button>
           <span className="hidden sm:block h-6 border-l border-current/15 mx-2" />
-          {(["Scroll", "Pen", "Highlight", "Eraser", "Lasso"] as const).map((t) => (
+          {(clipControls === undefined
+            ? (["Scroll", "Pen", "Highlight", "Eraser", "Lasso"] as const)
+            : (["Scroll", "Pen", "Highlight", "Eraser", "Lasso", "Clip"] as const)).map((t) => (
             <button
               key={t}
               type="button"
@@ -164,13 +169,13 @@ export function InkBar({
               aria-pressed={t === tool}
               aria-label={t}
               disabled={drawing}
-              title={t}
+              title={t === "Clip" ? "Clip a rectangle into the side note" : t}
               onClick={() => {
                 setTool(t);
                 setPanel(null);
               }}
             >
-              {t === "Lasso" ? <Lasso size={22}/> : t === "Scroll" ? (
+              {t === "Lasso" ? <Lasso size={22}/> : t === "Clip" ? <Crop size={21}/> : t === "Scroll" ? (
                 <Hand size={22} />
               ) : t === "Eraser" ? (
                 <Eraser size={23} />
@@ -185,7 +190,7 @@ export function InkBar({
             <Repeat2 size={22} />
           </button>
         </div>
-        {tool === "Lasso" ? selectionControls : tool === "Eraser" ? (
+        {tool === "Lasso" ? selectionControls : tool === "Clip" ? clipControls : tool === "Eraser" ? (
           <div role="group" aria-label="Eraser mode" className="flex items-center gap-1 text-sm">
             {(["Stroke", "Precision"] as const).map((mode) => (
               <button key={mode} type="button" disabled={drawing}

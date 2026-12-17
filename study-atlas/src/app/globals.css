@@ -719,7 +719,7 @@ html[data-mini=hidden] [data-floating=true] {display:none}
 .note-tools > div > div:first-child { column-gap: 6px; }
 .note-tools > div > div:first-child > div:first-child { border-radius: 10px; background: var(--panel); }
 .note-tools > div > div:first-child button { border-radius: 9px; }
-.note-tools button[aria-pressed=true]:is([aria-label="Pen"],[aria-label="Highlight"],[aria-label="Scroll"],[aria-label="Lasso"],[aria-label="Eraser"]) {
+.note-tools button[aria-pressed=true]:is([aria-label="Pen"],[aria-label="Highlight"],[aria-label="Scroll"],[aria-label="Lasso"],[aria-label="Clip"],[aria-label="Eraser"]) {
   background: var(--note-tint);
   box-shadow: none;
 }

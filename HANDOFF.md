@@ -24,3 +24,5 @@ Course Track (17 Dec, unreleased, branch claude/project-thread-1usrfs): first vi
 Evidence: tsc, lint, 51 unit tests and build pass. Probe with a throwaway user (deleted) confirmed saves and reads fall back cleanly while the column is missing. Not rendered in a browser against live data.
 
 Next action — apply `supabase/migrations/202612170003_focus_session_subject.sql` to production before deploying, then check Course Track with a real session.
+
+Notes reader (17 Dec): View menu offers one page, two pages, vertical or horizontal scroll, and focus mode (Esc leaves). Note button opens a white side note (left/right, collapsible). Clip tool crops a rectangle; drag it into the note; clip and page link both ways. Side notes live in IndexedDB on the device only. Evidence: `tests/browser/reader-layouts.spec.mjs`, eraser/lasso/reader specs, 51 unit tests, lint, tsc. Gap: not tried with a real pen on iPad; side notes do not sync. Next action — Aditya to try clipping on his tablet.

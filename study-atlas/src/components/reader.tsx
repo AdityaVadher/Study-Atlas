@@ -1,6 +1,12 @@
 "use client";
 import "./reader-folio.css";
-import { CornerUpLeft as BackToOrigin, BookOpen, Pencil, ChevronLeft, ChevronRight } from "lucide-react";
+import { CornerUpLeft as BackToOrigin, BookOpen, Pencil, ChevronLeft, ChevronRight, NotebookPen, Link2, GripVertical } from "lucide-react";
+import { SideNote } from "./side-note";
+import { addClip, onClipsChanged, revealClip, type ClipRef, type NewClip } from "@/lib/side-note";
+import {
+  isLayout, flowOf, groupOf, groupsFor, rememberBitmap, cachedBitmap, rememberInk,
+  PagePreview, ViewMenu, cropClip, type ReaderLayout, type Rect,
+} from "./reader-flow";
 import { penButton } from "@/lib/pen-button";
 import { useInkNavigation } from "./use-ink-navigation";
 import { useLasso, pagePoint } from "./use-lasso";
@@ -18,7 +24,7 @@ import {
   type EraserMode,
 } from "@/lib/ink-tools";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useTransition, type RefObject } from "react";
 import type { PointerEvent } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { noteBackgrounds, type NoteBackground, type Stroke } from "@/lib/reader-types";
@@ -86,6 +92,75 @@ export function Reader({ owner, id, pages, start, question, top, fullHeight, han
     updateZoom(next);
     try { localStorage.setItem(zoomKey, String(next)); } catch { /* Not saved. */ }
   }
+  // Layout, focus and the side note belong to the full-height Notes editor only.
+  const layoutKey = "study-atlas:reader-layout:" + owner;
+  const [savedLayout, updateLayout] = useState<ReaderLayout>(() => {
+    try {
+      const saved = localStorage.getItem(layoutKey);
+      return isLayout(saved) ? saved : "page";
+    } catch { return "page"; }
+  });
+  const layout: ReaderLayout = fullHeight ? savedLayout : "page";
+  function setLayout(next: ReaderLayout) {
+    updateLayout(next);
+    try { localStorage.setItem(layoutKey, next); } catch { /* Not saved. */ }
+  }
+  const [aspects, setAspects] = useState<number[]>();
+  const memoryRef = useRef({ left: 0, top: 0, keep: false });
+  const busyRef = useRef(false);
+  const [focus, setFocus] = useState(false);
+  useEffect(() => {
+    if (!focus) return;
+    const root = document.documentElement;
+    root.dataset.readerFocus = "";
+    const leave = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !document.querySelector("dialog[open]")) setFocus(false);
+    };
+    window.addEventListener("keydown", leave);
+    return () => {
+      delete root.dataset.readerFocus;
+      window.removeEventListener("keydown", leave);
+    };
+  }, [focus]);
+  const noteKey = "study-atlas:side-note-view:" + owner;
+  const [note, updateNote] = useState<{ open: boolean; side: "left" | "right"; collapsed: boolean }>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(noteKey) ?? "null");
+      if (saved && typeof saved.open === "boolean")
+        return { open: saved.open, side: saved.side === "left" ? "left" : "right", collapsed: Boolean(saved.collapsed) };
+    } catch { /* Default below. */ }
+    return { open: false, side: "right", collapsed: false };
+  });
+  function setNote(next: typeof note) {
+    updateNote(next);
+    try { localStorage.setItem(noteKey, JSON.stringify(next)); } catch { /* Not saved. */ }
+  }
+  const [clips, setClips] = useState<ClipRef[]>([]);
+  useEffect(() => (fullHeight ? onClipsChanged(id, ({ clips }) => setClips(clips)) : undefined), [fullHeight, id]);
+  const [flash, setFlash] = useState<{ page: number; rect: Rect; key: number }>();
+  function openClip(target: number, rect: Rect) {
+    if (busyRef.current && target !== page) return;
+    setFlash({ page: target, rect, key: Date.now() });
+    if (target !== page) {
+      memoryRef.current.keep = false;
+      jumpTo(target);
+    }
+  }
+  function showLinkedNote(clip: string) {
+    setNote({ ...note, open: true, collapsed: false });
+    window.setTimeout(() => revealClip(id, clip), 80);
+  }
+  /** Returns whether the clip landed: dropped on the note, or added by button. */
+  function sendClip(clip: NewClip, at?: { x: number; y: number }) {
+    if (at) {
+      const target = document.elementFromPoint(at.x, at.y)?.closest("[data-side-note]");
+      if (!target) return false;
+    }
+    const expanded = note.open && !note.collapsed;
+    if (!expanded) setNote({ ...note, open: true, collapsed: false });
+    addClip(id, clip, expanded ? at?.y : undefined);
+    return true;
+  }
   useEffect(() => {
     if (handwritten) return;
     let stopped = false,
@@ -141,11 +216,24 @@ export function Reader({ owner, id, pages, start, question, top, fullHeight, han
     };
   }, [id, owner, pages, question, prefs, handwritten]);
   useEffect(() => {
+    if (!pdf || layout === "page") return;
+    let stopped = false;
+    (async () => {
+      const list: number[] = [];
+      for (let n = 1; n <= pages && !stopped; n++) {
+        const size = (await pdf.getPage(n)).getViewport({ scale: 1 });
+        list.push(size.width / size.height);
+      }
+      if (!stopped) setAspects(list);
+    })().catch(() => { /* First-page proportions stay in use. */ });
+    return () => { stopped = true; };
+  }, [pdf, pages, layout]);
+  useEffect(() => {
     const frame = requestAnimationFrame(() => updateStyles(loadTools(prefs)));
     return () => cancelAnimationFrame(frame);
   }, [prefs]);
   if (!pdf && !handwritten) return <p role="status">{error || "Opening PDF…"}</p>;
-  return (
+  const reader = (
     <Page
       key={page}
       {...{
@@ -168,12 +256,39 @@ export function Reader({ owner, id, pages, start, question, top, fullHeight, han
         setStyles,
         zoom,
         setZoom,
+        layout,
+        setLayout,
+        aspects,
+        memoryRef,
+        busyRef,
+        focus,
+        setFocus,
+        sendClip,
+        showLinkedNote,
       }}
+      noteOpen={note.open}
+      toggleNote={() => setNote({ ...note, open: !note.open, collapsed: false })}
+      clips={clips.filter((clip) => clip.page === page)}
+      flash={flash?.page === page ? flash : undefined}
       question={page === start ? question : undefined}
       top={top}
       fullHeight={fullHeight}
       initialBackground={initialBackground ?? "blank"}
     />
+  );
+  if (!fullHeight) return reader;
+  return (
+    <div className="reader-frame" data-focus={focus || undefined}>
+      {reader}
+      {/* Stays mounted while hidden so page links and drops keep working. */}
+      <div className="reader-note" hidden={!note.open} style={{ order: note.side === "left" ? -1 : 1 }}>
+        <SideNote owner={owner} docId={id} side={note.side} collapsed={note.collapsed}
+          onSide={(side) => setNote({ ...note, side })}
+          onCollapse={(collapsed) => setNote({ ...note, collapsed })}
+          onClose={() => setNote({ ...note, open: false })}
+          onOpenClip={openClip} />
+      </div>
+    </div>
   );
 }
 
@@ -197,6 +312,19 @@ function Page({
   setStyles,
   zoom,
   setZoom,
+  layout,
+  setLayout,
+  aspects,
+  memoryRef,
+  busyRef,
+  focus,
+  setFocus,
+  sendClip,
+  showLinkedNote,
+  noteOpen,
+  toggleNote,
+  clips,
+  flash,
   question,
   top,
   fullHeight,
@@ -221,6 +349,19 @@ function Page({
   setEraserMode: (mode: EraserMode) => void;
   zoom: number;
   setZoom: (n: number) => void;
+  layout: ReaderLayout;
+  setLayout: (layout: ReaderLayout) => void;
+  aspects?: number[];
+  memoryRef: RefObject<{ left: number; top: number; keep: boolean }>;
+  busyRef: RefObject<boolean>;
+  focus: boolean;
+  setFocus: (focus: boolean) => void;
+  sendClip: (clip: NewClip, at?: { x: number; y: number }) => boolean;
+  showLinkedNote: (clip: string) => void;
+  noteOpen: boolean;
+  toggleNote: () => void;
+  clips: ClipRef[];
+  flash?: { rect: Rect; key: number };
   question?: string;
   top?: number;
   fullHeight?: boolean;
@@ -327,6 +468,12 @@ function Page({
     let stopped = false;
     const output = canvas.current;
     async function load() {
+      const held = cachedBitmap(id + ":" + page);
+      if (held && output && pdf) {
+        output.width = held.width;
+        output.height = held.height;
+        output.getContext("2d")!.drawImage(held, 0, 0);
+      }
       const [sheet, data] = await Promise.all([
         pdf?.getPage(page),
         requestReader({ action: "load", id, page }, owner),
@@ -345,6 +492,7 @@ function Page({
         output.width = buffer.width;
         output.height = buffer.height;
         output.getContext("2d")!.drawImage(buffer, 0, 0);
+        rememberBitmap(id + ":" + page, buffer);
       }
       let draft: InkDraft | undefined;
       try {
@@ -489,6 +637,100 @@ function Page({
     [edit],
   );
   const lasso = useLasso(lines, record, drawing || !!conflict);
+  useEffect(() => rememberInk(id + ":" + page, lines), [id, page, lines]);
+  const unsaved = dirty || drawing || saving || Boolean(conflict);
+  const locked = unsaved || !ready;
+  useEffect(() => { busyRef.current = unsaved; }, [busyRef, unsaved]);
+  const flow = flowOf(layout);
+  const continuous = flow.scroll !== "page";
+  const aspect = (n: number) => aspects?.[n - 1] ?? aspects?.[0] ?? 1 / 1.414;
+  // Scrolling layouts: keep the view still when the editable page follows the scroll,
+  // and bring the page into view after a jump or a layout change.
+  useLayoutEffect(() => {
+    const view = viewportRef.current;
+    const slot = view?.querySelector<HTMLElement>("[data-active-page]");
+    if (!view || !slot || !continuous) return;
+    if (memoryRef.current.keep) view.scrollTo(memoryRef.current.left, memoryRef.current.top);
+    else {
+      const a = slot.getBoundingClientRect(), b = view.getBoundingClientRect();
+      if (flow.scroll === "horizontal") view.scrollBy(a.left - b.left - 16, 0);
+      else view.scrollBy(0, a.top - b.top - 16);
+    }
+    memoryRef.current.keep = false;
+  }, [continuous, flow.scroll, layout, memoryRef]);
+  const settle = useRef<number | undefined>(undefined);
+  const followView = useCallback(() => {
+    const view = viewportRef.current;
+    if (!view || !continuous || busyRef.current) return;
+    const b = view.getBoundingClientRect();
+    let best = page, most = 0, current = 0;
+    view.querySelectorAll<HTMLElement>("[data-page]").forEach((el) => {
+      const r = el.getBoundingClientRect();
+      const area = Math.max(0, Math.min(r.right, b.right) - Math.max(r.left, b.left)) *
+        Math.max(0, Math.min(r.bottom, b.bottom) - Math.max(r.top, b.top));
+      const n = Number(el.dataset.page);
+      if (n === page) current = area;
+      if (area > most) { most = area; best = n; }
+    });
+    if (best !== page && current < most - 1) {
+      memoryRef.current = { left: view.scrollLeft, top: view.scrollTop, keep: true };
+      setPage(best);
+    }
+  }, [continuous, busyRef, page, memoryRef, setPage]);
+  useEffect(() => {
+    if (locked || !continuous) return;
+    const timer = window.setTimeout(followView, 160);
+    return () => clearTimeout(timer);
+  }, [locked, continuous, followView]);
+  function trackScroll() {
+    const view = viewportRef.current;
+    if (!view || !continuous) return;
+    memoryRef.current.left = view.scrollLeft;
+    memoryRef.current.top = view.scrollTop;
+    clearTimeout(settle.current);
+    settle.current = window.setTimeout(followView, 140);
+  }
+  useEffect(() => () => clearTimeout(settle.current), []);
+  function activate(n: number) {
+    const view = viewportRef.current;
+    if (busyRef.current || !view) return;
+    memoryRef.current = { left: view.scrollLeft, top: view.scrollTop, keep: true };
+    setPage(n);
+  }
+  // Rectangle clips: drag a box, then drag the box into the side note.
+  const ink = useRef<SVGSVGElement>(null);
+  const clipping = useRef<{ pointer: number; origin: [number, number] } | null>(null);
+  const [clipBox, setClipBox] = useState<Rect | null>(null);
+  const [clip, setClip] = useState<NewClip | null>(null);
+  const ghost = useRef<{ pointer: number; image: HTMLImageElement } | null>(null);
+  const flashRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (ready && flash) flashRef.current?.scrollIntoView({ block: "center", inline: "center" });
+  }, [ready, flash]);
+  function box(a: [number, number], b: [number, number]): Rect {
+    return [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])];
+  }
+  async function takeClip(rect: Rect) {
+    if (!ink.current) return;
+    try {
+      const image = await cropClip(canvas.current, ink.current, rect);
+      if (mounted.current) setClip({ ...image, page, rect });
+    } catch {
+      if (mounted.current) setMessage("Could not clip this area.");
+    }
+  }
+  function dropClip(e: PointerEvent<HTMLDivElement>, end: boolean) {
+    const held = ghost.current;
+    if (!held || held.pointer !== e.pointerId) return;
+    held.image.style.translate = `${e.clientX + 10}px ${e.clientY + 10}px`;
+    if (!end) return;
+    held.image.remove();
+    ghost.current = null;
+    if (e.type === "pointerup" && clip && sendClip(clip, { x: e.clientX, y: e.clientY })) {
+      setClip(null);
+      setClipBox(null);
+    }
+  }
   const { select } = lasso;
   const restore = useCallback(
     (redo: boolean) => {
@@ -607,6 +849,11 @@ function Page({
   }
   function move(e: PointerEvent<SVGSVGElement>) {
     if (lasso.update(e)) return;
+    const cut = clipping.current;
+    if (cut) {
+      if (cut.pointer === e.pointerId) setClipBox(box(cut.origin, pagePoint(e)));
+      return;
+    }
     const erase = erasing.current;
     if (erase) {
       if (erase.pointer !== e.pointerId) return;
@@ -667,6 +914,8 @@ function Page({
     draft.current!.points.clear();
     setPreview(null);
     lasso.cancel();
+    clipping.current = null;
+    setClipBox(null);
     setDrawing(false);
   }
   function finish(e: PointerEvent<SVGSVGElement>) {
@@ -674,6 +923,19 @@ function Page({
     if (touchEdit.current === e.pointerId) touchEdit.current = null;
     barrelClick(e);
     if (lasso.update(e, true)) { setDrawing(false); return; }
+    const cut = clipping.current;
+    if (cut && cut.pointer === e.pointerId) {
+      clipping.current = null;
+      setDrawing(false);
+      const rect = box(cut.origin, pagePoint(e));
+      const { width, height } = e.currentTarget.getBoundingClientRect();
+      if (e.type !== "pointerup" || rect[2] * width < 12 || rect[3] * height < 12) setClipBox(null);
+      else {
+        setClipBox(rect);
+        void takeClip(rect);
+      }
+      return;
+    }
     if (pan.current?.pointer === e.pointerId) pan.current = null;
     const erase = erasing.current;
     if (erase && erase.pointer === e.pointerId) {
@@ -699,6 +961,193 @@ function Page({
     if (active.stroke.tool === "Pen" && shape === "Freehand" && styles.Pen.smoothing !== false)
       active.stroke.points = smoothInk(active.stroke.points);
     record([...latest.current, active.stroke]);
+  }
+  function surface(sized: boolean) {
+    return (
+      <>
+        {pdf
+          ? <canvas ref={canvas} className={sized ? "absolute inset-0 size-full" : "block w-full"} />
+          : <div className={sized ? "note-paper absolute inset-0" : "note-paper aspect-[1/1.414] w-full"} data-background={initialBackground} />
+        }
+        {question && (
+          <div
+            ref={marker}
+            className="pointer-events-none absolute w-full border-t-2 border-[var(--highlight)]"
+            style={{ top: top + "%" }}
+          >
+            <span className="bg-[var(--highlight)] text-[var(--on-action)] px-2 rounded-b">
+              {question}
+            </span>
+          </div>
+        )}
+        <svg
+          ref={ink}
+          viewBox="0 0 1000 1000"
+          preserveAspectRatio="none"
+          className="absolute inset-0 size-full"
+          fill="none"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          style={{ touchAction: tool === "Scroll" ? "auto" : "none" }}
+          onContextMenu={(event) => {
+            if ("pointerType" in event.nativeEvent && event.nativeEvent.pointerType === "pen") {
+              event.preventDefault();
+            }
+          }}
+          onPointerDown={(e) => {
+            const replacingTouch = e.pointerType === "pen" && touchEdit.current !== null;
+            navigation.pen(e);
+            if (e.pointerType === "pen") cancelTouch();
+            if (barrelClick(e)) return;
+            if (e.button !== 0 && e.button !== 5) return;
+            if (!ready || conflict || tool === "Scroll") return;
+            if (drawing && touchEdit.current === null && !replacingTouch) return;
+            const gesture = navigation.start(e);
+            if (gesture === "ignore") return;
+            if (gesture === "pinch") { cancelTouch(); return; }
+            if (writing.current || erasing.current || (drawing && !replacingTouch)) return;
+            if (e.pointerType === "touch" && (pdf || styles.Pen.penOnly)) {
+              if (!pan.current) {
+                e.currentTarget.setPointerCapture(e.pointerId);
+                pan.current = {
+                  pointer: e.pointerId,
+                  x: e.clientX,
+                  y: e.clientY,
+                };
+              }
+              return;
+            }
+            pan.current = null;
+            if (e.pointerType === "touch") touchEdit.current = e.pointerId;
+            if (tool === "Clip" && e.button !== 5) {
+              e.currentTarget.setPointerCapture(e.pointerId);
+              setDrawing(true);
+              setClip(null);
+              const origin = pagePoint(e);
+              clipping.current = { pointer: e.pointerId, origin };
+              setClipBox([origin[0], origin[1], 0, 0]);
+              return;
+            }
+            if (tool === "Lasso" && e.button !== 5) {
+              e.currentTarget.setPointerCapture(e.pointerId);
+              setDrawing(true);
+              lasso.begin(e);
+              return;
+            }
+            select([]);
+            if (tool === "Eraser" || e.button === 5) {
+              const rect = e.currentTarget.getBoundingClientRect();
+              const point: [number, number] = [e.clientX - rect.left, e.clientY - rect.top];
+              let value = latest.current;
+              if (eraserMode === "Stroke") {
+                const index = hitStroke(value, ...point, rect.width, rect.height);
+                if (index >= 0) value = value.filter((_, i) => i !== index);
+              } else {
+                value = eraseSweep(value, point, point, rect.width, rect.height, eraserMode);
+              }
+              e.currentTarget.setPointerCapture(e.pointerId);
+              erasing.current = { pointer: e.pointerId, last: point, value };
+              setDrawing(true);
+              setPreview(value);
+              return;
+            }
+            if (!brush) return;
+            e.currentTarget.setPointerCapture(e.pointerId);
+            setDrawing(true);
+            writing.current = {
+              origin: pagePoint(e), pressure: 0, samples: 0,
+              pointer: e.pointerId,
+              stroke: { tool: brush, ...selectedInk(styles[brush]), points: [] },
+            };
+            move(e);
+          }}
+          onPointerMove={(e) => {
+            navigation.pen(e);
+            if (e.pointerType === "pen" && (touchEdit.current !== null || pan.current)) cancelTouch();
+            if (navigation.move(e)) return;
+            barrelClick(e);
+            move(e);
+          }}
+          onPointerLeave={barrelClick}
+          onPointerUp={finish}
+          onPointerCancel={finish}
+          onLostPointerCapture={finish}
+        >
+          {(lasso.preview ?? preview ?? lines).map((line, i) => (
+            <polyline
+              key={i}
+              {...paint(line)}
+              points={line.points
+                .map(([x, y]) => x * 1000 + "," + y * 1000)
+                .join(" ")}
+            />
+          ))}
+          {tool === "Lasso" && lasso.overlay}
+          {tool === "Clip" && clipBox && (
+            <rect data-overlay x={clipBox[0] * 1000} y={clipBox[1] * 1000} width={clipBox[2] * 1000} height={clipBox[3] * 1000}
+              stroke="#2384ec" strokeWidth={2} strokeDasharray="6 4" fill="#2384ec" fillOpacity={0.08}
+              vectorEffect="non-scaling-stroke" pointerEvents="none" />
+          )}
+          <polyline
+            ref={draft}
+            {...paint({
+              tool: brush ?? "Pen",
+              ...selectedInk(styles[brush ?? "Pen"]),
+            })}
+          />
+        </svg>
+        {clips.map((link) => (
+          <div key={link.id} className="reader-link" style={{
+            left: link.rect[0] * 100 + "%", top: link.rect[1] * 100 + "%",
+            width: link.rect[2] * 100 + "%", height: link.rect[3] * 100 + "%",
+          }}>
+            <button type="button" aria-label={`Open the note linked to this area of page ${page}`}
+              title="Open in note" onClick={() => showLinkedNote(link.id)}>
+              <Link2 size={14} aria-hidden />
+            </button>
+          </div>
+        ))}
+        {flash && (
+          <div key={flash.key} ref={flashRef} className="reader-flash" style={{
+            left: flash.rect[0] * 100 + "%", top: flash.rect[1] * 100 + "%",
+            width: flash.rect[2] * 100 + "%", height: flash.rect[3] * 100 + "%",
+          }} />
+        )}
+        {tool === "Clip" && clip && (
+          <div className="reader-clip" role="button" tabIndex={0}
+            aria-label="Drag this clip into the side note"
+            style={{
+              left: clip.rect[0] * 100 + "%", top: clip.rect[1] * 100 + "%",
+              width: clip.rect[2] * 100 + "%", height: clip.rect[3] * 100 + "%",
+            }}
+            onKeyDown={(e) => {
+              if ((e.key === "Enter" || e.key === " ") && sendClip(clip)) {
+                e.preventDefault();
+                setClip(null);
+                setClipBox(null);
+              }
+            }}
+            onPointerDown={(e) => {
+              if (e.button !== 0 || ghost.current) return;
+              e.preventDefault();
+              e.currentTarget.setPointerCapture(e.pointerId);
+              const image = document.createElement("img");
+              image.src = clip.src;
+              image.alt = "";
+              image.className = "reader-clip-ghost";
+              image.style.width = Math.min(240, e.currentTarget.clientWidth) + "px";
+              document.body.append(image);
+              ghost.current = { pointer: e.pointerId, image };
+              dropClip(e, false);
+            }}
+            onPointerMove={(e) => dropClip(e, false)}
+            onPointerUp={(e) => dropClip(e, true)}
+            onPointerCancel={(e) => dropClip(e, true)}>
+            <span><GripVertical size={14} aria-hidden /> Drag to note</span>
+          </div>
+        )}
+      </>
+    );
   }
   return (
     <section data-reader-mode={fullHeight ? reading ? "read" : "markup" : undefined} data-ink-busy={dirty || drawing} className={fullHeight ? "flex min-h-0 min-w-0 flex-1 flex-col" : "min-w-0"}>
@@ -777,6 +1226,15 @@ function Page({
             </option>
           ))}
         </select>
+        {fullHeight && (
+          <>
+            <ViewMenu {...{ layout, setLayout, focus, setFocus }} disabled={drawing} />
+            <button type="button" className="tool folio-reader-toggle" aria-pressed={noteOpen} aria-label="Note"
+              title={noteOpen ? "Hide side note" : "Open a side note"} onClick={toggleNote}>
+              <NotebookPen size={17} aria-hidden />
+            </button>
+          </>
+        )}
         {!pdf && !reading && (
           <select aria-label="Page background" value={initialBackground} disabled={backgroundBusy || backgroundRefreshing || drawing}
             onChange={(event) => void changeBackground(event.target.value as NoteBackground)}>
@@ -799,7 +1257,18 @@ function Page({
           cyclePen={ready && !conflict ? cyclePen : undefined}
           shape={shape} setShape={setShape}
           selectionControls={lasso.controls}
-          setTool={next => { select([]); setShape("Freehand"); setTool(next); }}
+          setTool={next => { select([]); setClip(null); setClipBox(null); setShape("Freehand"); setTool(next); }}
+          clipControls={!fullHeight ? undefined : clip ? (
+            <div className="flex items-center" role="group" aria-label="Clip">
+              <small className="px-2">Drag the box into the note</small>
+              <button type="button" className="tool" onClick={() => {
+                if (sendClip(clip)) { setClip(null); setClipBox(null); }
+              }}>Add to note</button>
+              <button type="button" className="tool" onClick={() => { setClip(null); setClipBox(null); }}>Clear</button>
+            </div>
+          ) : (
+            <small className="grid h-11 place-items-center">Drag a rectangle around a diagram</small>
+          )}
           {...{ tool, styles, setStyles, drawing, eraserMode, setEraserMode }}
           undo={
             (!lines.length && !hasPast) || saving || conflict || drawing
@@ -872,126 +1341,33 @@ function Page({
       </div>
       <div
         ref={viewportRef}
-        className={`overflow-auto rounded-xl bg-slate-500/15 ${fullHeight ? "note-desk min-h-0 flex-1" : "mt-3 max-h-[75dvh]"}`}
+        onScroll={trackScroll}
+        data-flow={continuous ? flow.scroll : undefined}
+        className={`reader-viewport overflow-auto rounded-xl bg-slate-500/15 ${fullHeight ? "note-desk min-h-0 flex-1" : "mt-3 max-h-[75dvh]"}`}
       >
-        <div className="relative mx-auto" style={{ width: fullHeight ? `min(${zoom}%, ${zoom * (reading ? 7.4 : 9)}px)` : zoom + "%" }}>
-          {pdf
-            ? <canvas ref={canvas} className="block w-full" />
-            : <div className="note-paper aspect-[1/1.414] w-full" data-background={initialBackground} />
-          }
-          {question && (
-            <div
-              ref={marker}
-              className="pointer-events-none absolute w-full border-t-2 border-[var(--highlight)]"
-              style={{ top: top + "%" }}
-            >
-              <span className="bg-[var(--highlight)] text-[var(--on-action)] px-2 rounded-b">
-                {question}
-              </span>
-            </div>
-          )}
-          <svg
-            viewBox="0 0 1000 1000"
-            preserveAspectRatio="none"
-            className="absolute inset-0 size-full"
-            fill="none"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            style={{ touchAction: tool === "Scroll" ? "auto" : "none" }}
-            onContextMenu={(event) => {
-              if ("pointerType" in event.nativeEvent && event.nativeEvent.pointerType === "pen") {
-                event.preventDefault();
-              }
-            }}
-            onPointerDown={(e) => {
-              const replacingTouch = e.pointerType === "pen" && touchEdit.current !== null;
-              navigation.pen(e);
-              if (e.pointerType === "pen") cancelTouch();
-              if (barrelClick(e)) return;
-              if (e.button !== 0 && e.button !== 5) return;
-              if (!ready || conflict || tool === "Scroll") return;
-              if (drawing && touchEdit.current === null && !replacingTouch) return;
-              const gesture = navigation.start(e);
-              if (gesture === "ignore") return;
-              if (gesture === "pinch") { cancelTouch(); return; }
-              if (writing.current || erasing.current || (drawing && !replacingTouch)) return;
-              if (e.pointerType === "touch" && (pdf || styles.Pen.penOnly)) {
-                if (!pan.current) {
-                  e.currentTarget.setPointerCapture(e.pointerId);
-                  pan.current = {
-                    pointer: e.pointerId,
-                    x: e.clientX,
-                    y: e.clientY,
-                  };
-                }
-                return;
-              }
-              pan.current = null;
-              if (e.pointerType === "touch") touchEdit.current = e.pointerId;
-              if (tool === "Lasso" && e.button !== 5) {
-                e.currentTarget.setPointerCapture(e.pointerId);
-                setDrawing(true);
-                lasso.begin(e);
-                return;
-              }
-              select([]);
-              if (tool === "Eraser" || e.button === 5) {
-                const rect = e.currentTarget.getBoundingClientRect();
-                const point: [number, number] = [e.clientX - rect.left, e.clientY - rect.top];
-                let value = latest.current;
-                if (eraserMode === "Stroke") {
-                  const index = hitStroke(value, ...point, rect.width, rect.height);
-                  if (index >= 0) value = value.filter((_, i) => i !== index);
-                } else {
-                  value = eraseSweep(value, point, point, rect.width, rect.height, eraserMode);
-                }
-                e.currentTarget.setPointerCapture(e.pointerId);
-                erasing.current = { pointer: e.pointerId, last: point, value };
-                setDrawing(true);
-                setPreview(value);
-                return;
-              }
-              if (!brush) return;
-              e.currentTarget.setPointerCapture(e.pointerId);
-              setDrawing(true);
-              writing.current = {
-                origin: pagePoint(e), pressure: 0, samples: 0,
-                pointer: e.pointerId,
-                stroke: { tool: brush, ...selectedInk(styles[brush]), points: [] },
-              };
-              move(e);
-            }}
-            onPointerMove={(e) => {
-              navigation.pen(e);
-              if (e.pointerType === "pen" && (touchEdit.current !== null || pan.current)) cancelTouch();
-              if (navigation.move(e)) return;
-              barrelClick(e);
-              move(e);
-            }}
-            onPointerLeave={barrelClick}
-            onPointerUp={finish}
-            onPointerCancel={finish}
-            onLostPointerCapture={finish}
-          >
-            {(lasso.preview ?? preview ?? lines).map((line, i) => (
-              <polyline
-                key={i}
-                {...paint(line)}
-                points={line.points
-                  .map(([x, y]) => x * 1000 + "," + y * 1000)
-                  .join(" ")}
-              />
+        {layout === "page" ? (
+          <div className="relative mx-auto" style={{ width: fullHeight ? `min(${zoom}%, ${zoom * (reading ? 7.4 : 9)}px)` : zoom + "%" }}>
+            {surface(false)}
+          </div>
+        ) : (
+          <div className="reader-flow" data-flow={flow.scroll} data-spread={flow.spread || undefined}
+            style={flow.scroll === "horizontal"
+              ? { height: `calc(${zoom / 100} * (100cqh - 56px))` }
+              : { width: `min(${zoom}%, ${zoom * (flow.spread ? 2 : 1) * (reading ? 7.4 : 9)}px)` }}>
+            {(continuous ? groupsFor(pages, flow.spread) : [groupOf(page, pages, flow.spread)]).map((group) => (
+              <div key={group[0]} className="reader-spread">
+                {group.map((n) => n === page ? (
+                  <div key={n} className="reader-slot" data-page={n} data-active-page style={{ aspectRatio: pdf ? aspect(n) : 1 / 1.414 }}>
+                    {surface(true)}
+                  </div>
+                ) : (
+                  <PagePreview key={n} {...{ pdf, owner, id, n }} aspect={pdf ? aspect(n) : 1 / 1.414}
+                    background={initialBackground} root={viewportRef} onActivate={activate} />
+                ))}
+              </div>
             ))}
-            {tool === "Lasso" && lasso.overlay}
-            <polyline
-              ref={draft}
-              {...paint({
-                tool: brush ?? "Pen",
-                ...selectedInk(styles[brush ?? "Pen"]),
-              })}
-            />
-          </svg>
-        </div>
+          </div>
+        )}
       </div>
       {!fullHeight && <p className="subtle mt-2">
         Tap a selected colour or width to edit it. Bookmarks stay on this device.

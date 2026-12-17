@@ -72,3 +72,172 @@
     max-width: none;
   }
 }
+
+/* Notes editor frame: reader beside an optional side note. */
+.reader-frame {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+.reader-frame > section { order: 0; }
+.reader-note { display: flex; min-height: 0; }
+.reader-note[hidden] { display: none; }
+
+/* Scrolling and two-page layouts. */
+.reader-viewport[data-flow="horizontal"] { container-type: size; }
+.note-desk > .reader-flow.reader-flow { box-shadow: none; }
+.reader-flow {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin-inline: auto;
+}
+.reader-flow[data-flow="horizontal"] {
+  flex-direction: row;
+  width: max-content;
+  min-width: 100%;
+  justify-content: center;
+}
+.reader-spread { display: flex; gap: 10px; justify-content: center; }
+.reader-flow[data-flow="horizontal"] .reader-spread { height: 100%; }
+.reader-slot {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  background: #fff;
+  box-shadow: 0 2px 12px var(--shadow-color);
+}
+.reader-flow[data-spread] .reader-slot { flex: 0 0 calc((100% - 10px) / 2); }
+.reader-flow[data-flow="horizontal"] .reader-slot { flex: none; height: 100%; width: auto; }
+[data-reader-mode="read"] .reader-slot { box-shadow: 0 0 0 1px var(--border-soft); }
+.note-tools > .reader-view { order: 2; position: relative; display: flex; }
+.reader-view > button.tool { width: 36px; min-height: 38px; display: grid; place-items: center; border-radius: 8px; }
+.reader-view > button.tool[aria-pressed="true"] { color: var(--note-accent); background: var(--note-tint); }
+.reader-view-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 40;
+  display: grid;
+  min-width: 220px;
+  padding: 6px;
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: 0 10px 30px var(--shadow-color), inset 0 0 0 1px var(--border-soft);
+}
+.reader-view-panel > small { padding: 4px 10px 2px; color: var(--muted); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+.reader-view-panel > hr { margin: 6px 4px; border: 0; border-top: 1px solid var(--border-soft); }
+.reader-view-panel > button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding-inline: 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  text-align: left;
+}
+.reader-view-panel > button > svg:last-child:not(:first-child) { margin-left: auto; color: var(--note-accent); }
+.reader-view-panel > button:hover { background: var(--accent-soft); }
+.reader-view-panel > button[aria-pressed="true"] { font-weight: 600; }
+.reader-view-panel kbd { margin-left: auto; font-size: 11px; color: var(--muted); }
+.note-tools > button.tool.folio-reader-toggle { order: 2; display: grid; place-items: center; }
+
+/* Clips and their links back to the side note. */
+.reader-link {
+  position: absolute;
+  pointer-events: none;
+  border: 1px dashed color-mix(in srgb, var(--note-accent) 55%, transparent);
+  border-radius: 4px;
+}
+.reader-link > button {
+  pointer-events: auto;
+  position: absolute;
+  top: -13px;
+  right: -13px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  color: var(--note-accent);
+  background: #fff;
+  box-shadow: 0 1px 4px var(--shadow-color), inset 0 0 0 1px var(--border-soft);
+}
+.reader-flash {
+  position: absolute;
+  pointer-events: none;
+  border-radius: 4px;
+  animation: reader-flash 1.6s ease-out forwards;
+}
+@keyframes reader-flash {
+  0%, 60% { background: rgb(255 220 0 / 28%); box-shadow: 0 0 0 3px rgb(255 190 0 / 70%); }
+  100% { background: transparent; box-shadow: 0 0 0 3px transparent; }
+}
+.reader-clip {
+  position: absolute;
+  z-index: 3;
+  cursor: grab;
+  touch-action: none;
+  border: 2px solid #2384ec;
+  border-radius: 4px;
+  background: rgb(35 132 236 / 8%);
+}
+.reader-clip:focus-visible { outline: 3px solid #2384ec; outline-offset: 2px; }
+.reader-clip > span {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 6px);
+  translate: -50% 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #fff;
+  background: #2384ec;
+}
+.reader-clip-ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 100;
+  pointer-events: none;
+  opacity: 0.85;
+  border-radius: 6px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 22%);
+  background: #fff;
+}
+
+/* Focus mode: tabs, folders and chrome blend into the desk around the page. */
+:root[data-reader-focus] .note-studio {
+  --focus-desk: color-mix(in srgb, var(--background), var(--muted) 9%);
+  background: var(--focus-desk);
+}
+:root[data-reader-focus] :is(.note-strip, #notes-folders) { display: none; }
+:root[data-reader-focus] .note-studio :is(.note-tools, .note-desk) {
+  background: var(--focus-desk);
+  border-color: transparent;
+}
+:root[data-reader-focus] .note-studio .note-desk { padding-block: clamp(16px, 4vh, 40px); }
+@media (hover: hover) {
+  :root[data-reader-focus] .note-tools { opacity: 0.45; transition: opacity 0.2s; }
+  :root[data-reader-focus] .note-tools:is(:hover, :focus-within) { opacity: 1; }
+}
+/* Phones: the side note floats over the page instead of squeezing it. */
+@media (max-width: 639px) {
+  .reader-frame { position: relative; }
+  .reader-note:not([hidden]) {
+    position: absolute;
+    inset-block: 0;
+    z-index: 30;
+    box-shadow: 0 0 24px var(--shadow-color);
+  }
+  .reader-note[style*="order: -1"] { left: 0; }
+  .reader-note:not([style*="order: -1"]) { right: 0; }
+  .reader-note .side-note[data-collapsed="false"] { width: min(340px, 86vw); }
+}
