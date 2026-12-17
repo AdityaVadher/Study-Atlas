@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { googleEnabled } from "@/lib/supabase";
 import type { Metadata } from "next";
 import { PlanSummary } from "@/components/plan-summary";
 import { SlidersHorizontal, Target } from "lucide-react";
@@ -26,7 +28,7 @@ export const metadata: Metadata = {
   },
 };
 
-export default async function AccountPage() {
+export default async function AccountPage({searchParams}: {searchParams: Promise<{google?: string}>}) {
   const user = await getCurrentAccountUser();
   const { getCachedSettingsDataForUser } = await import("@/lib/materials");
   const [settings, driveConnection, preference] = user
@@ -57,7 +59,7 @@ export default async function AccountPage() {
       description="Plan, focus, review and read in one personal study workspace."
       badge="Account"
     >
-      <AccountAccess user={user}>
+      <AccountAccess user={user} google={googleEnabled()} googleRetry={(await searchParams).google === "retry"}>
         {user && settings && storage && (
           <section id="settings" className="settings-page">
             <h2 className="headline">Settings</h2>
@@ -67,6 +69,7 @@ export default async function AccountPage() {
                   <h3>On this device</h3>
                   <small>Appearance, pen settings and navigation save automatically in this browser.</small>
                 </header>
+                <Link className="tool justify-self-start" href="/?tour=1">Replay tutorial</Link>
                 <WorkspacePreferences key={user.id} owner={user.id} />
                 <details className="surface">
                   <summary className="flex items-center gap-2 font-semibold">

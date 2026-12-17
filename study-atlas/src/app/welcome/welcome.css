@@ -1,0 +1,49 @@
+.welcome-page {
+  min-height:100svh;
+  padding:clamp(16px,5vw,64px);
+  display:grid;
+  place-items:center;
+  font-family:RecallSans,system-ui,sans-serif;
+  color:var(--foreground);
+}
+.welcome-sheet {
+  position:relative;
+  display:grid;
+  grid-template-columns:1fr 1.1fr;
+  width:min(920px,100%);
+  background:var(--folio-card-bg);
+  border:1px solid var(--folio-card-line);
+  border-radius:24px;
+  box-shadow:0 18px 72px -28px #181c4540;
+}
+.welcome-note,.welcome-sheet form {
+  padding:clamp(24px,4vw,52px);
+  display:grid;
+  align-content:center;
+  gap:16px;
+}
+.welcome-note {
+  border-radius:24px 0 0 24px;
+  background:repeating-linear-gradient(transparent 0 27px, color-mix(in srgb,var(--folio-tint) 10%,transparent) 27px 28px),var(--folio-inset);
+  font:440 18px/1.5 var(--folio-serif);
+}
+.welcome-note svg {color:var(--folio-tint);rotate:-8deg}
+.welcome-note h1 {font:520 clamp(38px,4.5vw,56px)/1 var(--folio-serif);letter-spacing:-.05em}
+.signature {font:italic 28px "Bradley Hand","Segoe Print",cursive;rotate:-4deg;color:var(--folio-ink)}
+.welcome-sheet form {gap:28px;font-weight:600}
+.welcome-sheet input {display:block;width:100%;min-height:48px;padding:0 14px;border-radius:12px;margin-top:10px;font-weight:450;background:var(--panel-strong);border:1px solid var(--border-soft)}
+.welcome-sheet fieldset div {display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.welcome-sheet button {min-height:44px;display:flex;align-items:center;justify-content:center;gap:6px;border-radius:999px;font-size:14px}
+.welcome-sheet fieldset button {background:var(--folio-inset);flex:1 0 72px}
+.welcome-sheet small {display:block;color:var(--muted);font-weight:430;line-height:1.5}
+.welcome-sheet button:is(.action,[aria-pressed=true]) {background:var(--folio-ink);color:var(--folio-inverse)}
+.welcome-actions {display:grid;gap:4px}
+.welcome-actions button:last-child {color:var(--muted);font-weight:450}
+.welcome-actions button:hover {text-decoration:underline;text-underline-offset:4px}
+@media(max-width:740px) {
+  .welcome-sheet {grid-template-columns:minmax(0,1fr);max-width:490px}
+  .welcome-note {border-radius:24px 24px 0 0;gap:10px;font-size:16px;position:relative;padding-top:44px}
+  .welcome-note svg {position:absolute;right:7%;top:54px;width:16%}
+  .welcome-sheet form {gap:18px}
+  .welcome-actions button:last-child {position:absolute;top:2px;right:20px;color:var(--foreground)}
+}

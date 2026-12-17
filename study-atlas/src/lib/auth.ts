@@ -19,13 +19,14 @@ const credentialsSchema = z.object({
 });
 
 const registerSchema = credentialsSchema.extend({
-  name: z.string().trim().min(2, "Add your name.").max(80),
+  name: z.string().trim().min(2).max(80).optional(),
 });
 
+const emailCode = z.string().trim().regex(/^\d{6,10}$/, "Enter the code from your email.");
 const verifyRegistrationSchema = z.object({
   email: z.string().trim().email("Use a valid email address.").max(254),
-  token: z.string().trim().min(4, "Enter the verification code.").max(20).optional(),
-  otp: z.string().trim().min(4, "Enter the verification code.").max(20).optional(),
+  token: emailCode.optional(),
+  otp: emailCode.optional(),
 });
 
 const requestPasswordResetSchema = z.object({
@@ -33,7 +34,7 @@ const requestPasswordResetSchema = z.object({
 });
 
 const confirmPasswordResetSchema = credentialsSchema.extend({
-  otp: z.string().trim().min(4, "Enter the reset code.").max(20),
+  otp: emailCode,
 });
 
 const profileUpdateSchema = z.object({
@@ -186,6 +187,14 @@ async function clearSupabaseSessionCookies() {
 }
 
 export async function requestRegistrationOtp(input: unknown) {
+  const resend = z.object({resend: z.literal(true), email: credentialsSchema.shape.email}).safeParse(input);
+  if (resend.success) {
+    const {error} = await requireSupabaseAnonClient().auth.resend({
+      type: "signup", email: resend.data.email.toLowerCase(),
+    });
+    if (error) throw new Error(error.message);
+    return { delivery: "supabase" };
+  }
   const parsed = registerSchema.parse(input);
   const email = parsed.email.toLowerCase();
   const supabase = requireSupabaseAnonClient();
@@ -202,6 +211,11 @@ export async function requestRegistrationOtp(input: unknown) {
     throw new Error(response.error.message);
   }
 
+  if (response.data.session && response.data.user) {
+    await accountFromSupabaseUser(response.data.user, { syncProfile: true });
+    await setSupabaseSessionCookies(response.data.session);
+    return { signedIn: true };
+  }
   return {
     email,
     expiresAt: new Date(Date.now() + otpMinutes * 60 * 1000).toISOString(),
@@ -212,19 +226,17 @@ export async function requestRegistrationOtp(input: unknown) {
 export async function verifyRegistrationOtp(input: unknown): Promise<AccountUser> {
   const parsed = verifyRegistrationSchema.parse(input);
   const email = parsed.email.toLowerCase();
-  const token = parsed.token ?? parsed.otp ?? "";
+  const token = emailCode.parse(parsed.token ?? parsed.otp);
   const supabase = requireSupabaseAnonClient();
   const response = await supabase.auth.verifyOtp({ email, token, type: "signup" });
 
-  if (response.error || !response.data.user) {
+  if (response.error || !response.data.user || !response.data.session) {
     throw new Error(response.error?.message ?? "Account could not be verified.");
   }
 
-  if (response.data.session) {
-    await setSupabaseSessionCookies(response.data.session);
-  }
-
-  return accountFromSupabaseUser(response.data.user, { syncProfile: true });
+  const account = await accountFromSupabaseUser(response.data.user, { syncProfile: true });
+  await setSupabaseSessionCookies(response.data.session);
+  return account;
 }
 
 export async function registerAccount(input: unknown): Promise<AccountUser> {
@@ -310,18 +322,19 @@ export async function confirmPasswordReset(input: unknown) {
     throw new Error("Supabase is not configured.");
   }
 
-  await authedSupabase.auth.setSession({
+  const {error: sessionError} = await authedSupabase.auth.setSession({
     access_token: verification.data.session.access_token,
     refresh_token: verification.data.session.refresh_token,
   });
+  if (sessionError) throw new Error("Request a fresh reset code.");
   const update = await authedSupabase.auth.updateUser({ password: parsed.password });
 
   if (update.error) {
     throw new Error(update.error.message);
   }
 
-  await revokeSupabaseSessions(verification.data.session.access_token, "others");
-  await setSupabaseSessionCookies(verification.data.session);
+  await revokeSupabaseSessions(verification.data.session.access_token, "global");
+  await clearSupabaseSessionCookies();
   return { ok: true };
 }
 
@@ -370,4 +383,15 @@ export async function signOutAccount() {
 
   await revokeSupabaseSessions(accessToken, "global");
   await clearSupabaseSessionCookies();
+}
+
+export async function completeGoogleSignIn(user: SupabaseUser, session: {
+  access_token: string; refresh_token: string; expires_at?: number;
+}) {
+  const {data, error} = await requireSupabaseAdminClient().from("profiles")
+    .select("id").eq("id", user.id).limit(1);
+  if (error) throw new Error("Could not check profile.");
+  await accountFromSupabaseUser(user, {syncProfile: true});
+  await setSupabaseSessionCookies(session);
+  return data.length === 0 ? "/welcome" : "/";
 }

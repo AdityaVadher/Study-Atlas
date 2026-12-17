@@ -73,4 +73,5 @@ The first beta is for friends. Keep personal notes, planning and revision useful
 
 ## E · Phase 12 · Friends beta
 
-- [ ] Check first sign-in, kit acceptance and dismissal. Trial daily use with friends, monitor errors and storage, resolve feedback.
+- [x] Local first visit with optional name and focus goal, five-step tour and Settings replay. Email verification and optional Google login tested with a fixture.
+- [ ] Check real email delivery, Google consent and repeat sign-in in staging. Check kit acceptance and dismissal. Trial daily use with friends, monitor errors and storage, resolve feedback.

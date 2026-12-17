@@ -1,3 +1,4 @@
+import { authFixture } from "./auth-fixture.mjs";
 import { createServer } from "node:http";
 
 export const pdfId = "e54402ba-6e15-4828-acc0-bed7a9013c52";
@@ -62,12 +63,14 @@ export function samplePdf(lesson = false) {
 }
 
 if (process.argv[1]?.endsWith("/notes-fixture.mjs")) {
-  let tables, owner, otherOwner;
+  let tables, owner, otherOwner, auth;
   const storage = new Map();
   function reset() {
     owner = crypto.randomUUID();
     otherOwner = crypto.randomUUID();
+    auth = authFixture(owner);
     tables = {
+      profiles: [],
       folders: [{ id: otherFolder, user_id: otherOwner, name: "Private folder" }],
       reader_documents: [{
         id: pdfId, owner_id: owner, kind: "Module", title: "Existing PDF",
@@ -244,13 +247,14 @@ if (process.argv[1]?.endsWith("/notes-fixture.mjs")) {
         });
         return response.end();
       }
-      if (url.pathname === "/auth/v1/user") {
+      if (url.pathname === "/auth/v1/user" && request.headers.authorization?.endsWith("-fixture")) {
         const id = request.headers.authorization === "Bearer second-fixture" ? otherOwner : owner;
         return json({ id, email: "student@example.test", user_metadata: {} });
       }
       const chunks = [];
       for await (const chunk of request) chunks.push(chunk);
       const body = Buffer.concat(chunks);
+      if (url.pathname.startsWith("/auth/v1/")) return auth(url,request,response,json,body);
       if (url.pathname === "/storage/v1/object/sign/atlas-reader" && method === "POST") {
         const { paths } = JSON.parse(body.toString());
         return json(paths.map((path) => ({ path, signedURL: `/object/sign/atlas-reader/${path}?token=fixture`, error: null })));
