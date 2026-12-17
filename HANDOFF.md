@@ -1,6 +1,6 @@
 # Study Atlas · 17 December 2026
 
-Local only on `codex/atlas-folio`, based on 261dec8, all work uncommitted. No push, merge, deployment or production writes. Run `npm run preview:folio` from study-atlas/ with Node 24 and Chrome (ports 3276/3277, sample data only).
+On `main` at 99d63c8 (pushed from `codex/atlas-folio`). Production (studyatlas.online) still serves the previous build; deploy only on Aditya's go. Preview with `npm run preview:folio` from study-atlas/ with Node 24 and Chrome (ports 3276/3277, sample data only).
 
 Folio is the root design system (palette, DM Sans, Source Serif) on every page; one primary fill and one progress colour; study plan form deduplicated; card grades preview intervals; one name per page (Today, Cards, Focus, Light).
 
@@ -10,4 +10,4 @@ Evidence: tsc, lint, 28 unit tests and the full Playwright suite (tests updated 
 
 Gaps: Audit icon still matches search; typography scale, Settings sections and Notes previews not started.
 
-Next action — Aditya reviews with `npm run preview:folio`.
+Next action — Production deploy on Aditya's go, after the data reset thread lands.
