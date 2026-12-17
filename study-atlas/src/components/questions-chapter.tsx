@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useId, useState } from "react";
 
 import { acceptedOptions, isAnyAnswerAccepted, isCorrectOption } from "@/lib/exam-answer";
@@ -24,7 +25,11 @@ function Descriptive({ question }: { question: ExamQuestion }) {
         <button type="button" className="questions-button" aria-expanded={open} aria-controls={panel} onClick={() => setOpen(!open)}>
           {open ? "Hide answer" : "Show answer"}
         </button>
-        {question.sourceUrl ? (
+        {question.paperHref ? (
+          <Link className="questions-link" href={question.paperHref}>
+            Open paper
+          </Link>
+        ) : question.sourceUrl ? (
           <a className="questions-link" href={question.sourceUrl} target="_blank" rel="noopener noreferrer">
             Original paper
           </a>
@@ -98,7 +103,11 @@ function Mcq({ question }: { question: ExamQuestion }) {
             Try again
           </button>
         )}
-        {question.sourceUrl ? (
+        {question.paperHref ? (
+          <Link className="questions-link" href={question.paperHref}>
+            Open paper
+          </Link>
+        ) : question.sourceUrl ? (
           <a className="questions-link" href={question.sourceUrl} target="_blank" rel="noopener noreferrer">
             Original paper
           </a>

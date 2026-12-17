@@ -1,5 +1,6 @@
 import { format, subDays } from "date-fns";
 import { getNoteResume } from "@/lib/notes-resume";
+import { planSubjects } from "@/lib/study-subjects";
 import { studyDate } from "@/lib/study-date";
 import { plannerDays } from "@/lib/planner";
 import {
@@ -57,7 +58,7 @@ export default async function PomodoroPage() {
       <PomodoroTimer
         tasks={tasks}
         recent={recent}
-        subjects={plan?.subjects}
+        subjects={planSubjects(plan?.subjects)}
         subject={subject}
         key={user?.id}
         owner={user?.id ?? "guest"}

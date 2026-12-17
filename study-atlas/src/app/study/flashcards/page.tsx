@@ -1,5 +1,6 @@
 import {sourceLinks} from "@/lib/reader";
 import type { Metadata } from "next";
+import { planSubjects } from "@/lib/study-subjects";
 import { redirect } from "next/navigation";
 
 import { AppShell } from "@/components/app-shell";
@@ -38,7 +39,7 @@ export default async function FlashcardsPage() {
       description="Review what is due, work through new cards from your decks, and keep your own cards alongside them."
       badge={`${data.counts.dueReviews + data.counts.newAvailable} to study today`}
     >
-      <FlashcardsStudio links={await sourceLinks(user.id)} data={data} configuredSubjects={settings?.studyPlan?.subjects} />
+      <FlashcardsStudio links={await sourceLinks(user.id)} data={data} configuredSubjects={planSubjects(settings?.studyPlan?.subjects)} />
     </AppShell>
   );
 }

@@ -34,6 +34,8 @@ export type ExamQuestion = {
   options: string[];
   correctOption: string | null;
   sourceUrl: string | null;
+  /** The paper in Study Atlas's own reader, at the question's page when known. */
+  paperHref: string | null;
   caseId: string | null;
 };
 
@@ -146,7 +148,7 @@ export async function getChapterQuestions(chapterId: string): Promise<ChapterQue
   for (let from = 0; ; from += PAGE_SIZE) {
     const { data, error } = await supabase
       .from("exam_questions")
-      .select("id,kind,source_label,number,topic,body,answer,options,correct_option,source_url,case_id,sort_order")
+      .select("id,kind,source_label,number,topic,body,answer,options,correct_option,source_url,document_id,document_page,case_id,sort_order")
       .eq("chapter_id", chapterId)
       .order("sort_order")
       .order("id")
@@ -167,6 +169,9 @@ export async function getChapterQuestions(chapterId: string): Promise<ChapterQue
     options: Array.isArray(row.options) ? row.options.map(String) : [],
     correctOption: (row.correct_option as string | null) ?? null,
     sourceUrl: (row.source_url as string | null) ?? null,
+    paperHref: row.document_id
+      ? `/study/files/${row.document_id}${row.document_page ? `?page=${row.document_page}` : ""}`
+      : null,
     caseId: (row.case_id as string | null) ?? null,
   }));
 

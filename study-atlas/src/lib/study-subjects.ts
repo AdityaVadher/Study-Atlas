@@ -17,6 +17,11 @@ export function studySubjectKey(label: string) {
   return papers.find(paper => paper.aliases.some(alias => alias === normalized))?.key ?? "custom:" + normalized;
 }
 
+/** Subjects for the switcher: the study plan's, or every CA Final paper before a plan exists. */
+export function planSubjects(configured?: string[] | null): string[] {
+  return configured?.some(name => name.trim()) ? configured : papers.map(paper => paper.name);
+}
+
 export function studySubjectOptions(configured: string[] = [], observed: string[] = []): StudySubject[] {
   const used = new Map<string, StudySubject>();
   for (const name of [...configured, ...observed]) {

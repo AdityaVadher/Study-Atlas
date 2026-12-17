@@ -8,7 +8,7 @@ import { getCachedNotesPageDataForUser } from "@/lib/materials";
 import { isNoteDocument } from "@/lib/reader-types";
 import { documents } from "@/lib/reader";
 import { getSupabaseAppSettings } from "@/lib/supabase-productivity";
-import { studySubjectOptions } from "@/lib/study-subjects";
+import { planSubjects, studySubjectOptions } from "@/lib/study-subjects";
 
 export const metadata: Metadata = {
   title: "Notes",
@@ -39,7 +39,7 @@ export default async function NotesLayout({ children }: { children: React.ReactN
     })),
   ];
 
-  const subjects = studySubjectOptions(settings?.studyPlan?.subjects, files.flatMap(file => file.subject ? [file.subject] : []));
+  const subjects = studySubjectOptions(planSubjects(settings?.studyPlan?.subjects), files.flatMap(file => file.subject ? [file.subject] : []));
   return (
     <AppShell title="Notes" description="Read and annotate your notes" fullHeight>
       <NotesLibrary key={user.id} owner={user.id} admin={isAdminUser(user)} files={files} folders={folders} subjects={subjects}>

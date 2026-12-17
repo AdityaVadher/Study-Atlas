@@ -27,3 +27,9 @@ test("the Notes filter does not replace a saved page or folder URL", () => {
   assert.equal(noteSubjectHref("/study/notes/example?page=2#zoom", "fr"), "/study/notes/example?page=2&subject=fr#zoom");
   assert.equal(noteSubjectHref("/study/notes?folder=abc&subject=fr", "all"), "/study/notes?folder=abc");
 });
+
+test("plan subjects fall back to every CA Final paper", async () => {
+  const { planSubjects } = await import("../src/lib/study-subjects.ts");
+  assert.equal(planSubjects(undefined).length, 6);
+  assert.deepEqual(planSubjects(["Financial Reporting"]), ["Financial Reporting"]);
+});

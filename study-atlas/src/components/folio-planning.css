@@ -154,6 +154,8 @@ html[data-theme=dark] .atlas-desk:not(:has([data-paper-palette])) {
   color: var(--folio-ink);
 }
 .atlas-desk :is(.folio-calendar,.day-desk) .tool:hover { background: var(--folio-ink); color: var(--folio-inverse); }
+/* The trends link follows the calendar grid; give it the same gap as the cards above. */
+.atlas-desk .folio-calendar > .tool { display: inline-flex; align-items: center; margin-top: var(--folio-gap); }
 
 /* The month precedes the agenda at every width. */
 .folio-calendar .page-heading strong { color: var(--muted); font-weight: 550; font-size: 14px; }
