@@ -171,7 +171,16 @@ export function FlashcardsStudio({ data, links, configuredSubjects }: {
   const hasFilter = studySubject !== allStudySubjects || studyDeck !== "all";
   const remaining = localDueCards.filter(card => !reviewedThisSessionIds.has(card.id));
   const queue = practice ? localAllCards.filter(card => !practisedIds.has(card.id)) : remaining;
-  const activeDeck = queue.filter(matchesFilters);
+  // Today's server queue fills its new-card allowance from one paper first, so a
+  // paper or deck filter tops up with that paper's own unseen cards.
+  const queuedIds = new Set(queue.map(card => card.id));
+  const reviewedNewInScope = localAllCards.filter(card => reviewedThisSessionIds.has(card.id) && matchesFilters(card) && !data.dueCards.some(due => due.id === card.id && due.state !== 0)).length;
+  const scopedNew = hasFilter && !practice
+    ? localAllCards
+        .filter(card => card.state === 0 && !queuedIds.has(card.id) && !reviewedThisSessionIds.has(card.id) && matchesFilters(card))
+        .slice(0, Math.max(0, data.counts.newPerDay - reviewedNewInScope - queue.filter(card => card.state === 0 && matchesFilters(card)).length))
+    : [];
+  const activeDeck = [...queue.filter(matchesFilters), ...scopedNew];
   // The server may return only the first 200 cards. Keep whole-library totals.
   const completed = data.dueCards.filter(card => reviewedThisSessionIds.has(card.id));
   const newDone = completed.filter(card => card.state === 0).length;
