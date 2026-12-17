@@ -90,3 +90,10 @@ export function groupCourseFiles<T extends CourseCandidate>(files: T[], paperOrd
         .filter(branch => branch.files.length),
     }));
 }
+
+/** The course tree plus the files that did not fit it (private uploads, unknown paper codes), in their original order. */
+export function partitionCourseFiles<T extends CourseCandidate>(files: T[], paperOrder: string[]) {
+  const tree = groupCourseFiles(files, paperOrder);
+  const grouped = new Set<T>(tree.flatMap(group => group.branches.flatMap(branch => branch.files)));
+  return { tree, rest: files.filter(file => !grouped.has(file)) };
+}

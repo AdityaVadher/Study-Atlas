@@ -36,12 +36,12 @@ export async function requestReader(input: object, owner?: string) {
   );
   return result;
 }
-export function Completion({ id, done }: { id: string; done: boolean }) {
+export function Completion({ id, done, compact = false }: { id: string; done: boolean; compact?: boolean }) {
   const [complete, setComplete] = useState(done);
   const [status, setStatus] = useState("");
   const router = useRouter();
   return (
-    <div>
+    <div className={compact ? "paper-done" : undefined}>
       <button
         className="tool"
         aria-pressed={complete}
@@ -58,7 +58,7 @@ export function Completion({ id, done }: { id: string; done: boolean }) {
           }
         }}
       >
-        {complete ? "✓ Done · undo" : "Mark paper done"}
+        {complete ? (compact ? "✓ Done" : "✓ Done · undo") : compact ? "Mark done" : "Mark paper done"}
       </button>
       <small role="status">{status}</small>
     </div>

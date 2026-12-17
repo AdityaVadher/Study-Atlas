@@ -64,3 +64,36 @@
 html[data-theme=dark] .folio-quiet-danger:hover:not(:disabled) { color: #fdba74; }
 .folio-quiet-danger:disabled { opacity: .5; cursor: default; }
 .folio-quiet-danger:focus-visible { outline: 2px solid var(--highlight); outline-offset: 2px; border-radius: 8px; }
+
+/* Exam papers: paper > kind > compact rows. Washes match the Notes course tree and fade in dark mode. */
+.paper-tree {display:grid;gap:8px;min-width:0;}
+.paper-tree [hidden] {display:none !important;}
+.paper-subject {border:1px solid var(--border-soft);border-radius:14px;background:color-mix(in srgb, var(--course-wash, transparent) 55%, var(--folio-card-bg));}
+html[data-theme=dark] .paper-subject {background:color-mix(in srgb, var(--course-wash, transparent) 16%, transparent);}
+.paper-subject[data-course-paper="chart-line-up"] {--course-wash:#ffe6b7;}
+.paper-subject[data-course-paper="book-open"] {--course-wash:#ccddff;}
+.paper-subject[data-course-paper="magnifying-glass"] {--course-wash:#eedbfd;}
+.paper-subject[data-course-paper="scales"] {--course-wash:#d9efcc;}
+.paper-subject[data-course-paper="receipt"] {--course-wash:#ffe4df;}
+.paper-subject[data-course-paper="briefcase"] {--course-wash:#fff6cb;}
+.paper-tree h3 {margin:0;font-size:inherit;}
+.paper-tree h3 > button {display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:6px 12px;background:none;border:0;border-radius:14px;color:inherit;text-align:start;cursor:pointer;}
+.paper-tree h3 > button[aria-disabled=true] {cursor:default;}
+.paper-tree .paper-chevron {flex:none;color:var(--muted);transition:transform .15s;}
+.paper-tree h3 > button[aria-expanded=true] > .paper-chevron {transform:rotate(90deg);}
+.paper-tree .paper-name {display:grid;min-width:0;flex:1;}
+.paper-tree .paper-name small {color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.paper-tree .paper-count {flex:none;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;}
+.paper-branch {padding:0 12px 8px;}
+.paper-branch > h4 {margin:6px 0 2px;font-size:13px;font-weight:600;color:var(--muted);}
+.paper-branch > h4 small {font-weight:400;margin-inline-start:4px;}
+.paper-branch ul {list-style:none;margin:0;padding:0;}
+.paper-branch li + li {border-top:1px solid var(--border-soft);}
+.paper-row {display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:2px 0;}
+.paper-row-main {display:grid;min-width:0;flex:1 1 12rem;}
+.paper-row-title {display:flex;align-items:center;min-height:44px;font-weight:500;overflow-wrap:anywhere;}
+.paper-row-main small {margin-top:-8px;margin-bottom:6px;color:var(--muted);}
+.paper-row .paper-done {flex:none;display:flex;align-items:center;}
+.paper-row .paper-done small:empty {display:none;}
+.paper-row-index {flex-basis:100%;padding-bottom:6px;}
+@media (prefers-reduced-motion: reduce) {.paper-tree .paper-chevron {transition:none;}}

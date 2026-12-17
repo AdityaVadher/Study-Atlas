@@ -1,39 +1,12 @@
 "use client";
 
-import { useSyncExternalStore, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import Image from "next/image";
 import { ChevronRight } from "lucide-react";
 import type { CourseTree } from "@/lib/course-notes";
 import { studySubjectOptions, type StudySubject } from "@/lib/study-subjects";
 import type { NoteFile } from "./notes-library";
-
-const storageKey = (owner: string) => "study-atlas:notes-course-tree:" + owner;
-
-const listeners = new Set<() => void>();
-const memory = new Map<string, string>();
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  window.addEventListener("storage", listener);
-  return () => {
-    listeners.delete(listener);
-    window.removeEventListener("storage", listener);
-  };
-}
-function read(key: string) {
-  try {
-    return window.localStorage.getItem(key) ?? memory.get(key) ?? "";
-  } catch {
-    return memory.get(key) ?? "";
-  }
-}
-function parse(raw: string) {
-  try {
-    const saved = JSON.parse(raw || "[]");
-    return Array.isArray(saved) ? saved.filter((id): id is string => typeof id === "string") : [];
-  } catch {
-    return [];
-  }
-}
+import { useStoredOpenIds } from "./use-stored-open-ids";
 
 /** Collapsible published course PDFs: paper > kind > files. State is remembered per account on this device. */
 export function NotesCourseTree({ tree, subjects, owner, filtering, renderFile }: {
@@ -43,19 +16,7 @@ export function NotesCourseTree({ tree, subjects, owner, filtering, renderFile }
   filtering: boolean;
   renderFile: (file: NoteFile) => ReactNode;
 }) {
-  const key = storageKey(owner);
-  const raw = useSyncExternalStore(subscribe, () => read(key), () => "");
-  const open = parse(raw);
-  const save = (next: string[]) => {
-    const value = JSON.stringify(next);
-    try {
-      window.localStorage.setItem(key, value);
-    } catch {
-      // Blocked storage: the tree still works for this visit.
-    }
-    memory.set(key, value);
-    listeners.forEach(listener => listener());
-  };
+  const [open, save] = useStoredOpenIds("study-atlas:notes-course-tree:" + owner);
   const expanded = (id: string) => filtering || open.includes(id);
   const toggle = (id: string) => {
     if (!filtering) save(open.includes(id) ? open.filter(item => item !== id) : [...open, id]);

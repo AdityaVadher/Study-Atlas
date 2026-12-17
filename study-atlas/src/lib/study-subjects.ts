@@ -9,6 +9,8 @@ const papers = [
 ] as const;
 
 export const allStudySubjects = "all";
+/** The six paper keys in display order. */
+export const allPaperKeys: string[] = papers.map(paper => paper.key);
 export type StudySubject = { key: string; code: string; name: string; icon: string };
 const clean = (value: string) => value.trim().replace(/\s+/g, " ").toLowerCase();
 

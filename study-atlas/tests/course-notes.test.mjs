@@ -25,3 +25,12 @@ test("groups follow paper order, branch order, chapter number and newest sitting
   assert.deepEqual(fr.branches[0].files.map(file => file.title), ["FR · Ch 2 Leases", "FR · Ch 10 Segments"]);
   assert.deepEqual(fr.branches[1].files.map(file => file.title), ["FR · Exam Nov 2025", "FR · Exam May 2025", "FR · Misc paper"]);
 });
+
+test("partition keeps unmatched papers outside the tree", async () => {
+  const { partitionCourseFiles } = await import("../src/lib/course-notes.ts");
+  const mine = doc("My own mock", "Past paper", false);
+  const odd = doc("XYZ · Paper", "Past paper");
+  const { tree, rest } = partitionCourseFiles([mine, doc("DT · RTP May 2026", "RTP"), odd, doc("DT · RTP Nov 2025", "RTP")], ["dt"]);
+  assert.deepEqual(tree[0].branches[0].files.map(file => file.title), ["DT · RTP May 2026", "DT · RTP Nov 2025"]);
+  assert.deepEqual(rest, [mine, odd]);
+});
