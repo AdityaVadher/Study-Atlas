@@ -51,6 +51,9 @@ export type SharedTools = {
 /** What the linked-note pane passes to its reader. */
 export type NotePane = {
   tools: SharedTools;
+  /** The module's page layout, so both sides scroll the same way. */
+  layout: ReaderLayout;
+  onBackground: (background: NoteBackground) => void;
   clips: NoteClip[];
   reveal?: { page: number; rect: Rect; key: number };
   onPage: (page: number) => void;
@@ -128,7 +131,7 @@ export function Reader({ owner, id, pages, start, question, top, fullHeight, han
       return isLayout(saved) ? saved : "page";
     } catch { return "page"; }
   });
-  const layout: ReaderLayout = fullHeight && !pane ? savedLayout : "page";
+  const layout: ReaderLayout = pane ? pane.layout : fullHeight ? savedLayout : "page";
   function setLayout(next: ReaderLayout) {
     updateLayout(next);
     try { localStorage.setItem(layoutKey, next); } catch { /* Not saved. */ }
@@ -410,7 +413,8 @@ export function Reader({ owner, id, pages, start, question, top, fullHeight, han
       <div className="reader-note" hidden={!note.open} data-side={note.side}
         style={{ order: note.side === "left" ? -1 : 1 }}>
         <LinkedNotePane owner={owner} note={linked} error={linkError} side={note.side}
-          tools={tools} clips={noteClips} reveal={reveal}
+          tools={tools} layout={layout} clips={noteClips} reveal={reveal}
+          onBackground={(background) => setLinked((current) => (current ? { ...current, background } : current))}
           onPage={(n) => { notePage.current = n; }}
           onRename={(title) => setLinked((current) => (current ? { ...current, title } : current))}
           onPages={(pages) => setLinked((current) => (current ? { ...current, pages } : current))}
@@ -508,6 +512,7 @@ function Page({
     setBackgroundError("");
     try {
       await requestReader({ action: "background", id, background: next }, owner);
+      pane?.onBackground(next);
       refreshBackground(() => router.refresh());
     } catch (error) {
       setBackgroundError(error instanceof Error ? error.message : "Background could not be saved.");
@@ -958,25 +963,54 @@ function Page({
   // A barrel click may arrive during hover, without a tip touching the page.
   const hoverPointer = useRef<number | null>(null);
   const barrelPointer = useRef<number | null>(null);
+  // A barrel click cycles the pen colours; holding the barrel erases until it is let go.
+  const barrelHold = useRef<{ timer: number; erasing: { restore: Tool } | null } | null>(null);
+  const restoreAfterErase = useRef<Tool | null>(null);
   function cyclePen() {
     if (reading || !ready || conflict || drawing || writing.current || erasing.current || pan.current) return;
     select([]);
     setShape("Freehand");
-    const colour = tool === "Pen" ? styles.Pen.colour + 1 : 0;
-    if (colour === styles.Pen.colours.length) {
-      setTool("Eraser");
-    } else {
-      setStyles({ ...styles, Pen: { ...styles.Pen, colour } });
-      setTool("Pen");
-    }
+    const colour = tool === "Pen" ? (styles.Pen.colour + 1) % styles.Pen.colours.length : styles.Pen.colour;
+    setStyles({ ...styles, Pen: { ...styles.Pen, colour } });
+    setTool("Pen");
+  }
+  function releaseBarrel() {
+    const hold = barrelHold.current;
+    barrelHold.current = null;
+    if (!hold) return;
+    window.clearTimeout(hold.timer);
+    if (!hold.erasing) return cyclePen();
+    // Finish an erase still under the tip before handing the pen back.
+    if (erasing.current) restoreAfterErase.current = hold.erasing.restore;
+    else setTool(hold.erasing.restore);
   }
   function barrelClick(e: PointerEvent<SVGSVGElement>) {
     if (reading) return false;
     const pressed = penButton(e, hoverPointer);
     const held = barrelPointer.current === e.pointerId;
-    if (pressed && !held) cyclePen();
+    if (pressed && !held && e.type !== "pointerup") {
+      const restore = tool;
+      barrelHold.current = {
+        erasing: null,
+        timer: window.setTimeout(() => {
+          const hold = barrelHold.current;
+          if (!hold || writing.current || pan.current) return;
+          select([]);
+          hold.erasing = { restore };
+          setTool("Eraser");
+        }, 450),
+      };
+    }
+    const tipLiftedWhileHeld = e.type === "pointerup" && (e.buttons & 2) !== 0 && Boolean(barrelHold.current?.erasing);
     if (pressed && e.type !== "pointerup") barrelPointer.current = e.pointerId;
-    else if (held) barrelPointer.current = null;
+    else if (tipLiftedWhileHeld) return false;
+    else if (held || pressed) {
+      barrelPointer.current = null;
+      if (held) releaseBarrel();
+      else cyclePen();
+    }
+    // While the barrel is held to erase, a tip on the page erases.
+    if (pressed && barrelHold.current?.erasing && (e.buttons & 1) !== 0) return false;
     if (pressed) e.preventDefault();
     return pressed;
   }
@@ -1076,6 +1110,10 @@ function Page({
       erasing.current = null;
       setDrawing(false);
       setPreview(null);
+      if (restoreAfterErase.current) {
+        setTool(restoreAfterErase.current);
+        restoreAfterErase.current = null;
+      }
       if (e.type === "pointerup" && erase.value !== latest.current) {
         record(erase.value);
       }
@@ -1496,12 +1534,20 @@ function Page({
             {(continuous ? groupsFor(pages, flow.spread) : [groupOf(page, pages, flow.spread)]).map((group) => (
               <div key={group[0]} className="reader-spread">
                 {group.map((n) => n === page ? (
-                  <div key={n} className="reader-slot" data-page={n} data-active-page style={{ aspectRatio: pdf ? aspect(n) : 1 / 1.414 }}>
+                  <div key={n} className="reader-slot" data-page={n} data-note-page={pane ? n : undefined} data-active-page style={{ aspectRatio: pdf ? aspect(n) : 1 / 1.414 }}>
                     {surface(true)}
                   </div>
                 ) : (
                   <PagePreview key={n} {...{ pdf, owner, id, n }} aspect={pdf ? aspect(n) : 1 / 1.414}
-                    background={initialBackground} root={viewportRef} onActivate={activate} />
+                    background={initialBackground} root={viewportRef} onActivate={activate} noteTarget={Boolean(pane)}>
+                    {pane?.clips.filter((placed) => placed.page === n).map((placed) => (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img key={placed.id} src={placed.src} alt="" className="placed-clip-preview" style={{
+                        left: placed.rect[0] * 100 + "%", top: placed.rect[1] * 100 + "%",
+                        width: placed.rect[2] * 100 + "%", height: placed.rect[3] * 100 + "%",
+                      }} />
+                    ))}
+                  </PagePreview>
                 ))}
               </div>
             ))}

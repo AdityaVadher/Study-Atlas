@@ -140,3 +140,20 @@ test("the module's note is a real note: shared pen, rename, tab, folder listing 
   await expect(page).toHaveURL(/existing\/guide/);
   await expect(tabs.getByRole("link", { name: "Existing notebook", exact: true })).toBeVisible();
 });
+
+test("the module's note follows the PDF's scroll layout and keeps its paper style", async ({ page, request, context, baseURL }) => {
+  const reader = await open(page, request, context, baseURL);
+  await reader.getByRole("button", { name: "View options" }).click();
+  await reader.getByRole("group", { name: "View options" }).getByRole("button", { name: "Vertical scroll", exact: true }).click();
+  await reader.getByRole("button", { name: "Note", exact: true }).click();
+  const note = page.locator(".reader-note");
+  await expect(note.getByRole("textbox", { name: "Note name" })).toHaveValue("Existing PDF — notes", { timeout: 30_000 });
+  await expect(note.locator(".reader-flow[data-flow='vertical']")).toBeVisible();
+  await note.getByRole("button", { name: "Add page" }).click();
+  await expect(note.locator("[data-page]")).toHaveCount(2);
+  await note.getByLabel("Page background").selectOption("ruled");
+  await expect(note.getByLabel("Page background")).toHaveValue("ruled");
+  await expect(note.locator(".note-paper[data-background='ruled']").first()).toBeVisible();
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(page.locator(".reader-note").getByLabel("Page background")).toHaveValue("ruled", { timeout: 30_000 });
+});

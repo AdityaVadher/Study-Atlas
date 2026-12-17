@@ -9,13 +9,15 @@ import type { NoteBackground } from "@/lib/reader-types";
 
 /** The module's note: a real handwritten note beside the PDF, sharing its toolbar. */
 export function LinkedNotePane({
-  owner, note, error, side, tools, clips, reveal, onPage, onRename, onPages, onSide, onWidth, onClose, onMove, onRemove, onOpenSource,
+  owner, note, error, side, tools, layout, onBackground, clips, reveal, onPage, onRename, onPages, onSide, onWidth, onClose, onMove, onRemove, onOpenSource,
 }: {
   owner: string;
   note?: LinkedNote;
   error: string;
   side: "left" | "right";
   tools: SharedTools;
+  layout: NotePane["layout"];
+  onBackground: NotePane["onBackground"];
   clips: NoteClip[];
   reveal?: NotePane["reveal"];
   onPage: (page: number) => void;
@@ -107,7 +109,7 @@ export function LinkedNotePane({
         {note && (
           <Reader key={note.id + ":" + note.pages} owner={owner} id={note.id} pages={note.pages} start={Math.min(start, note.pages)}
             fullHeight handwritten initialBackground={(note.background ?? "blank") as NoteBackground}
-            pane={{ tools, clips, reveal, onPage, onMove, onRemove, onOpenSource }} />
+            pane={{ tools, layout, onBackground, clips, reveal, onPage, onMove, onRemove, onOpenSource }} />
         )}
       </section>
     </>

@@ -291,7 +291,7 @@ test("one drag erases multiple strokes, precision splits ink, and undo restores 
   await button("Undo").click();
   await expect(strokes(page)).toHaveCount(3);
   await saved(page);
-  await button("Precision").click();
+  await button("Precision eraser").click();
   await move(400, 40);
   await page.mouse.down();
   await move(400, 190);
@@ -308,7 +308,7 @@ test("one drag erases multiple strokes, precision splits ink, and undo restores 
   await expect(strokes(page)).toHaveCount(5);
 });
 
-test("pen barrel cycles three pen colours and eraser once per click from the selected preset", async ({ page, context, request, baseURL }) => {
+test("pen barrel clicks cycle three pen colours and holding it erases until released", async ({ page, context, request, baseURL }) => {
   await request.post(fixtureURL + "/reset");
   await signIn(context, baseURL);
   await page.goto("/study/notes/" + pdfId);
@@ -330,9 +330,10 @@ test("pen barrel cycles three pen colours and eraser once per click from the sel
   }
 
   await colour(1).click();
+  // Tab S9 hover press: 0 → 1 → 0 moves count as one click.
   const hover = buttons => sheet.dispatchEvent("pointermove", { ...event, button: -1, buttons });
   await hover(0);
-  for (const next of [colour(2), colour(3), eraser, colour(1)]) {
+  for (const next of [colour(2), colour(3), colour(1)]) {
     await hover(1);
     await hover(1);
     await hover(0);
@@ -345,32 +346,37 @@ test("pen barrel cycles three pen colours and eraser once per click from the sel
   await sheet.dispatchEvent("pointermove", { ...event, buttons: 0 });
   await expect(colour(3)).toHaveAttribute("aria-pressed", "true");
   await clickBarrel();
-  await expect(eraser).toHaveAttribute("aria-pressed", "true");
-  await sheet.dispatchEvent("pointerdown", { ...event, pointerType: "mouse" });
-  await expect(eraser).toHaveAttribute("aria-pressed", "true");
-  await clickBarrel();
-  await expect(pen).toHaveAttribute("aria-pressed", "true");
   await expect(colour(1)).toHaveAttribute("aria-pressed", "true");
-  await expect(strokes(page)).toHaveCount(1);
 
+  // Holding the barrel switches to the eraser; letting go returns to the same pen.
   await colour(3).click();
-  await clickBarrel();
-  await expect(eraser).toHaveAttribute("aria-pressed", "true");
-  await pen.click();
+  await sheet.dispatchEvent("pointermove", event);
+  await expect(eraser).toHaveAttribute("aria-pressed", "true", { timeout: 2000 });
+  await sheet.dispatchEvent("pointermove", { ...event, buttons: 0 });
+  await expect(pen).toHaveAttribute("aria-pressed", "true");
   await expect(colour(3)).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("button", { name: "Highlight", exact: true }).click();
+
+  // From the highlighter, a click goes to the pen at its current colour; a hold returns to the highlighter.
+  const highlight = page.getByRole("button", { name: "Highlight", exact: true });
+  await highlight.click();
   await clickBarrel();
   await expect(pen).toHaveAttribute("aria-pressed", "true");
-  await expect(colour(1)).toHaveAttribute("aria-pressed", "true");
+  await expect(colour(3)).toHaveAttribute("aria-pressed", "true");
+  await highlight.click();
+  await sheet.dispatchEvent("pointermove", event);
+  await expect(eraser).toHaveAttribute("aria-pressed", "true", { timeout: 2000 });
+  await sheet.dispatchEvent("pointermove", { ...event, buttons: 0 });
+  await expect(highlight).toHaveAttribute("aria-pressed", "true");
+  await pen.click();
   await sheet.dispatchEvent("pointerup", { ...event, buttons: 0 });
-  await expect(colour(2)).toHaveAttribute("aria-pressed", "true");
+  await expect(colour(1)).toHaveAttribute("aria-pressed", "true");
   await sheet.dispatchEvent("pointerdown", { ...event, button: 0, buttons: 3 });
   await sheet.dispatchEvent("pointerup", { ...event, button: 0, buttons: 0 });
-  await expect(colour(3)).toHaveAttribute("aria-pressed", "true");
+  await expect(colour(2)).toHaveAttribute("aria-pressed", "true");
   await expect(strokes(page)).toHaveCount(1);
-  const cycle = page.getByRole("button", { name: "Cycle pen colour and eraser" });
+  const cycle = page.getByRole("button", { name: "Cycle pen colour" });
   await cycle.click();
-  await expect(eraser).toHaveAttribute("aria-pressed", "true");
+  await expect(colour(3)).toHaveAttribute("aria-pressed", "true");
   await cycle.click();
   await expect(colour(1)).toHaveAttribute("aria-pressed", "true");
   const session = await context.newCDPSession(page);

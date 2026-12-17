@@ -66,7 +66,7 @@ export function Ink({ lines }: { lines: Stroke[] }) {
 }
 
 /** A read-only page in a scrolling layout. Pen or mouse makes it the editable page. */
-export function PagePreview({ pdf, owner, id, n, aspect, background, root, onActivate }: {
+export function PagePreview({ pdf, owner, id, n, aspect, background, root, onActivate, noteTarget, children }: {
   pdf?: PDFDocumentProxy;
   owner: string;
   id: string;
@@ -75,6 +75,9 @@ export function PagePreview({ pdf, owner, id, n, aspect, background, root, onAct
   background: NoteBackground;
   root: RefObject<HTMLDivElement | null>;
   onActivate: (n: number) => void;
+  /** Marks a page of the module's note as a drop target for clips. */
+  noteTarget?: boolean;
+  children?: React.ReactNode;
 }) {
   const slot = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -140,7 +143,7 @@ export function PagePreview({ pdf, owner, id, n, aspect, background, root, onAct
     };
   }, [near, pdf, id, n, owner]);
   return (
-    <div ref={slot} className="reader-slot" data-page={n} style={{ aspectRatio: aspect }}
+    <div ref={slot} className="reader-slot" data-page={n} data-note-page={noteTarget ? n : undefined} style={{ aspectRatio: aspect }}
       onPointerDown={(e) => {
         if (e.pointerType !== "touch" && e.button === 0) onActivate(n);
       }}>
@@ -151,6 +154,7 @@ export function PagePreview({ pdf, owner, id, n, aspect, background, root, onAct
         fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
         <Ink lines={lines} />
       </svg>
+      {children}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Undo2, Redo2, Repeat2, Lasso, SlidersHorizontal, RectangleHorizontal, Circle, Minus, Pencil, Star, Hand, Eraser, Check, X, Crop } from "lucide-react";
+import { Undo2, Redo2, Repeat2, Lasso, SlidersHorizontal, RectangleHorizontal, Circle, Minus, Pencil, Star, Hand, Eraser, Check, X, Crop, Crosshair } from "lucide-react";
 import {
   defaults,
   selectedInk,
@@ -88,6 +88,8 @@ export function InkBar({
   redo?: () => void;
 }) {
   const brush = tool === "Pen" || tool === "Highlight" ? tool : null;
+  // The pen controls stay in place, greyed out, while erasing so the toolbar never jumps.
+  const erasing = tool === "Eraser";
   const [panel, setPanel] = useState<"width" | "colour" | "options" | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const active = styles[brush ?? "Pen"];
@@ -185,24 +187,12 @@ export function InkBar({
             </button>
           ))}
           <button type="button" className={keyClass} disabled={drawing || !cyclePen}
-            aria-label="Cycle pen colour and eraser" title="Cycle pen colour and eraser"
+            aria-label="Cycle pen colour" title="Cycle pen colour (hold the pen button to erase)"
             onClick={() => { setPanel(null); cyclePen?.(); }}>
             <Repeat2 size={22} />
           </button>
         </div>
-        {tool === "Lasso" ? selectionControls : tool === "Clip" ? clipControls : tool === "Eraser" ? (
-          <div role="group" aria-label="Eraser mode" className="flex items-center gap-1 text-sm">
-            {(["Stroke", "Precision"] as const).map((mode) => (
-              <button key={mode} type="button" disabled={drawing}
-                className="h-11 min-w-max rounded-lg px-3 aria-pressed:bg-[var(--accent-soft)] aria-pressed:font-bold"
-                aria-pressed={eraserMode === mode}
-                title={mode === "Stroke" ? "Remove whole strokes" : "Erase only where you drag"}
-                onClick={() => setEraserMode(mode)}>
-                {mode}
-              </button>
-            ))}
-          </div>
-        ) : !brush ? (
+        {tool === "Lasso" ? selectionControls : tool === "Clip" ? clipControls : !brush && tool !== "Eraser" ? (
           <small className="flex h-11 w-[264px] items-center justify-center">
             Drag to move around the page
           </small>
@@ -212,8 +202,8 @@ export function InkBar({
             {active.widths.map((width, i) => (
               <button
                 key={i}
-                disabled={drawing}
-                aria-pressed={i === active.width}
+                disabled={drawing || erasing}
+                aria-pressed={!erasing && i === active.width}
                 aria-label={["Fine", "Medium", "Bold"][i] + " stroke"}
                 title={"Thickness " + width + " · tap again to adjust"}
                 className={keyClass + " aria-pressed:bg-current/10"}
@@ -229,8 +219,8 @@ export function InkBar({
             {active.colours.map((c, i) => (
               <button
                 key={i}
-                disabled={drawing}
-                aria-pressed={i === active.colour}
+                disabled={drawing || erasing}
+                aria-pressed={!erasing && i === active.colour}
                 aria-label={"Colour " + (i + 1)}
                 title={c + " · tap again to customise"}
                 className={keyClass}
@@ -255,12 +245,20 @@ export function InkBar({
                 </span>
               </button>
             ))}
-            <button type="button" aria-label="Ink options" title="Shapes, favourites and input"
+            {erasing ? (
+              <button type="button" aria-label="Precision eraser" disabled={drawing}
+                aria-pressed={eraserMode === "Precision"}
+                title={eraserMode === "Precision" ? "Erasing only where you drag · tap to remove whole strokes" : "Removing whole strokes · tap to erase only where you drag"}
+                className={keyClass + " aria-pressed:bg-[var(--highlight-bg)] aria-pressed:text-[var(--highlight)]"}
+                onClick={() => setEraserMode(eraserMode === "Precision" ? "Stroke" : "Precision")}>
+                <Crosshair size={20} />
+              </button>
+            ) : <button type="button" aria-label="Ink options" title="Shapes, favourites and input"
               aria-expanded={panel === "options"} disabled={drawing}
               className={keyClass + (pen && shape !== "Freehand" ? " bg-[var(--highlight-bg)] text-[var(--highlight)]" : "")}
               onClick={() => setPanel(panel === "options" ? null : "options")}>
               <Options size={20}/>
-            </button>
+            </button>}
           </div>
         )}
       </div>

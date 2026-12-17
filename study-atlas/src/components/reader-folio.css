@@ -136,6 +136,7 @@
   pointer-events: none;
   outline: 1px dashed transparent;
 }
+.placed-clip-preview { position: absolute; object-fit: contain; pointer-events: none; }
 .placed-clip img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .placed-clip[data-movable] { pointer-events: auto; cursor: grab; touch-action: none; }
 .placed-clip[data-movable]:hover { outline-color: #2384ec; }
