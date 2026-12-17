@@ -32,10 +32,21 @@ dialog.card-focus::backdrop { background: var(--study-wash, var(--page-bg)); }
   touch-action: pan-y;
   user-select: none;
   -webkit-user-select: none;
-  cursor: grab;
 }
 .card-focus-card:focus { outline: none; }
-.card-focus-card[data-dragging=true] { cursor: grabbing; }
+.card-focus-deck {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: clamp(8px, 1.6vw, 16px);
+  min-height: 0;
+}
+.card-focus-cell { position: relative; display: flex; align-self: stretch; min-width: 0; min-height: 0; }
+.card-focus-cell > .card-focus-card { flex: 1; min-width: 0; z-index: 1; }
+@media (max-width: 639px) {
+  .card-focus-deck { grid-template-columns: minmax(0, 1fr); }
+  .card-focus-deck > .card-arrow { display: none; }
+}
 .card-focus-bar {
   flex: none;
   display: grid;
@@ -111,44 +122,125 @@ dialog.card-focus::backdrop { background: var(--study-wash, var(--page-bg)); }
 .card-focus-hint {
   flex: none;
   margin: 0;
-  padding: 0 16px 14px;
+  padding: 6px 16px 18px;
   text-align: center;
   font-size: 12.5px;
   color: var(--muted);
 }
-.card-focus-verdict {
-  position: absolute;
-  inset: 64px auto auto 50%;
-  display: grid;
-  gap: 2px;
-  min-width: 7.5rem;
-  padding: 8px 18px;
-  border-radius: 999px;
-  text-align: center;
-  background: var(--panel-strong);
-  box-shadow: 0 6px 20px -10px #18244766;
-  pointer-events: none;
-  opacity: 0;
-  transform: translateX(-50%);
-}
-.card-focus-verdict[data-side] { opacity: 1; }
-.card-focus-verdict strong { font-size: 17px; font-weight: 650; letter-spacing: -.02em; }
-.card-focus-verdict small { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.card-focus-verdict[data-side=right] { background: var(--highlight-bg); color: var(--highlight); }
-.card-focus-verdict[data-side=left] { background: color-mix(in srgb, #a23a3a 14%, var(--panel-strong)); color: #a23a3a; }
-html[data-theme=dark] .card-focus-verdict[data-side=left] { background: color-mix(in srgb, #ffb4b0 16%, var(--panel-strong)); color: #ffb4b0; }
-.card-focus-verdict[data-side=wait] { color: var(--muted); }
 html:has(dialog.card-focus[open]) { overflow: hidden; }
 @media (prefers-reduced-motion: no-preference) {
-  .card-focus-card { transition: transform var(--folio-shift, 180ms) cubic-bezier(.2, .8, .2, 1), opacity var(--folio-shift, 180ms) ease; }
-  .card-focus-card[data-dragging=true] { transition: none; }
-  .card-focus-card[data-leaving=true] { transition: transform 180ms ease-in, opacity 180ms ease-in; }
   dialog.card-focus[open] .card-focus-text { animation: card-focus-in var(--folio-reveal, 150ms) cubic-bezier(.2, .8, .2, 1) backwards; }
-  .card-focus-verdict { transition: opacity var(--folio-press, 90ms) ease; }
 }
 @keyframes card-focus-in { from { opacity: 0; } }
+
+/* Compact grade pills: choosing one selects it (lifted white), Next submits. */
+.card-focus-actions {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 12px 16px;
+}
+.card-grades button[data-grade] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex: 1 1 0;
+  max-width: 104px;
+  min-width: 0;
+  min-height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--border-soft);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--foreground);
+  font: 590 13px / 1.1 var(--font-space-grotesk, var(--folio-sans, system-ui, sans-serif));
+  letter-spacing: -.01em;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background var(--folio-press, 90ms) ease, box-shadow var(--folio-press, 90ms) ease;
+}
+.card-grades button[data-grade] .recall-interval { font-size: 11px; color: var(--muted); }
+.card-grades button[data-grade="1"] { color: #a23a3a; }
+html[data-theme=dark] .card-grades button[data-grade="1"] { color: #ffb4b0; }
+.card-grades button[data-grade][aria-pressed=true] {
+  background: var(--panel-strong);
+  border-color: var(--border-soft);
+  box-shadow: 0 1px 2px #171c3614, 0 6px 14px -8px #18244766;
+  font-weight: 680;
+}
+.card-grades button[data-grade]:disabled { cursor: default; }
+.card-grades button[data-grade]:disabled:not([aria-pressed=true]) { opacity: .55; }
+.card-grades button[data-grade]:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; }
+@media (pointer: coarse) { .card-grades button[data-grade] { min-height: 44px; } }
+
+/* Round Previous / Next arrows beside the card (hidden on phones, which swipe). */
+.card-arrow {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid var(--border-soft);
+  border-radius: 999px;
+  background: var(--panel-strong);
+  color: var(--muted);
+  box-shadow: 0 1px 2px #171c3612, 0 6px 14px -8px #18244755;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform var(--folio-press, 90ms) cubic-bezier(.2, .8, .2, 1), color var(--folio-press, 90ms) ease;
+}
+.card-arrow:disabled { opacity: .4; box-shadow: none; cursor: default; }
+.card-arrow:not(:disabled):active { transform: scale(.94); }
+.card-arrow:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; }
+@media (hover: hover) { .card-arrow:not(:disabled):hover { color: var(--foreground); } }
+@media (max-width: 639px) { .card-arrow { display: none; } }
+
+/* The tucked-away card used while shuffling. */
+.card-ghost.card-ghost { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+.card-ghost-body {
+  display: grid;
+  gap: 14px;
+  margin: auto;
+  width: min(100%, 40rem);
+  max-height: 100%;
+  padding: 24px clamp(18px, 5vw, 56px);
+  overflow: hidden;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.card-ghost-q { margin: 0; font: 480 clamp(20px, 2.4vw, 30px) / 1.2 var(--font-atlas-display, Georgia, serif); letter-spacing: -.03em; white-space: pre-line; }
+.card-ghost-a { margin: 0; font-size: 16px; line-height: 1.5; white-space: pre-line; color: var(--foreground); }
+
+@keyframes card-shake-a { 20% { transform: translateX(-6px); } 45% { transform: translateX(5px); } 70% { transform: translateX(-3px); } 100% { transform: none; } }
+@keyframes card-shake-b { 20% { transform: translateX(-6px); } 45% { transform: translateX(5px); } 70% { transform: translateX(-3px); } 100% { transform: none; } }
+@keyframes grade-pulse-a { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--foreground) 32%, transparent); } 100% { box-shadow: 0 0 0 7px transparent; } }
+@keyframes grade-pulse-b { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--foreground) 32%, transparent); } 100% { box-shadow: 0 0 0 7px transparent; } }
+@keyframes shuffle-in-next { from { opacity: 0; transform: translateY(24px) scale(.965); } }
+@keyframes shuffle-out-next { to { opacity: 0; transform: translateY(30px) scale(.94); } }
+@keyframes shuffle-in-prev { from { opacity: 0; transform: translateY(-18px) scale(1.015); } }
+@keyframes shuffle-out-prev { to { opacity: 0; transform: translateY(14px) scale(.95); } }
+@keyframes shuffle-fade-in { from { opacity: 0; } }
+@keyframes shuffle-fade-out { to { opacity: 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  [data-nudge=a] { animation: card-shake-a 300ms cubic-bezier(.2, .8, .2, 1); }
+  [data-nudge=b] { animation: card-shake-b 300ms cubic-bezier(.2, .8, .2, 1); }
+  .card-grades[data-nudge], .card-focus-hint[data-nudge] { animation: none; }
+  .card-grades[data-nudge=a] button, .recall-actions[data-nudge=a] button { animation: grade-pulse-a 600ms ease-out; }
+  .card-grades[data-nudge=b] button, .recall-actions[data-nudge=b] button { animation: grade-pulse-b 600ms ease-out; }
+  [data-shuffle="1"] { animation: shuffle-in-next 260ms cubic-bezier(.2, .8, .2, 1) backwards; }
+  [data-shuffle="-1"] { animation: shuffle-in-prev 260ms cubic-bezier(.2, .8, .2, 1) backwards; }
+  .card-ghost[data-dir="1"] { animation: shuffle-out-next 260ms cubic-bezier(.2, .8, .2, 1) forwards; }
+  .card-ghost[data-dir="-1"] { animation: shuffle-out-prev 260ms cubic-bezier(.2, .8, .2, 1) forwards; }
+}
 @media (prefers-reduced-motion: reduce) {
-  .card-focus-card { transition: none; }
+  [data-nudge] { animation: none; }
+  .card-grades[data-nudge] button { box-shadow: 0 0 0 3px color-mix(in srgb, var(--foreground) 30%, transparent); }
+  [data-shuffle] { animation: shuffle-fade-in 160ms ease backwards; }
+  .card-ghost { animation: shuffle-fade-out 160ms ease forwards; }
 }
 
 html[data-theme=dark] .card-focus-card { background: color-mix(in srgb, #2b2f45 94%, transparent); }

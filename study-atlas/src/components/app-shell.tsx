@@ -13,6 +13,7 @@ import { LegalFooter } from "@/components/legal-footer";
 import { NavigationProgress } from "@/components/navigation-progress";
 import { MiniFocus } from "./mini-focus";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { useEdgePullback } from "@/components/use-edge-pullback";
 
 export function AppShell(props: {
   title: string;
@@ -27,6 +28,7 @@ export function AppShell(props: {
   const fullHeight = props.fullHeight && pathname !== "/study/notes";
   const showGlobalTimer = !props.signedOut && !fullHeight && pathname !== "/study/focus" && pathname !== "/";
   const timerAboveStudy = pathname === "/study/notes" || pathname === "/study/flashcards";
+  useEdgePullback(!fullHeight && pathname !== "/study/notes");
   const searchToggle = useRef<HTMLButtonElement>(null);
   // Quick find lives in GlobalSearch's own dialog; the button and Cmd/Ctrl+K just ask it to open.
   const openSearch = useCallback(() => {

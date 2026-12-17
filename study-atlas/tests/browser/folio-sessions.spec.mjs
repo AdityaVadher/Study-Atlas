@@ -29,6 +29,8 @@ test("practice progress and completion keep keyboard focus in the study flow", a
   await page.getByRole("button", { name: /Show answer/ }).press("Enter");
   await expect(page.getByRole("button", { name: /Again/ })).toBeFocused();
   await page.keyboard.press("3");
+  await expect(page.getByRole("button", { name: "Good", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("ArrowRight");
   await expect(page.getByRole("heading", { name: "Practice complete" })).toBeFocused();
   await expect(page.getByText("1 card practised this visit.")).toBeVisible();
 });
@@ -75,7 +77,26 @@ test("review switches subjects without losing a revealed card or rating another 
   await expect(page.getByRole("button", { name: "Review options" })).toBeInViewport({ ratio: .99 });
   expect(reviews).toHaveLength(0);
   const saved = page.waitForResponse(r => r.url().endsWith("/api/review"));
+  const swipe = (dx, dy = 0) => page.locator(".recall-card").evaluate((el, [dx, dy]) => {
+    const point = (x, y) => new Touch({ identifier: 1, target: el, clientX: x, clientY: y });
+    const send = (type, list) => el.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches: type === "touchend" ? [] : list, changedTouches: list }));
+    send("touchstart", [point(200, 400)]);
+    send("touchmove", [point(200 + dx, 400 + dy)]);
+    send("touchend", [point(200 + dx, 400 + dy)]);
+  }, [dx, dy]);
+  await expect(page.getByRole("button", { name: "Next card" })).toBeHidden();
+  // Swiping to the next card needs a grade first: the card shakes and nothing is saved.
+  await swipe(-120);
+  await expect(page.locator(".recall-card")).toHaveAttribute("data-nudge", /a|b/);
+  await expect(page.getByRole("status").filter({ hasText: "Pick Again, Hard, Good or Easy first" })).toHaveCount(1);
+  expect(reviews).toHaveLength(0);
   await page.getByRole("button", { name: "Good", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Good", exact: true })).toHaveAttribute("aria-pressed", "true");
+  expect(reviews).toHaveLength(0);
+  // A mostly vertical drag is a scroll, not a swipe.
+  await swipe(-80, 200);
+  expect(reviews).toHaveLength(0);
+  await swipe(-120);
   const result = await saved;
   expect(result.ok(), await result.text()).toBeTruthy();
   const { card } = await result.json();
