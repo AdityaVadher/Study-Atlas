@@ -1226,3 +1226,22 @@ html[data-theme=dark] .showcase-grades span:first-child { color: #ffb4b0; }
   .showcase-desk { padding: 10px; gap: 8px; }
   .showcase-focus, .showcase-exam { display: none; }
 }
+
+/* Analysis: one disclosure per subject, chapters inside. The tone is the
+   paper's wash mixed into the panel, so it follows light and dark themes. */
+.subject-progress {--tone:var(--highlight);margin-top:1rem;padding-left:1.1rem!important;border-top:1px solid var(--border-soft);border-left:4px solid var(--tone);padding:.25rem 0 .75rem .75rem;background:color-mix(in srgb,var(--tone) 10%,transparent);border-radius:0 10px 10px 0}
+.subject-progress[data-subject-tone="chart-line-up"] {--tone:#e9a93a}
+.subject-progress[data-subject-tone="book-open"] {--tone:#5b86e0}
+.subject-progress[data-subject-tone="magnifying-glass"] {--tone:#a972d6}
+.subject-progress[data-subject-tone="scales"] {--tone:#5aa83a}
+.subject-progress[data-subject-tone="receipt"] {--tone:#e0705e}
+.subject-progress[data-subject-tone="briefcase"] {--tone:#d2b21f}
+.subject-progress-row {display:grid;grid-template-columns:2fr 1fr 1fr;align-items:center;gap:.75rem;min-height:44px;padding:.5rem .75rem .5rem 0;list-style:none;overflow-wrap:anywhere}
+.subject-progress-row::-webkit-details-marker {display:none}
+.subject-progress-row::before {content:"";position:absolute;left:-.1rem;top:1.35rem;width:.5rem;height:.5rem;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);transition:transform .15s}
+.subject-progress {position:relative}
+.subject-progress[open] > .subject-progress-row::before {transform:rotate(45deg)}
+.subject-progress progress::-webkit-progress-value {background:var(--tone)}
+.subject-progress progress::-moz-progress-bar {background:var(--tone)}
+@media (max-width:639px) {.subject-progress-row {grid-template-columns:1fr 1fr}.subject-progress-row > :first-child {grid-column:1 / -1}}
+@media (prefers-reduced-motion:reduce) {.subject-progress-row::before {transition:none}}

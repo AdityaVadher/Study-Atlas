@@ -18,6 +18,7 @@ export function recall(
     string,
     {
       name: string;
+      subject: string | null;
       total: number;
       seen: number;
       reviews: number;
@@ -36,6 +37,7 @@ export function recall(
       name: c.subjectCode && !c.deckTitle.startsWith(c.subjectCode)
         ? c.subjectCode + " · " + c.deckTitle
         : c.deckTitle,
+      subject: c.subjectCode ?? null,
       total: 0,
       seen: 0,
       reviews: 0,

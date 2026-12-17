@@ -14,6 +14,7 @@ import {
   type ActivityParams,
 } from "@/components/activity-trends";
 import { recall } from "@/lib/recall";
+import { groupDecksBySubject } from "@/lib/deck-subjects";
 import { formatRange } from "@/lib/format-date";
 
 export const metadata = {
@@ -83,7 +84,6 @@ async function RecallOverview({
     a.total && a.previous
       ? Math.round(100 * (a.previousMiss / a.previous - a.ratings[0] / a.total))
       : null;
-  const subjects = new Set(cards.map((c) => c.subjectCode).filter(Boolean));
   const queue = counts.dueReviews + counts.newAvailable;
   const stats = [
     [
@@ -267,50 +267,85 @@ async function RecallOverview({
           <section className="surface analysis-card">
             <h2>Deck progress</h2>
             <small>
-              Sorted by Again ratings over {span} days. Coverage and lapses show
-              your full history.
+              One row per subject, in paper order. Open a subject for its
+              chapters, sorted by Again ratings over {span} days. Coverage and
+              lapses show your full history.
             </small>
             {!cards.length && (
               <p className="mt-4">
                 No decks yet. Your first deck will appear here.
               </p>
             )}
-            {a.decks.map((d, i) => (
-              <div
-                key={i}
-                className="grid [overflow-wrap:anywhere] sm:grid-cols-[2fr_1fr_1fr] items-center gap-3 border-t border-[var(--border-soft)] mt-4 pt-4"
+            {groupDecksBySubject(a.decks).map((g) => (
+              <details
+                key={g.key}
+                className="subject-progress"
+                data-subject-tone={g.icon ?? undefined}
               >
-                <div>
-                  {(() => {
-                    const [head, ...rest] = d.name.split(" · ");
-                    const chip = rest.length && subjects.has(head) ? head : "";
-                    return (
-                      <>
-                        {chip && (
-                          <span className="mr-2 inline-block rounded-full bg-[var(--highlight-bg)] px-2 py-0.5 align-middle text-xs text-[var(--highlight)]">
-                            {chip}
-                          </span>
-                        )}
-                        <b>{chip ? rest.join(" · ") : d.name}</b>
-                      </>
-                    );
-                  })()}
-                  <progress aria-label={d.name} value={d.seen} max={d.total} />
-                  <small>
-                    {d.seen} / {d.total} seen
-                  </small>
-                </div>
-                <div>
-                  {pct(d.reviews - d.miss, d.reviews)} recall
-                  <br />
-                  <small>{d.reviews} {d.reviews === 1 ? "review" : "reviews"}</small>
-                </div>
-                <div>
-                  {d.miss} Again
-                  <br />
-                  <small>{d.lapses} lifetime lapses</small>
-                </div>
-              </div>
+                <summary className="subject-progress-row">
+                  <div className="min-w-0">
+                    <b>{g.code}</b>
+                    {g.name !== g.code && (
+                      <span className="subtle"> · {g.name}</span>
+                    )}
+                    <progress
+                      aria-label={g.name + " cards seen"}
+                      value={g.seen}
+                      max={g.total || 1}
+                    />
+                    <small>
+                      {g.seen} / {g.total} seen · {g.decks.length}{" "}
+                      {g.decks.length === 1 ? "chapter" : "chapters"}
+                    </small>
+                  </div>
+                  <div>
+                    {pct(g.reviews - g.miss, g.reviews)} recall
+                    <br />
+                    <small>
+                      {g.reviews} {g.reviews === 1 ? "review" : "reviews"}
+                    </small>
+                  </div>
+                  <div>
+                    {g.miss} Again
+                    <br />
+                    <small>{g.lapses} lifetime lapses</small>
+                  </div>
+                </summary>
+                {g.decks.map((d, i) => (
+                  <div
+                    key={i}
+                    className="grid [overflow-wrap:anywhere] sm:grid-cols-[2fr_1fr_1fr] items-center gap-3 border-t border-[var(--border-soft)] mt-3 pt-3"
+                  >
+                    <div>
+                      <b>
+                        {d.name.startsWith(g.code + " · ")
+                          ? d.name.slice(g.code.length + 3)
+                          : d.name}
+                      </b>
+                      <progress
+                        aria-label={d.name}
+                        value={d.seen}
+                        max={d.total}
+                      />
+                      <small>
+                        {d.seen} / {d.total} seen
+                      </small>
+                    </div>
+                    <div>
+                      {pct(d.reviews - d.miss, d.reviews)} recall
+                      <br />
+                      <small>
+                        {d.reviews} {d.reviews === 1 ? "review" : "reviews"}
+                      </small>
+                    </div>
+                    <div>
+                      {d.miss} Again
+                      <br />
+                      <small>{d.lapses} lifetime lapses</small>
+                    </div>
+                  </div>
+                ))}
+              </details>
             ))}
           </section>
         </>
