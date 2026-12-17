@@ -5,7 +5,7 @@ import "./review-paper.css";
 import { ReviewSubjects } from "./review-subjects";
 import { allStudySubjects, studySubjectKey, studySubjectOptions } from "@/lib/study-subjects";
 import { ArrowLeft, ChevronDown, Library, Maximize2, Tags, X } from "lucide-react";
-import { CardFocus, StarButton, useStarredCards } from "./card-focus";
+import { CardArrow, CardFocus, CardGhost, GradeButtons, StarButton, nudgeAttr, useStarredCards, useSwipe, type Ghost, type Nudge } from "./card-focus";
 
 import { formatDistanceToNow } from "date-fns";
 import { createEmptyCard, fsrs, State, type Card as FsrsCard, type Grade } from "ts-fsrs";
@@ -45,9 +45,9 @@ function nextIntervalLabel(card: StudyCardRecord, rating: number, now: Date) {
   return (days / 365).toFixed(1).replace(/\.0$/, "") + "y";
 }
 
-/** Swiping after the answer is shown: left = Again, right = Good. */
-const swipeRatings = { left: 1, right: 3 } as const;
-const SWIPE_THRESHOLD = 90;
+const SHUFFLE_MS = 280;
+const NUDGE_MS = 700;
+const HISTORY_LIMIT = 100;
 const MANAGE_PAGE_SIZE = 120;
 
 function originLabel(card: StudyCardRecord) {
@@ -127,7 +127,14 @@ export function FlashcardsStudio({ data, links, configuredSubjects, owner = "loc
   const reviewSurface = useRef<HTMLDivElement>(null);
   const answer = useRef<HTMLSpanElement>(null);
   const options = useRef<HTMLDialogElement>(null);
-  const [dragX, setDragX] = useState(0);
+  // Grade picked for the live card (applied by Next) and this visit's reviewed cards, so Previous can look back.
+  const [picked, setPicked] = useState<{ id: string; grade: number } | null>(null);
+  const [history, setHistory] = useState<{ card: StudyCardRecord; grade: number }[]>([]);
+  const [histPos, setHistPos] = useState<number | null>(null);
+  const [nudge, setNudge] = useState<Nudge | null>(null);
+  const [ghost, setGhost] = useState<Ghost | null>(null);
+  const nudgeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const ghostTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [focusCards, setFocusCards] = useState(false);
   const { starred, toggle: toggleStar } = useStarredCards(owner);
   const [error, setError] = useState<string | null>(null);
@@ -137,8 +144,6 @@ export function FlashcardsStudio({ data, links, configuredSubjects, owner = "loc
   const [practisedIds, setPractisedIds] = useState<Set<string>>(() => new Set());
   const [cardUpdates, setCardUpdates] = useState<Map<string, StudyCardRecord>>(() => new Map());
   const [isPending, startTransition] = useTransition();
-  const dragStartX = useRef<number | null>(null);
-  const suppressNextClick = useRef(false);
   const restoreReviewFocus = useRef(false);
   const revealButton = useRef<HTMLButtonElement>(null);
   const firstRating = useRef<HTMLButtonElement>(null);
@@ -199,8 +204,7 @@ export function FlashcardsStudio({ data, links, configuredSubjects, owner = "loc
       (subject === allStudySubjects || studySubjectKey(cardSubject(card)) === subject) && deckKey(card) === remembered);
     setStudyDeck(valid ? remembered : "all");
     setStudySubject(subject);
-    setDragX(0);
-    suppressNextClick.current = false;
+    setHistPos(null);
   }
   function switchPaper(subject: string) {
     changeSubject(subject);
@@ -212,8 +216,13 @@ export function FlashcardsStudio({ data, links, configuredSubjects, owner = "loc
     setStudyDeck("all");
   }
   const topCard = activeDeck[0] ?? null;
-  const currentSubject = topCard ? cardSubject(topCard) : studySubject;
   const revealed = !!topCard && openAnswers.has(topCard.id);
+  const histEntry = histPos !== null ? history[histPos] ?? null : null;
+  const readOnly = !!histEntry;
+  const viewCard = histEntry?.card ?? topCard;
+  const viewRevealed = readOnly || revealed;
+  const viewGrade = histEntry ? histEntry.grade : picked && picked.id === topCard?.id ? picked.grade : null;
+  const canPrev = histPos === null ? history.length > 0 : histPos > 0;
   function setRevealed(show: boolean) {
     if (!topCard) return;
     setOpenAnswers(current => {
@@ -504,7 +513,8 @@ export function FlashcardsStudio({ data, links, configuredSubjects, owner = "loc
     restoreReviewFocus.current = true;
     setError(null);
     setRevealed(false);
-    setDragX(0);
+    setPicked(null);
+    setHistory(current => [...current.slice(-(HISTORY_LIMIT - 1)), { card, grade: rating }]);
     if (practice) {
       setPractisedIds(current => new Set(current).add(card.id));
       return;
@@ -535,11 +545,53 @@ export function FlashcardsStudio({ data, links, configuredSubjects, owner = "loc
             next.delete(card.id);
             return next;
           });
+          setHistory(current => current.filter(entry => entry.card.id !== card.id));
           setError(reviewError instanceof Error ? reviewError.message : "Review failed.");
         })
         .finally(() => setActiveCardId(null));
     });
   }
+
+  useEffect(() => () => {
+    if (nudgeTimer.current) clearTimeout(nudgeTimer.current);
+    if (ghostTimer.current) clearTimeout(ghostTimer.current);
+  }, []);
+
+  function shuffle(dir: 1 | -1) {
+    if (!viewCard) return;
+    setGhost({ id: Date.now(), dir, prompt: viewCard.prompt, answer: viewRevealed ? viewCard.answer : null });
+    if (ghostTimer.current) clearTimeout(ghostTimer.current);
+    ghostTimer.current = setTimeout(() => setGhost(null), SHUFFLE_MS);
+  }
+  function askForGrade() {
+    setNudge(current => ({
+      n: (current?.n ?? 0) + 1,
+      msg: revealed ? "Pick Again, Hard, Good or Easy first" : "Show the answer and pick a grade",
+    }));
+    if (nudgeTimer.current) clearTimeout(nudgeTimer.current);
+    nudgeTimer.current = setTimeout(() => setNudge(null), NUDGE_MS);
+  }
+  function selectGrade(rating: number) {
+    if (topCard && !readOnly && revealed) setPicked({ id: topCard.id, grade: rating });
+  }
+  function goPrevious() {
+    if (!canPrev) return;
+    shuffle(-1);
+    setHistPos(histPos === null ? history.length - 1 : histPos - 1);
+  }
+  function goNext() {
+    if (histPos !== null) {
+      shuffle(1);
+      setHistPos(histPos < history.length - 1 ? histPos + 1 : null);
+      return;
+    }
+    if (!topCard) return;
+    if (!revealed || viewGrade === null) { askForGrade(); return; }
+    shuffle(1);
+    if (activeDeck.length <= 1) setFocusCards(false);
+    review(topCard, viewGrade);
+  }
+  const swipe = useSwipe(goNext, goPrevious);
 
   useEffect(() => {
     if (mode !== "study" || previewCard || !topCard) {
@@ -551,6 +603,15 @@ export function FlashcardsStudio({ data, links, configuredSubjects, owner = "loc
         return;
       }
 
+      if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+        if (event.target instanceof Element && event.target.closest("[role=group],select,summary")) return;
+        event.preventDefault();
+        if (event.key === "ArrowLeft") goPrevious(); else goNext();
+        return;
+      }
+
+      if (readOnly) return;
+
       if (!revealed && (event.key === " " || event.key === "Enter")) {
         if(event.target instanceof Element && event.target.closest("a,summary,button")) return;
         event.preventDefault();
@@ -561,7 +622,7 @@ export function FlashcardsStudio({ data, links, configuredSubjects, owner = "loc
       const rating = reviewRatings.find((option) => option.key === event.key);
       if (revealed && rating) {
         event.preventDefault();
-        review(topCard, rating.value);
+        selectGrade(rating.value);
       }
     }
 
@@ -812,83 +873,55 @@ export function FlashcardsStudio({ data, links, configuredSubjects, owner = "loc
             data-paper-palette={selectedPaper?.icon}
           >
             <div className="recall-stage">
-              <button type="button" className="recall-context" aria-haspopup="dialog"
-                title="Review options" aria-label="Review options" aria-describedby="card-context"
-                onClick={() => options.current?.showModal()}>
-                <span id="card-context">
-                  {topCard && !selectedPaper && dockSubjects.length > 1 && "All subjects · "}
-                  {practice && "Practice · "}
-                  {topCard ? currentSubject : selectedPaper?.name ?? "All subjects"}
-                  {topCard?.topic && topCard.topic !== currentSubject ? " · " + topCard.topic : ""}
-                  {topCard && <span className="recall-count"> · {doneInQueue + 1} of {doneInQueue + activeDeck.length}</span>}
-                </span>
-                <ChevronDown aria-hidden size={16} />
-              </button>
-              {topCard && (
-                <button type="button" className="recall-focus-open" aria-label="Focus cards" title="Focus cards"
-                  onClick={() => setFocusCards(true)}><Maximize2 aria-hidden size={18} /></button>
-              )}
-              {topCard && <StarButton className="recall-star" starred={starred.has(topCard.id)} onToggle={() => toggleStar(topCard.id)} />}
-              {topCard && <progress className="recall-progress" aria-label="Cards reviewed" value={doneInQueue} max={doneInQueue + activeDeck.length} />}
-              <div className="recall-scroll" key={topCard?.id ?? "complete"}>
-                {topCard ? (
-                  <button
-                    type="button"
-                    disabled={isPending && activeCardId === topCard.id}
-                    aria-label={revealed ? "Answer shown" : "Reveal card"}
-                    aria-describedby={revealed ? "study-question study-answer" : "study-question"}
-                    onClick={() => {
-                      if (suppressNextClick.current) {
-                        suppressNextClick.current = false;
-                        return;
-                      }
-                      reveal();
-                    }}
-                    onPointerDown={(event) => {
-                      dragStartX.current = event.clientX;
-                      suppressNextClick.current = false;
-                      setDragX(0);
-                      if (revealed) {
-                        event.currentTarget.setPointerCapture(event.pointerId);
-                      }
-                    }}
-                    onPointerMove={(event) => {
-                      if (!revealed || dragStartX.current === null || event.buttons !== 1) {
-                        return;
-                      }
-                      const offset = event.clientX - dragStartX.current;
-                      if (Math.abs(offset) > 6) {
-                        suppressNextClick.current = true;
-                      }
-                      setDragX(Math.max(-170, Math.min(170, offset)));
-                    }}
-                    onPointerUp={() => {
-                      dragStartX.current = null;
-                      if (revealed && dragX <= -SWIPE_THRESHOLD) review(topCard, swipeRatings.left);
-                      else if (revealed && dragX >= SWIPE_THRESHOLD) review(topCard, swipeRatings.right);
-                      setDragX(0);
-                    }}
-                    onPointerCancel={() => {
-                      dragStartX.current = null;
-                      setDragX(0);
-                    }}
-                    className="recall-content touch-pan-y [overflow-wrap:anywhere]"
-                    style={{ transform: `translateX(${dragX}px) rotate(${dragX / 18}deg)` }}
-                  >
-                    <span id="study-question" data-length={
-                      topCard.prompt.length > 120 || topCard.prompt.includes("\n") ? "long" :
-                        topCard.prompt.length > 58 ? "medium" : "short"
-                    }>{topCard.prompt}</span>
-                    {revealed && (
-                      <span id="study-answer" ref={answer}
-                        data-reading={topCard.answer.length > 125 || topCard.answer.includes("\n") || !!topCard.explanation}>
-                        <span>{topCard.answer}</span>
-                        {topCard.explanation && <span>{topCard.explanation}</span>}
-                        {sourceLine(topCard) && <small>Source: {sourceLine(topCard)}</small>}
+              <div className="recall-deck">
+                {viewCard && <CardArrow dir={-1} disabled={!canPrev} onClick={goPrevious} />}
+                <div className="recall-card-cell">
+                  {ghost && <CardGhost ghost={ghost} variant="recall" />}
+                  <div className="recall-card" data-shuffle={ghost?.dir} data-nudge={nudgeAttr(nudge)} {...swipe}>
+                    <button type="button" className="recall-context" aria-haspopup="dialog"
+                      title="Review options" aria-label="Review options" aria-describedby="card-context"
+                      onClick={() => options.current?.showModal()}>
+                      <span id="card-context">
+                        {viewCard && !selectedPaper && dockSubjects.length > 1 && "All subjects · "}
+                        {practice && "Practice · "}
+                        {viewCard ? cardSubject(viewCard) : selectedPaper?.name ?? "All subjects"}
+                        {viewCard?.topic && viewCard.topic !== cardSubject(viewCard) ? " · " + viewCard.topic : ""}
+                        {viewCard && (readOnly
+                          ? <span className="recall-count"> · Reviewed</span>
+                          : <span className="recall-count"> · {doneInQueue + 1} of {doneInQueue + activeDeck.length}</span>)}
                       </span>
+                      <ChevronDown aria-hidden size={16} />
+                    </button>
+                    {viewCard && (
+                      <button type="button" className="recall-focus-open" aria-label="Focus cards" title="Focus cards"
+                        onClick={() => setFocusCards(true)}><Maximize2 aria-hidden size={18} /></button>
                     )}
-                  </button>
-                ) : (
+                    {viewCard && <StarButton className="recall-star" starred={starred.has(viewCard.id)} onToggle={() => toggleStar(viewCard.id)} />}
+                    {topCard && <progress className="recall-progress" aria-label="Cards reviewed" value={doneInQueue} max={doneInQueue + activeDeck.length} />}
+                    <div className="recall-scroll" key={viewCard?.id ?? "complete"}>
+                      {viewCard ? (
+                        <button
+                          type="button"
+                          disabled={readOnly || (isPending && activeCardId === viewCard.id)}
+                          aria-label={viewRevealed ? "Answer shown" : "Reveal card"}
+                          aria-describedby={viewRevealed ? "study-question study-answer" : "study-question"}
+                          onClick={reveal}
+                          className="recall-content touch-pan-y [overflow-wrap:anywhere]"
+                        >
+                          <span id="study-question" data-length={
+                            viewCard.prompt.length > 120 || viewCard.prompt.includes("\n") ? "long" :
+                              viewCard.prompt.length > 58 ? "medium" : "short"
+                          }>{viewCard.prompt}</span>
+                          {viewRevealed && (
+                            <span id="study-answer" ref={answer}
+                              data-reading={viewCard.answer.length > 125 || viewCard.answer.includes("\n") || !!viewCard.explanation}>
+                              <span>{viewCard.answer}</span>
+                              {viewCard.explanation && <span>{viewCard.explanation}</span>}
+                              {sourceLine(viewCard) && <small>Source: {sourceLine(viewCard)}</small>}
+                            </span>
+                          )}
+                        </button>
+                      ) : (
                   <div className="recall-empty grid min-h-52 content-center justify-items-center gap-3 text-center">
                     <h2 aria-live="polite" tabIndex={-1} ref={completionHeading}>
                       {!localAllCards.length ? "No cards yet" :
@@ -923,43 +956,39 @@ export function FlashcardsStudio({ data, links, configuredSubjects, owner = "loc
                     ) : null}
                   </div>
 
-                )}
-                {revealed && topCard && references(topCard.id)}
+                      )}
+                      {viewRevealed && viewCard && references(viewCard.id)}
+                    </div>
+                  </div>
+                </div>
+                {viewCard && <CardArrow dir={1} onClick={goNext} />}
               </div>
-              <div className="recall-actions">
-                {topCard && (revealed ? (
-                  reviewRatings.map(option => (
-                    <button type="button" key={option.value} ref={option.value === 1 ? firstRating : undefined}
-                      aria-keyshortcuts={option.key} title={option.label + " (" + option.key + ")"}
-                      disabled={isPending && activeCardId === topCard.id}
-                      data-grade={option.value}
-                      onClick={() => review(topCard, option.value)}>
-                      <span>{option.label}<kbd aria-hidden="true">{option.key}</kbd></span>
-                      {(() => {
-                        const next = nextIntervalLabel(topCard, option.value, new Date());
-                        return next && <small className="recall-interval" aria-hidden="true">{next}</small>;
-                      })()}
-                    </button>
-                  ))
+              <div className="recall-actions card-grades" data-nudge={nudgeAttr(nudge)}>
+                {viewCard && (viewRevealed ? (
+                  <GradeButtons selected={viewGrade} readOnly={readOnly} busy={isPending && activeCardId === viewCard.id}
+                    intervalFor={rating => nextIntervalLabel(viewCard, rating, new Date())}
+                    onSelect={selectGrade} firstRef={firstRating} />
                 ) : (
                   <button type="button" onClick={reveal} ref={revealButton} className="primary" aria-keyshortcuts="Space">
                     Show answer
                   </button>
                 ))}
               </div>
+              <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">{nudge?.msg ?? ""}</span>
             </div>
             <ReviewSubjects subjects={dockSubjects} selected={studySubject} onSelect={switchPaper} />
-            {focusCards && topCard && (
-              <CardFocus card={topCard} revealed={revealed} busy={isPending && activeCardId === topCard.id}
-                context={(topCard.topic && topCard.topic !== currentSubject ? currentSubject + " · " + topCard.topic : currentSubject) + " · " + (doneInQueue + 1) + " of " + (doneInQueue + activeDeck.length)}
-                starred={starred.has(topCard.id)} onToggleStar={() => toggleStar(topCard.id)}
-                intervalFor={rating => nextIntervalLabel(topCard, rating, new Date())}
-                onReveal={reveal} onHide={() => setRevealed(false)}
-                onGrade={rating => { if (activeDeck.length <= 1) setFocusCards(false); review(topCard, rating); }}
+            {focusCards && topCard && viewCard && (
+              <CardFocus card={viewCard} revealed={viewRevealed} readOnly={readOnly} grade={viewGrade} canPrev={canPrev}
+                busy={isPending && activeCardId === topCard.id} nudge={nudge} ghost={ghost}
+                context={(viewCard.topic && viewCard.topic !== cardSubject(viewCard) ? cardSubject(viewCard) + " · " + viewCard.topic : cardSubject(viewCard)) + (readOnly ? " · Reviewed" : " · " + (doneInQueue + 1) + " of " + (doneInQueue + activeDeck.length))}
+                starred={starred.has(viewCard.id)} onToggleStar={() => toggleStar(viewCard.id)}
+                intervalFor={rating => nextIntervalLabel(viewCard, rating, new Date())}
+                onReveal={reveal} onHide={() => setRevealed(false)} onSelect={selectGrade}
+                onNext={goNext} onPrev={goPrevious}
                 onClose={() => setFocusCards(false)} />
             )}
             <span className="sr-only" aria-live="polite" aria-atomic="true">
-              {topCard && (revealed ? "Answer: " + topCard.answer : "Question: " + topCard.prompt)}
+              {viewCard && (viewRevealed ? "Answer: " + viewCard.answer : "Question: " + viewCard.prompt)}
             </span>
           </div>
           {error && <p role="alert">{error}</p>}
@@ -997,7 +1026,7 @@ export function FlashcardsStudio({ data, links, configuredSubjects, owner = "loc
                   value={studyDeck}
                   onChange={(event) => {
                     setStudyDeck(event.target.value);
-                    setDragX(0);
+                    setHistPos(null);
                   }}
                   className="w-full min-w-0 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] px-4 py-3 text-base normal-case tracking-normal text-[color:var(--foreground)] transition focus:border-[color:var(--accent)] focus:ring-4 focus:ring-[color:var(--accent-soft)]"
                 >

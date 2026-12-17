@@ -952,6 +952,7 @@ test("Flashcards practice leaves the schedule unchanged and Analysis distinguish
   await page.getByRole("button",{name:"Start practice"}).click();
   await page.getByRole("button",{name:/Show answer/}).click();
   await page.keyboard.press("3");
+  await page.keyboard.press("ArrowRight");
   await expect(page.getByText("Practice complete")).toBeVisible();
   await page.getByRole("button",{name:"Review options",exact:true}).click();
   await page.getByRole("button",{name:/Back to today/}).click();

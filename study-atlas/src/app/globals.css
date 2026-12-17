@@ -1256,3 +1256,11 @@ html[data-theme=dark] .showcase-grades span:first-child { color: #ffb4b0; }
 .subject-progress progress::-moz-progress-bar {background:var(--tone)}
 @media (max-width:639px) {.subject-progress-row {grid-template-columns:1fr 1fr}.subject-progress-row > :first-child {grid-column:1 / -1}}
 @media (prefers-reduced-motion:reduce) {.subject-progress-row::before {transition:none}}
+
+/* The browser's own bounce would double up with the edge pullback. */
+html {overscroll-behavior-y:none}
+/* Footer: last in the shell, resting on the viewport bottom on short pages. The clock float is
+   cleared by left-aligning the links, not by padding that lifts the footer off the bottom. */
+.atlas-workspace > .atlas-footer {margin-top:auto;padding-bottom:0!important}
+.atlas-footer > div {padding-bottom:16px}
+.atlas-desk:has(> [aria-label="Quick focus"]) .atlas-footer > div {justify-content:flex-start;column-gap:32px}
