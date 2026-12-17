@@ -3,6 +3,7 @@ import { studySubjectKey } from "./study-subjects.ts";
 /** Published course PDFs are titled "<paper code> · <title>". Pure helpers, no server imports. */
 export const courseBranches = [
   { id: "module", kind: "Module", label: "Study material" },
+  { id: "notes", kind: "Side note", label: "My side notes" },
   { id: "past", kind: "Past paper", label: "Past papers" },
   { id: "rtp", kind: "RTP", label: "RTPs" },
   { id: "mtp", kind: "MTP", label: "MTPs" },
@@ -27,7 +28,10 @@ export function courseBranch(kind?: string) {
 
 /** Published reader PDFs of a course kind with a paper code. Own notes and folders never qualify. */
 export function isCourseFile(file: CourseCandidate) {
-  return file.published === true && (file.type ?? "reader") === "reader" && Boolean(courseBranch(file.kind)) && courseTitle(file.title) !== null;
+  const type = file.type ?? "reader";
+  // A side note written on a course PDF files under the same paper as that PDF.
+  const fits = type === "side" ? file.kind === "Side note" : type === "reader" && file.kind !== "Side note";
+  return fits && file.published === true && Boolean(courseBranch(file.kind)) && courseTitle(file.title) !== null;
 }
 
 export function chapterNumber(rest: string) {
@@ -46,7 +50,7 @@ const byTitle = (a: string, b: string) => a.localeCompare(b, undefined, { numeri
 export function compareCourseFiles(branch: CourseBranchId, a: { title: string }, b: { title: string }) {
   const first = courseTitle(a.title)?.rest ?? a.title;
   const second = courseTitle(b.title)?.rest ?? b.title;
-  if (branch === "module") {
+  if (branch === "module" || branch === "notes") {
     const x = chapterNumber(first);
     const y = chapterNumber(second);
     if (x !== null && y !== null && x !== y) return x - y;

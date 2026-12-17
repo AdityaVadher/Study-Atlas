@@ -7,7 +7,8 @@ import { isCourseFile } from "@/lib/course-notes";
 import { NotesContext, folderUrl } from "./notes-home";
 import { MiniFocus } from "./mini-focus";
 import { ThemeToggle } from "./theme-toggle";
-import { PanelLeft, ArrowLeft, Menu, FileText, Folder, FolderPlus, ChevronRight, X } from "lucide-react";
+import { PanelLeft, ArrowLeft, Menu, FileText, Folder, FolderPlus, ChevronRight, X, PenLine, NotebookPen } from "lucide-react";
+import { useHandwrittenOnly, isHandwritten } from "./notes-filter";
 import type { FolderRecord } from "@/lib/types";
 import { rememberNote } from "./reading-position";
 import { ReaderUpload, requestReader } from "./reader-controls";
@@ -16,7 +17,7 @@ import { allStudySubjects, noteSubjectHref, type StudySubject } from "@/lib/stud
 export type NoteFile = {
   id: string;
   title: string;
-  type: "reader" | "guide" | "file";
+  type: "reader" | "guide" | "file" | "side";
   folderId: string | null;
   owned: boolean;
   search?: string;
@@ -24,10 +25,14 @@ export type NoteFile = {
   pages?: number;
   kind?: string;
   published?: boolean;
+  /** Side notes: how many clips they hold. */
+  clips?: number;
 };
 
 function href(file: NoteFile) {
-  return file.type === "reader"
+  return file.type === "side"
+    ? `/study/notes/${file.id}?note=open`
+    : file.type === "reader"
     ? `/study/notes/${file.id}`
     : `/study/notes/existing/${file.type}/${file.id}`;
 }
@@ -51,6 +56,7 @@ export function NotesLibrary({ owner, admin, files, folders, subjects, children 
   const [desktopOpen, setDesktopOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(new Set<string>());
   const [search, setSearch] = useState("");
+  const [handwrittenOnly, setHandwrittenOnly] = useHandwrittenOnly(owner);
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
   const current = files.find((file) => href(file) === pathname);
@@ -59,7 +65,7 @@ export function NotesLibrary({ owner, admin, files, folders, subjects, children 
   const currentType = current?.type;
   const currentId = current?.id;
   useEffect(() => {
-    if (currentId && currentType && currentType !== "reader") {
+    if (currentId && currentType && currentType !== "reader" && currentType !== "side") {
       rememberNote(owner, currentId, currentType, 1);
     }
   }, [owner, currentId, currentType]);
@@ -107,6 +113,8 @@ export function NotesLibrary({ owner, admin, files, folders, subjects, children 
   // Course PDFs live in the Notes home course tree, not the personal folder list.
   const matches = files.filter((file) => {
     if (isCourseFile(file)) return false;
+    if (handwrittenOnly && !isHandwritten(file)) return false;
+    if (handwrittenOnly) folderPath(file.folderId).forEach((item) => visibleFolders.add(item.id));
     if (!term) return true;
     const path = folderPath(file.folderId);
     const match = `${file.title} ${file.search ?? ""}`.toLowerCase().includes(term) || path.some(matchesFolder);
@@ -130,14 +138,15 @@ export function NotesLibrary({ owner, admin, files, folders, subjects, children 
             drawer.current?.close();
           }}
         >
-          <FileText size={16} aria-hidden /> <span>{file.title}</span>
+          {isHandwritten(file) ? <PenLine size={16} aria-hidden /> : file.type === "side" ? <NotebookPen size={16} aria-hidden /> : <FileText size={16} aria-hidden />}
+          <span>{file.title}{file.type === "side" && <small className="subtle"> · side note</small>}</span>
         </Link>
       </li>
     ));
   }
 
   function renderFolders(parent: string | null) {
-    return folders.filter((folder) => (folder.parentId ?? null) === parent && (!term || visibleFolders.has(folder.id))).map((folder) => {
+    return folders.filter((folder) => (folder.parentId ?? null) === parent && (!(term || handwrittenOnly) || visibleFolders.has(folder.id))).map((folder) => {
       const expanded = Boolean(term) || !collapsed.has(folder.id);
       return (
         <li key={folder.id}>
@@ -195,6 +204,10 @@ export function NotesLibrary({ owner, admin, files, folders, subjects, children 
         <input type="search" aria-label="Filter notes and folders" placeholder="Filter notes and folders" value={search}
           className="min-h-11 w-full rounded-lg border border-[color:var(--border-soft)] px-2"
           onChange={(event) => setSearch(event.target.value)} />
+        <button type="button" aria-pressed={handwrittenOnly} className="note-file"
+          title="Show only handwritten notes" onClick={() => setHandwrittenOnly(!handwrittenOnly)}>
+          <PenLine size={16} aria-hidden />Handwritten only
+        </button>
         <button type="button" aria-pressed={folderId === null} className="note-file font-semibold"
           onClick={() => setSelected(null)}><Folder size={16} />Notes root</button>
         {term && !matches.length && !visibleFolders.size && <p className="subtle">No matches.</p>}

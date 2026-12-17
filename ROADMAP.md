@@ -28,7 +28,7 @@ The first beta is for friends. Keep personal notes, planning and revision useful
 - [x] 6.2 Cycle three saved pen colours and eraser. Confirmed on Galaxy Tab S9 FE+ in Chrome. Toolbar fallback available.
 - [x] 6.3 Lasso to move, resize, copy and delete. Test persistence and undo.
 - [x] 6.4 Per-stroke pressure, smoothing, favourite preset pairs, shapes, palm rejection and two-finger navigation. Legacy marks retested. Physical tablet tuning remains unverified.
-- [x] 6.5 Flexcil-style reading: vertical/horizontal scroll, two-page view, focus mode, a side note with rectangle clips linked both ways. Side notes are device-local; cloud sync is open.
+- [x] 6.5 Flexcil-style reading: vertical/horizontal scroll, two-page view, focus mode, a side note with rectangle clips linked both ways, synced per account and listed beside its document. Notes has a Handwritten-only filter.
 
 ## Design pass · 16 December 2026
 

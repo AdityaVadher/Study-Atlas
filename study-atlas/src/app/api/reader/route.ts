@@ -9,6 +9,17 @@ export const maxDuration = 60;
 const id = z.uuid();
 const page = z.int().positive();
 const coordinate = z.number().min(0).max(1);
+const sideBlock = z.discriminatedUnion("kind", [
+  z.object({ id, kind: z.literal("text"), text: z.string().max(20000) }),
+  z.object({
+    id, kind: z.literal("clip"), path: z.string().max(300), page,
+    rect: z.tuple([coordinate, coordinate, coordinate, coordinate]),
+    width: z.int().min(1).max(4000), height: z.int().min(1).max(8000),
+  }),
+]);
+type SideBlock = z.infer<typeof sideBlock>;
+const clipPath = (user: string, doc: string) =>
+  new RegExp("^" + user + "/side-notes/" + doc + "/[0-9a-f-]{36}\\.(webp|png)$");
 const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("upload") }),
   z.object({
@@ -28,6 +39,12 @@ const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("done"), id, done: z.boolean() }),
   z.object({ action: z.literal("open"), id }),
   z.object({ action: z.literal("load"), id, page }),
+  z.object({ action: z.literal("side-load"), id }),
+  z.object({ action: z.literal("side-save"), id, blocks: z.array(sideBlock).max(400) }),
+  z.object({
+    action: z.literal("side-clip"), id, clip: id,
+    data: z.string().max(4_000_000).regex(/^data:image\/(webp|png);base64,[A-Za-z0-9+/=]+$/),
+  }),
   z.object({
     action: z.literal("save"),
     id,
@@ -250,6 +267,66 @@ export async function POST(req: Request) {
         { url: data.signedUrl },
         { headers: { "Cache-Control": "private, no-store" } },
       );
+    }
+    if (b.action === "side-load") {
+      const { data, error } = await db.from("side_notes").select("blocks,updated_at")
+        .eq("user_id", user.id).eq("document_id", b.id).maybeSingle();
+      if (error) throw error;
+      const blocks = (data?.blocks ?? []) as SideBlock[];
+      const paths = blocks.flatMap((block) => block.kind === "clip" ? [block.path] : []);
+      const signed = new Map<string, string>();
+      if (paths.length) {
+        const { data: urls, error: urlError } = await storage.createSignedUrls(paths, 3600);
+        if (urlError) throw urlError;
+        for (const url of urls) if (url.path && url.signedUrl) signed.set(url.path, url.signedUrl);
+      }
+      return Response.json(
+        {
+          blocks: blocks.map((block) => block.kind === "clip" ? { ...block, src: signed.get(block.path) ?? "" } : block),
+          updatedAt: data?.updated_at ?? null,
+        },
+        { headers: { "Cache-Control": "private, no-store" } },
+      );
+    }
+    if (b.action === "side-clip") {
+      const allowed = await checkRateLimit({ key: "reader:side-clip:" + user.id, limit: 300, windowMs: 3600000 });
+      if (!allowed.ok) return fail("Try again later.", 429);
+      const png = b.data.startsWith("data:image/png");
+      const bytes = Buffer.from(b.data.slice(b.data.indexOf(",") + 1), "base64");
+      const magic = png
+        ? bytes.subarray(0, 4).toString("binary") === "\x89PNG"
+        : bytes.subarray(0, 4).toString("ascii") === "RIFF" && bytes.subarray(8, 12).toString("ascii") === "WEBP";
+      if (!magic || bytes.length > 3_000_000) return fail("Choose a smaller clip.");
+      const path = user.id + "/side-notes/" + b.id + "/" + b.clip + (png ? ".png" : ".webp");
+      const { error } = await storage.upload(path, bytes, { contentType: png ? "image/png" : "image/webp", upsert: true });
+      if (error) throw error;
+      return Response.json({ path });
+    }
+    if (b.action === "side-save") {
+      const pattern = clipPath(user.id, b.id);
+      if (b.blocks.some((block) => block.kind === "clip" && (!pattern.test(block.path) || block.page > doc.pages)))
+        return fail("Clip unavailable.");
+      const notes = db.from("side_notes");
+      const { data: before, error: readError } = await notes.select("blocks")
+        .eq("user_id", user.id).eq("document_id", b.id).maybeSingle();
+      if (readError) throw readError;
+      const kept = new Set(b.blocks.flatMap((block) => block.kind === "clip" ? [block.path] : []));
+      const removed = ((before?.blocks ?? []) as SideBlock[])
+        .flatMap((block) => block.kind === "clip" && !kept.has(block.path) && pattern.test(block.path) ? [block.path] : []);
+      const preview = b.blocks.flatMap((block) => block.kind === "text" ? [block.text.trim()] : [])
+        .find(Boolean)?.replace(/\s+/g, " ").slice(0, 200) ?? "";
+      if (!kept.size && !preview) {
+        const { error } = await notes.delete().eq("user_id", user.id).eq("document_id", b.id);
+        if (error) throw error;
+      } else {
+        const { error } = await notes.upsert({
+          user_id: user.id, document_id: b.id, blocks: b.blocks, preview,
+          clip_count: kept.size, updated_at: new Date().toISOString(),
+        });
+        if (error) throw error;
+      }
+      if (removed.length) await storage.remove(removed);
+      return Response.json({ ok: true });
     }
     const key = {
       user_id: user.id,

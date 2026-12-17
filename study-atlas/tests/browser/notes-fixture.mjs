@@ -84,6 +84,7 @@ if (process.argv[1]?.endsWith("/notes-fixture.mjs")) {
         payload: { sections: [{ title: "Audit section", bullets: ["Preserved notebook content."] }] },
       }],
       notes_position: [],
+      side_notes: [],
       study_days: [],
       pomodoro_sessions: [],
       app_settings: [],
@@ -249,6 +250,20 @@ if (process.argv[1]?.endsWith("/notes-fixture.mjs")) {
       const chunks = [];
       for await (const chunk of request) chunks.push(chunk);
       const body = Buffer.concat(chunks);
+      if (url.pathname === "/storage/v1/object/sign/atlas-reader" && method === "POST") {
+        const { paths } = JSON.parse(body.toString());
+        return json(paths.map((path) => ({ path, signedURL: `/object/sign/atlas-reader/${path}?token=fixture`, error: null })));
+      }
+      if (url.pathname === "/storage/v1/object/atlas-reader" && method === "DELETE") {
+        const { prefixes } = JSON.parse(body.toString());
+        for (const path of prefixes) storage.delete(path);
+        return json(prefixes.map((name) => ({ name })));
+      }
+      if (url.pathname.startsWith("/storage/v1/object/atlas-reader/") && method === "POST") {
+        const path = url.pathname.slice("/storage/v1/object/atlas-reader/".length);
+        storage.set(path, body);
+        return json({ Key: "atlas-reader/" + path });
+      }
       const object = url.pathname.match(/^\/storage\/v1\/object\/(?:upload\/sign\/|authenticated\/|sign\/)?atlas-reader\/(.+)$/);
       if (object) {
         const path = object[1];
@@ -264,7 +279,8 @@ if (process.argv[1]?.endsWith("/notes-fixture.mjs")) {
         }
         const file = storage.get(path);
         if (!file) return json({ message: "Missing fixture PDF" }, 404);
-        response.writeHead(200, { "Content-Type": "application/pdf", "Access-Control-Allow-Origin": "*" });
+        const type = path.endsWith(".webp") ? "image/webp" : path.endsWith(".png") ? "image/png" : "application/pdf";
+        response.writeHead(200, { "Content-Type": type, "Access-Control-Allow-Origin": "*" });
         return response.end(file);
       }
 
@@ -290,6 +306,10 @@ if (process.argv[1]?.endsWith("/notes-fixture.mjs")) {
       const single = request.headers.accept?.includes("vnd.pgrst.object");
       if (method === "GET") return json(single ? matching[0] ?? null : matching);
       if (!tables[table]) return json({ message: "Unexpected fixture write to " + table }, 400);
+      if (method === "DELETE") {
+        for (const row of matching) rows.splice(rows.indexOf(row), 1);
+        return json(matching);
+      }
       const data = JSON.parse(body.toString());
       if (method === "PATCH") {
         matching.forEach((row) => Object.assign(row, data));
@@ -309,6 +329,12 @@ if (process.argv[1]?.endsWith("/notes-fixture.mjs")) {
           if (card) Object.assign(card, data);
           const index = rows.findIndex(r => r.card_id === data.card_id && r.user_id === data.user_id);
           if (index >= 0) rows.splice(index, 1);
+        }
+        if (table === "side_notes") {
+          const index = rows.findIndex((row) => row.user_id === data.user_id && row.document_id === data.document_id);
+          if (index >= 0) rows.splice(index, 1);
+          rows.unshift(data);
+          return json(single ? data : [data], 201);
         }
         if (table === "notes_position") {
           const index = rows.findIndex((row) => row.user_id === data.user_id);

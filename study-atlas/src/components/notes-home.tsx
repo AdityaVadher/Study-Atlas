@@ -13,6 +13,7 @@ import {
   PanelRight,
   List,
   Notebook,
+  NotebookPen,
   PenLine,
   Search,
   X,
@@ -23,6 +24,7 @@ import type { NoteFile } from "./notes-library";
 import { NoteInspector } from "./note-inspector";
 import { ReviewSubjects } from "./review-subjects";
 import { NotesCourseTree } from "./notes-course-tree";
+import { useHandwrittenOnly, isHandwritten } from "./notes-filter";
 import { courseTitle, groupCourseFiles, isCourseFile } from "@/lib/course-notes";
 import { allStudySubjects, explicitStudySubject, noteSubjectHref, studySubjectKey, type StudySubject } from "@/lib/study-subjects";
 import "./folio-notes.css";
@@ -54,6 +56,7 @@ export function NotesHome({
   const selectedPaper = library?.subjects.find(item => item.key === subject);
   const router = useRouter();
   const [list, setList] = useState(true);
+  const [handwrittenOnly, setHandwrittenOnly] = useHandwrittenOnly(library?.owner ?? "");
   const [selected, setSelected] = useState<string>();
   const sheet = useRef<HTMLDialogElement>(null);
   const [showSheet, setShowSheet] = useState(false);
@@ -73,8 +76,8 @@ export function NotesHome({
   if (!library) return null;
   const { files: allFiles, folders, owner, admin, href, subjects } = library;
   // Published course PDFs have their own subject tree and never count as unfiled.
-  const files = allFiles.filter(file => !isCourseFile(file));
-  const courseFiles = allFiles.filter(file => isCourseFile(file) && (!selectedPaper || courseTitle(file.title)?.subject === selectedPaper.key));
+  const files = allFiles.filter(file => !isCourseFile(file) && (!handwrittenOnly || isHandwritten(file)));
+  const courseFiles = handwrittenOnly ? [] : allFiles.filter(file => isCourseFile(file) && (!selectedPaper || courseTitle(file.title)?.subject === selectedPaper.key));
   const scope = selectedPaper?.key ?? allStudySubjects;
   const scopeHref = (url: string) => noteSubjectHref(url, scope);
   const index = new Map(folders.map((f) => [f.id, f]));
@@ -103,7 +106,7 @@ export function NotesHome({
       [...ancestors(file.folderId)].reverse().map(item => explicitStudySubject(item.name, subjects)).find(Boolean);
     return key === scope;
   }) : files;
-  const scopedFolders = selectedPaper
+  const scopedFolders = selectedPaper || handwrittenOnly
     ? new Set(scopedFiles.flatMap(file => ancestors(file.folderId).map(item => item.id)))
     : null;
   const groups = folders.filter((f) =>
@@ -154,15 +157,16 @@ export function NotesHome({
   function renderNote(f: NoteFile) {
     const course = isCourseFile(f);
     const ink = f.kind === "Handwritten";
+    const side = f.type === "side";
     const label =
-      f.type === "guide"
+      side ? "Side note" : f.type === "guide"
         ? "Notebook"
         : f.type === "file"
           ? "File"
           : ink
             ? "Handwriting"
             : "PDF";
-    const Icon = ink
+    const Icon = side ? NotebookPen : ink
       ? PenLine
       : f.type === "guide"
         ? Notebook
@@ -188,6 +192,7 @@ export function NotesHome({
             <strong>{course ? courseTitle(f.title)?.rest ?? f.title : f.title}</strong>
             <small>
               {course ? f.kind : label}
+              {side && f.clips ? " · " + f.clips + (f.clips === 1 ? " clip" : " clips") : ""}
               {f.pages
                 ? " · " +
                   f.pages +
@@ -397,6 +402,12 @@ export function NotesHome({
                 </span>
               ))}
             </nav>
+            <div className="view-switch shrink-0" role="group" aria-label="Notes filter">
+              <button type="button" aria-pressed={handwrittenOnly} aria-label="Handwritten only"
+                title="Show only handwritten notes" onClick={() => setHandwrittenOnly(!handwrittenOnly)}>
+                <PenLine size={17} aria-hidden />
+              </button>
+            </div>
             <div
               className="view-switch shrink-0"
               role="group"
@@ -485,7 +496,9 @@ export function NotesHome({
           )}
           {!term && !groups.length && !notes.length && !tree.length && (
             <p className="surface text-sm [overflow-wrap:anywhere]">
-              {selectedPaper
+              {handwrittenOnly
+                ? "No handwritten notes here. Turn off Handwritten to see everything."
+                : selectedPaper
                 ? "No notes match this subject. Tap the selected subject again to see all notes."
                 : active ? `“${active.name}” is empty. Choose + to write here or upload a PDF.` : "No notes yet. Choose + to write here or upload a PDF."}
             </p>

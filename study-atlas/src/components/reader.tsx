@@ -135,6 +135,12 @@ export function Reader({ owner, id, pages, start, question, top, fullHeight, han
     updateNote(next);
     try { localStorage.setItem(noteKey, JSON.stringify(next)); } catch { /* Not saved. */ }
   }
+  // Notes links a side note to its document with ?note=open.
+  useEffect(() => {
+    if (!fullHeight || new URLSearchParams(window.location.search).get("note") !== "open") return;
+    const frame = requestAnimationFrame(() => updateNote((current) => ({ ...current, open: true, collapsed: false })));
+    return () => cancelAnimationFrame(frame);
+  }, [fullHeight, id]);
   const [clips, setClips] = useState<ClipRef[]>([]);
   useEffect(() => (fullHeight ? onClipsChanged(id, ({ clips }) => setClips(clips)) : undefined), [fullHeight, id]);
   const [flash, setFlash] = useState<{ page: number; rect: Rect; key: number }>();

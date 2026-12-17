@@ -34,3 +34,12 @@ test("partition keeps unmatched papers outside the tree", async () => {
   assert.deepEqual(tree[0].branches[0].files.map(file => file.title), ["DT · RTP May 2026", "DT · RTP Nov 2025"]);
   assert.deepEqual(rest, [mine, odd]);
 });
+
+test("side notes on course PDFs file under the same paper, after study material", () => {
+  const side = (title, published = true) => ({ title, kind: "Side note", published, type: "side" });
+  assert.equal(isCourseFile(side("AUDIT · Ch 2 Quality Control")), true);
+  assert.equal(isCourseFile(side("My own PDF", false)), false);
+  assert.equal(isCourseFile({ ...doc("AUDIT · Ch 2"), kind: "Side note" }), false);
+  const tree = groupCourseFiles([doc("AUDIT · Ch 2 Quality Control"), side("AUDIT · Ch 2 Quality Control")], ["audit"]);
+  assert.deepEqual(tree[0].branches.map(branch => branch.label), ["Study material", "My side notes"]);
+});

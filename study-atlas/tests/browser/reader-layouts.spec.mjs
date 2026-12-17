@@ -106,3 +106,27 @@ test("a clipped rectangle drops into the side note and links both ways", async (
   await page.reload({ waitUntil: "domcontentloaded" });
   await expect(page.getByRole("complementary", { name: "Side note" }).getByRole("img", { name: "Clip from page 1" })).toBeVisible({ timeout: 30_000 });
 });
+
+test("a side note syncs to the account, lists beside its PDF and the handwritten filter hides PDFs", async ({ page, request, context, baseURL }) => {
+  const reader = await open(page, request, context, baseURL);
+  await reader.getByRole("button", { name: "Note", exact: true }).click();
+  const note = page.getByRole("complementary", { name: "Side note" });
+  await note.getByRole("textbox", { name: "Note text" }).fill("SQC 1 covers firm-wide quality control.");
+  await expect(note.getByRole("status")).toHaveText("Synced");
+  // A fresh browser profile has no device copy, so this proves the account copy.
+  await context.clearCookies();
+  await page.evaluate(() => new Promise((done) => { const r = indexedDB.deleteDatabase("study-atlas-side-notes"); r.onsuccess = r.onerror = r.onblocked = done; }));
+  await context.addCookies([{ name: "study_atlas_supabase_access", value: "student-fixture", url: baseURL }]);
+  await page.goto("/study/notes", { waitUntil: "domcontentloaded" });
+  const listed = page.locator(".folio-note-results").getByRole("link", { name: "Existing PDF" });
+  await expect(listed).toHaveCount(2);
+  await expect(page.locator(".folio-note-results a[href*='note=open']")).toContainText("Side note");
+  const filter = page.getByRole("group", { name: "Notes filter" }).getByRole("button", { name: "Handwritten only" });
+  await filter.click();
+  await expect(filter).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".folio-note-results").getByRole("link", { name: "Existing PDF" })).toHaveCount(0);
+  await filter.click();
+  await page.locator(".folio-note-results a[href*='note=open']").first().click();
+  await expect(page.getByRole("complementary", { name: "Side note" }).getByRole("textbox", { name: "Note text" }))
+    .toHaveValue("SQC 1 covers firm-wide quality control.", { timeout: 30_000 });
+});

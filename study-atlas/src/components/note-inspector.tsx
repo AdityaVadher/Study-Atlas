@@ -128,7 +128,9 @@ export function NoteInspector({
     : file.kind === "Handwritten"
       ? PenLine
       : Notebook;
-  const label = pdf
+  const label = file.type === "side"
+    ? "Side note"
+    : pdf
     ? "PDF"
     : file.kind === "Handwritten"
       ? "Handwriting"

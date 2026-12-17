@@ -10,6 +10,7 @@ import {
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   emitClipsChanged,
   loadSideNote,
@@ -118,29 +119,59 @@ export function SideNote({ owner, docId, side, collapsed, onSide, onCollapse, on
     [docId],
   );
 
+  const [status, setStatus] = useState("");
+  const router = useRouter();
+  // The Notes list shows a side note once it has content; refresh it only when that listing changes.
+  const listed = useRef<string | null>(null);
+  const persist = useCallback(
+    (list: SideBlock[]) => {
+      setStatus("Saving…");
+      const clips = list.filter((b) => b.kind === "clip").length;
+      const shape = clips + ":" + list.some((b) => b.kind === "text" && b.text.trim());
+      saveSideNote(owner, docId, list).then(
+        (paths) => {
+          if (paths.size) {
+            const next = blocksRef.current.map((b) =>
+              b.kind === "clip" && !b.path && paths.has(b.id) ? { ...b, path: paths.get(b.id) } : b);
+            blocksRef.current = next;
+            setBlocks(next);
+          }
+          setStatus("Synced");
+          if (listed.current !== shape) {
+            listed.current = shape;
+            router.refresh();
+          }
+        },
+        () => setStatus("Saved on this device"),
+      );
+    },
+    [owner, docId, router],
+  );
+
   useEffect(() => {
     let cancelled = false;
     loaded.current = false;
-    loadSideNote(owner, docId).then((stored) => {
+    loadSideNote(owner, docId).then(({ blocks: stored, unsynced }) => {
       if (cancelled) return;
       let next = normalize(stored);
       const queued = pending.current.splice(0);
       for (const { clip, dropY } of queued) next = insertClip(next, clip, dropY, bodyRef.current);
       setBlocks(next);
       blocksRef.current = next;
+      listed.current = stored.filter((b) => b.kind === "clip").length + ":" + stored.some((b) => b.kind === "text" && b.text.trim());
       loaded.current = true;
       emitClips(next);
-      if (queued.length) void saveSideNote(owner, docId, next);
+      if (queued.length || unsynced) persist(next);
     });
     return () => {
       cancelled = true;
       if (saveTimer.current) {
         clearTimeout(saveTimer.current);
         saveTimer.current = null;
-        if (loaded.current) void saveSideNote(owner, docId, blocksRef.current);
+        if (loaded.current) persist(blocksRef.current);
       }
     };
-  }, [owner, docId, emitClips]);
+  }, [owner, docId, emitClips, persist]);
 
   const commit = useCallback(
     (next: SideBlock[], now = false) => {
@@ -151,20 +182,20 @@ export function SideNote({ owner, docId, side, collapsed, onSide, onCollapse, on
       saveTimer.current = null;
       const save = () => {
         saveTimer.current = null;
-        void saveSideNote(owner, docId, blocksRef.current);
+        persist(blocksRef.current);
       };
       // Clips save at once; typing is batched.
       if (now) save();
-      else saveTimer.current = setTimeout(save, 400);
+      else saveTimer.current = setTimeout(save, 800);
     },
-    [owner, docId, emitClips],
+    [emitClips, persist],
   );
   useEffect(() => {
     const flush = () => {
       if (!saveTimer.current || !loaded.current) return;
       clearTimeout(saveTimer.current);
       saveTimer.current = null;
-      void saveSideNote(owner, docId, blocksRef.current);
+      persist(blocksRef.current);
     };
     const hidden = () => { if (document.visibilityState === "hidden") flush(); };
     window.addEventListener("pagehide", flush);
@@ -173,7 +204,7 @@ export function SideNote({ owner, docId, side, collapsed, onSide, onCollapse, on
       window.removeEventListener("pagehide", flush);
       document.removeEventListener("visibilitychange", hidden);
     };
-  }, [owner, docId]);
+  }, [persist]);
 
   useEffect(
     () =>
@@ -232,6 +263,7 @@ export function SideNote({ owner, docId, side, collapsed, onSide, onCollapse, on
     <aside data-side-note aria-label="Side note" className="side-note" data-side={side} data-collapsed={false}>
       <div className="side-note-head">
         <span className="side-note-title">Note</span>
+        <small className="side-note-status" role="status">{status}</small>
         <button
           type="button"
           className="tool"
