@@ -259,3 +259,17 @@
 
 /* Keep the last content clear of the floating clock. */
 .atlas-desk:has(> .folio-mini-float) #atlas-main { padding-bottom: 5.5rem; }
+
+/* The floating top bar stays pinned while the page scrolls (tablet and desktop; phones use the tab bar). */
+@media (min-width: 640px) {
+  .atlas-header.folio-header:not(#atlas-navigation) {
+    position: sticky;
+    top: 0;
+    z-index: 46;
+  }
+}
+/* The card review fills the viewport, so skip the clearance reserved for the floating clock. */
+.atlas-workspace.atlas-desk:has(.recall-paper) #atlas-main { padding-bottom: 12px; }
+@media (max-width: 639px) {
+  .atlas-workspace:has(dialog.card-focus[open]) > .folio-tabbar { display: none; }
+}
