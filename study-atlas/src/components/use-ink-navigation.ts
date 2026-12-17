@@ -26,16 +26,22 @@ export function useInkNavigation(
     y: number;
   } | null>(null);
   const lastPen = useRef(-Infinity);
+  const lastPenAt = useRef<Point>([NaN, NaN]);
 
   function pen(e: Input) {
     if (e.pointerType !== "pen") return;
     lastPen.current = performance.now();
+    lastPenAt.current = [e.clientX, e.clientY];
     fingers.current.clear();
     pinch.current = null;
   }
   function start(e: Input) {
     const touches = fingers.current;
     if (e.pointerType !== "touch") return "normal";
+    // Some Android pens (Xiaomi/Redmi among them) hover as a pen but touch down as a finger.
+    // A touch right where the pen was just hovering is that pen, not a palm.
+    const [px, py] = lastPenAt.current;
+    if (performance.now() - lastPen.current < 450 && Math.hypot(e.clientX - px, e.clientY - py) < 40) return "stylus";
     if (
       Math.max(e.width, e.height) > 45 ||
       performance.now() - lastPen.current < 450 ||

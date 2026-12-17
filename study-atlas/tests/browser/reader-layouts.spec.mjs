@@ -224,3 +224,25 @@ test("without an active pen, a finger or passive stylus writes on a PDF", async 
   await touch("touchEnd", []);
   await expect(reader.locator("canvas + svg polyline[points]:not([points=''])")).toHaveCount(2);
 });
+
+test("a pen that hovers as a pen but touches down as a finger still writes, while fingers elsewhere pan", async ({ page, request, context, baseURL }) => {
+  await page.addInitScript(() => localStorage.setItem("study-atlas:pen-seen", "1"));
+  const reader = await open(page, request, context, baseURL);
+  const box = await reader.locator("canvas + svg").boundingBox();
+  const strokes = reader.locator("canvas + svg polyline[points]:not([points=''])");
+  await expect(strokes).toHaveCount(1);
+  const cdp = await context.newCDPSession(page);
+  const touch = (type, points) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points.map(([x, y]) => ({ x: box.x + x, y: box.y + y, radiusX: 1, radiusY: 1 })) });
+  // A finger alone pans on a pen device.
+  await touch("touchStart", [[300, 300]]);
+  await touch("touchMove", [[320, 340]]);
+  await touch("touchEnd", []);
+  await expect(strokes).toHaveCount(1);
+  // The Redmi-style pen: hover reported as a pen, contact reported as touch at the same spot.
+  await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", pointerType: "pen", x: box.x + 80, y: box.y + 120, button: "none", buttons: 0 });
+  await touch("touchStart", [[81, 121]]);
+  await touch("touchMove", [[140, 150]]);
+  await touch("touchMove", [[200, 170]]);
+  await touch("touchEnd", []);
+  await expect(strokes).toHaveCount(2);
+});

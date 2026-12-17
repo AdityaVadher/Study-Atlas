@@ -1282,7 +1282,7 @@ function Page({
             if (writing.current || erasing.current || (drawing && !replacingTouch)) return;
             // Fingers pan on PDFs once this device has used an active pen; passive styluses
             // and fingers draw otherwise. "Ignore finger drawing" overrides both ways.
-            if (e.pointerType === "touch" && (styles.Pen.penOnly ?? (pdf ? penSeen() : false))) {
+            if (e.pointerType === "touch" && gesture !== "stylus" && (styles.Pen.penOnly ?? (pdf ? penSeen() : false))) {
               if (!pan.current) {
                 e.currentTarget.setPointerCapture(e.pointerId);
                 pan.current = {
@@ -1294,7 +1294,7 @@ function Page({
               return;
             }
             pan.current = null;
-            if (e.pointerType === "touch") touchEdit.current = e.pointerId;
+            if (e.pointerType === "touch" && gesture !== "stylus") touchEdit.current = e.pointerId;
             if (tool === "Clip" && e.button !== 5) {
               e.currentTarget.setPointerCapture(e.pointerId);
               setDrawing(true);
