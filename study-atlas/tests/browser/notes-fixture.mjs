@@ -85,6 +85,7 @@ if (process.argv[1]?.endsWith("/notes-fixture.mjs")) {
       }],
       notes_position: [],
       side_notes: [],
+      note_clips: [],
       study_days: [],
       pomodoro_sessions: [],
       app_settings: [],
@@ -300,6 +301,9 @@ if (process.argv[1]?.endsWith("/notes-fixture.mjs")) {
       const matching = rows.filter((row) => [...url.searchParams].every(([field, filter]) => {
         if (filter.startsWith("eq.")) return String(field === "materials.user_id" ? row.materials?.user_id : row[field]) === filter.slice(3);
         if (filter.startsWith("in.(")) return filter.slice(4, -1).split(",").includes(String(row[field]));
+        if (filter === "not.is.null") return row[field] != null;
+        if (field === "or" && filter.includes("document_id.eq."))
+          return filter.includes("(document_id.eq." + row.document_id) || filter.includes("source_document_id.eq." + row.source_document_id);
         if (field === "or") return row.published || filter.includes("owner_id.eq." + row.owner_id);
         return true;
       }));

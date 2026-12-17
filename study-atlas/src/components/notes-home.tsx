@@ -13,7 +13,6 @@ import {
   PanelRight,
   List,
   Notebook,
-  NotebookPen,
   PenLine,
   Search,
   X,
@@ -157,16 +156,15 @@ export function NotesHome({
   function renderNote(f: NoteFile) {
     const course = isCourseFile(f);
     const ink = f.kind === "Handwritten";
-    const side = f.type === "side";
     const label =
-      side ? "Side note" : f.type === "guide"
+      f.type === "guide"
         ? "Notebook"
         : f.type === "file"
           ? "File"
           : ink
             ? "Handwriting"
             : "PDF";
-    const Icon = side ? NotebookPen : ink
+    const Icon = ink
       ? PenLine
       : f.type === "guide"
         ? Notebook
@@ -192,7 +190,6 @@ export function NotesHome({
             <strong>{course ? courseTitle(f.title)?.rest ?? f.title : f.title}</strong>
             <small>
               {course ? f.kind : label}
-              {side && f.clips ? " · " + f.clips + (f.clips === 1 ? " clip" : " clips") : ""}
               {f.pages
                 ? " · " +
                   f.pages +

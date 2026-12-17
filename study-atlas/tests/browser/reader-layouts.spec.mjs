@@ -61,15 +61,17 @@ test("focus mode blends the chrome away and Escape restores it", async ({ page, 
   await expect(page.locator(".note-strip")).toBeVisible();
 });
 
-test("a clipped rectangle drops into the side note and links both ways", async ({ page, request, context, baseURL }) => {
+test("a clipped rectangle drops onto the module's note page and links both ways", async ({ page, request, context, baseURL }) => {
   const reader = await open(page, request, context, baseURL);
   await reader.getByRole("button", { name: "Note", exact: true }).click();
-  const note = page.getByRole("complementary", { name: "Side note" });
-  await expect(note).toBeVisible();
+  const note = page.getByRole("region", { name: "Note beside this module" });
+  await expect(note.getByRole("textbox", { name: "Note name" })).toHaveValue("Existing PDF — notes", { timeout: 30_000 });
+  const notePage = page.locator(".reader-note [data-note-page]");
+  await expect(notePage).toBeVisible();
   await note.getByRole("button", { name: "Move note to the left" }).click();
-  const [noteBox, sheetBox] = await Promise.all([note.boundingBox(), reader.locator("canvas + svg").boundingBox()]);
+  const [noteBox, sheetBox] = await Promise.all([notePage.boundingBox(), reader.locator("canvas + svg").boundingBox()]);
   expect(noteBox.x).toBeLessThan(sheetBox.x);
-  await note.getByRole("button", { name: "Move note to the right" }).click();
+  await page.getByRole("button", { name: "Move note to the right" }).click();
 
   await reader.getByRole("button", { name: "Clip", exact: true }).click();
   const sheet = await reader.locator("canvas + svg").boundingBox();
@@ -79,54 +81,62 @@ test("a clipped rectangle drops into the side note and links both ways", async (
   await page.mouse.up();
   const clip = reader.getByRole("button", { name: "Drag this clip into the side note" });
   await expect(clip).toBeVisible();
-  if (capture) await page.screenshot({ path: capture + "/clip-selected.png" });
   const from = await clip.boundingBox();
-  const to = await note.locator(".side-note-body").boundingBox();
+  const to = await notePage.boundingBox();
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
   await page.mouse.down();
-  await page.mouse.move(to.x + to.width / 2, to.y + 40, { steps: 8 });
+  await page.mouse.move(to.x + to.width / 2, to.y + 120, { steps: 8 });
   await page.mouse.up();
   const image = note.getByRole("img", { name: "Clip from page 1" });
   await expect(image).toBeVisible();
   await expect(clip).toHaveCount(0);
-  const link = reader.getByRole("button", { name: /Open the note linked/ });
-  await expect(link).toBeVisible();
+  await expect(reader.getByRole("button", { name: /Open the note linked/ })).toBeVisible();
   if (capture) await page.screenshot({ path: capture + "/clip-in-note.png" });
 
-  await reader.getByLabel("Page", { exact: true }).selectOption("2");
-  await expect(reader.getByLabel("Page", { exact: true })).toHaveValue("2");
-  await note.getByRole("button", { name: "Page 1 ↗" }).click();
-  await expect(reader.getByLabel("Page", { exact: true })).toHaveValue("1");
+  await reader.getByLabel("Page", { exact: true }).first().selectOption("2");
+  await note.getByRole("button", { name: "Open the source, page 1" }).click();
+  await expect(reader.getByLabel("Page", { exact: true }).first()).toHaveValue("1");
   await expect(reader.locator(".reader-flash")).toHaveCount(1);
-
-  await note.getByRole("button", { name: "Collapse note" }).click();
   await reader.getByRole("button", { name: /Open the note linked/ }).click();
-  await expect(note.getByRole("img", { name: "Clip from page 1" })).toBeVisible();
+  await expect(note.locator(".reader-flash")).toHaveCount(1);
 
   await page.reload({ waitUntil: "domcontentloaded" });
-  await expect(page.getByRole("complementary", { name: "Side note" }).getByRole("img", { name: "Clip from page 1" })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("region", { name: "Note beside this module" }).getByRole("img", { name: "Clip from page 1" }))
+    .toBeVisible({ timeout: 30_000 });
 });
 
-test("a side note syncs to the account, lists beside its PDF and the handwritten filter hides PDFs", async ({ page, request, context, baseURL }) => {
+test("the module's note is a real note: shared pen, rename, tab, folder listing and handwritten filter", async ({ page, request, context, baseURL }) => {
   const reader = await open(page, request, context, baseURL);
   await reader.getByRole("button", { name: "Note", exact: true }).click();
-  const note = page.getByRole("complementary", { name: "Side note" });
-  await note.getByRole("textbox", { name: "Note text" }).fill("SQC 1 covers firm-wide quality control.");
-  await expect(note.getByRole("status")).toHaveText("Synced");
-  // A fresh browser profile has no device copy, so this proves the account copy.
-  await context.clearCookies();
-  await page.evaluate(() => new Promise((done) => { const r = indexedDB.deleteDatabase("study-atlas-side-notes"); r.onsuccess = r.onerror = r.onblocked = done; }));
-  await context.addCookies([{ name: "study_atlas_supabase_access", value: "student-fixture", url: baseURL }]);
+  const note = page.getByRole("region", { name: "Note beside this module" });
+  const name = note.getByRole("textbox", { name: "Note name" });
+  await expect(name).toHaveValue("Existing PDF — notes", { timeout: 30_000 });
+  // The module's toolbar drives the note: write with its pen on the note page.
+  await reader.getByRole("button", { name: "Pen", exact: true }).click();
+  const sheet = await page.locator(".reader-note [data-note-page] svg").first().boundingBox();
+  await page.mouse.move(sheet.x + 60, sheet.y + 60);
+  await page.mouse.down();
+  await page.mouse.move(sheet.x + 160, sheet.y + 90, { steps: 6 });
+  await page.mouse.up();
+  await expect(note.getByRole("status").filter({ hasText: "Saved" })).toBeVisible({ timeout: 15_000 });
+
+  await name.fill("Audit notes");
+  await name.press("Enter");
+  const tabs = page.getByRole("navigation", { name: "Open notes" });
+  await expect(tabs.getByRole("link", { name: "Audit notes", exact: true })).toBeVisible({ timeout: 15_000 });
+
   await page.goto("/study/notes", { waitUntil: "domcontentloaded" });
-  const listed = page.locator(".folio-note-results").getByRole("link", { name: "Existing PDF" });
-  await expect(listed).toHaveCount(2);
-  await expect(page.locator(".folio-note-results a[href*='note=open']")).toContainText("Side note");
+  const results = page.locator(".folio-note-results");
+  await expect(results.getByRole("link", { name: "Audit notes" })).toBeVisible();
   const filter = page.getByRole("group", { name: "Notes filter" }).getByRole("button", { name: "Handwritten only" });
   await filter.click();
-  await expect(filter).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator(".folio-note-results").getByRole("link", { name: "Existing PDF" })).toHaveCount(0);
+  await expect(results.getByRole("link", { name: "Existing PDF" })).toHaveCount(0);
+  await expect(results.getByRole("link", { name: "Audit notes" })).toBeVisible();
   await filter.click();
-  await page.locator(".folio-note-results a[href*='note=open']").first().click();
-  await expect(page.getByRole("complementary", { name: "Side note" }).getByRole("textbox", { name: "Note text" }))
-    .toHaveValue("SQC 1 covers firm-wide quality control.", { timeout: 30_000 });
+  await results.getByRole("link", { name: "Audit notes" }).click();
+  await page.getByRole("button", { name: "Open another note" }).click();
+  await page.getByRole("searchbox", { name: "Find a note" }).fill("Existing notebook");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/existing\/guide/);
+  await expect(tabs.getByRole("link", { name: "Existing notebook", exact: true })).toBeVisible();
 });

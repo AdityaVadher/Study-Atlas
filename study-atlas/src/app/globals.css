@@ -665,6 +665,17 @@ html[data-mini=hidden] [data-floating=true] {display:none}
 }
 .note-tab[data-active=true] > a:first-child svg { color: var(--note-accent); }
 .note-tab > :last-child { color: var(--muted); width: 36px; flex: none; }
+.note-tab-picker { position: relative; flex: none; display: flex; align-items: center; }
+.note-tab-plus { display: grid; place-items: center; width: 36px; min-height: 36px; border-radius: 9px; color: var(--muted); }
+.note-tab-plus:hover { background: var(--panel-strong); color: var(--foreground); }
+.note-tab-rename { min-height: 36px; width: 160px; margin-left: 6px; padding: 0 8px; border-radius: 8px; border: 1px solid var(--border-soft); background: var(--panel); font-size: .875rem; }
+.note-picker-pop { position: absolute; top: 100%; right: 0; z-index: 60; margin-top: 4px; width: min(320px, 92vw); padding: 8px; border-radius: 12px; background: var(--panel); border: 1px solid var(--border-soft); box-shadow: 0 12px 32px rgba(0,0,0,.18); }
+.note-picker-pop input { width: 100%; min-height: 36px; padding: 0 8px; border-radius: 8px; border: 1px solid var(--border-soft); }
+.note-picker-pop ul { max-height: 320px; overflow-y: auto; margin-top: 6px; }
+.note-picker-pop li > button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 0 8px; border-radius: 8px; text-align: left; font-size: .875rem; }
+.note-picker-pop li > button > span { flex: 1; min-width: 0; }
+.note-picker-pop li > button small { color: var(--muted); font-size: .7rem; }
+.note-picker-pop li > button[data-active=true] { background: var(--panel-strong); }
 .note-add {
   border-radius: 9px;
   gap: 6px;

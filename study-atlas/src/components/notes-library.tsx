@@ -7,7 +7,7 @@ import { isCourseFile } from "@/lib/course-notes";
 import { NotesContext, folderUrl } from "./notes-home";
 import { MiniFocus } from "./mini-focus";
 import { ThemeToggle } from "./theme-toggle";
-import { PanelLeft, ArrowLeft, Menu, FileText, Folder, FolderPlus, ChevronRight, X, PenLine, NotebookPen } from "lucide-react";
+import { PanelLeft, ArrowLeft, Menu, FileText, Folder, FolderPlus, ChevronRight, X, PenLine, NotebookPen, Plus } from "lucide-react";
 import { useHandwrittenOnly, isHandwritten } from "./notes-filter";
 import type { FolderRecord } from "@/lib/types";
 import { rememberNote } from "./reading-position";
@@ -25,8 +25,8 @@ export type NoteFile = {
   pages?: number;
   kind?: string;
   published?: boolean;
-  /** Side notes: how many clips they hold. */
-  clips?: number;
+  /** Title of the course PDF this note is linked to, if any. */
+  course?: string;
 };
 
 function href(file: NoteFile) {
@@ -78,10 +78,62 @@ export function NotesLibrary({ owner, admin, files, folders, subjects, children 
     setOpenTabs({ active: pathname, paths: shouldOpen ? [...openTabs.paths, pathname] : openTabs.paths });
   }
   const fileByPath = new Map(files.map((file) => [href(file), file]));
-  const tabs = openTabs.paths.flatMap((path) => {
+  const [fallbackTitles, setFallbackTitles] = useState<Record<string, string>>({});
+  const [pickerPos, setPickerPos] = useState({ top: 0, left: 0 });
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [pickerQuery, setPickerQuery] = useState("");
+  const [pickerIndex, setPickerIndex] = useState(0);
+  const [renaming, setRenaming] = useState<{ path: string; value: string } | null>(null);
+  const pickerRef = useRef<HTMLDivElement>(null);
+  const tabs = openTabs.paths.flatMap((path): { path: string; title: string; file?: NoteFile }[] => {
     const file = fileByPath.get(path);
-    return file ? [{ path, title: file.title }] : [];
+    return file ? [{ path, title: file.title, file }] : fallbackTitles[path] ? [{ path, title: fallbackTitles[path] }] : [];
   });
+  useEffect(() => {
+    function onOpenTab(event: Event) {
+      const detail = (event as CustomEvent<{ path?: string; title?: string }>).detail;
+      const path = detail?.path;
+      if (!path || !path.startsWith("/study/notes/")) return;
+      if (detail.title) setFallbackTitles((previous) => ({ ...previous, [path]: detail.title as string }));
+      else setFallbackTitles((previous) => previous[path] ? previous : { ...previous, [path]: "Note" });
+      setOpenTabs((previous) => previous.paths.includes(path) ? previous : { ...previous, paths: [...previous.paths, path] });
+    }
+    window.addEventListener("study-atlas:open-tab", onOpenTab);
+    return () => window.removeEventListener("study-atlas:open-tab", onOpenTab);
+  }, []);
+  useEffect(() => {
+    if (!pickerOpen) return;
+    function onDown(event: PointerEvent) {
+      if (!pickerRef.current?.contains(event.target as Node)) setPickerOpen(false);
+    }
+    document.addEventListener("pointerdown", onDown);
+    return () => document.removeEventListener("pointerdown", onDown);
+  }, [pickerOpen]);
+  const pickerTerm = pickerQuery.trim().toLowerCase();
+  const pickerFiles = files
+    .filter((file) => !openTabs.paths.includes(href(file)) && (!pickerTerm || file.title.toLowerCase().includes(pickerTerm)))
+    .slice(0, 50);
+  function choose(file: NoteFile) {
+    setPickerOpen(false);
+    setPickerQuery("");
+    router.push(scopeHref(href(file)));
+  }
+  async function commitRename(file: NoteFile, value: string) {
+    setRenaming(null);
+    const title = value.trim();
+    if (title === file.title) return;
+    if (title.length < 1 || title.length > 180) {
+      setStatus("Name must be 1 to 180 characters.");
+      return;
+    }
+    setStatus("");
+    try {
+      await requestReader({ action: "rename", id: file.id, title }, owner);
+      router.refresh();
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Try again.");
+    }
+  }
   const activeTab = useRef<HTMLAnchorElement>(null);
   useEffect(() => {
     activeTab.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -273,7 +325,7 @@ export function NotesLibrary({ owner, admin, files, folders, subjects, children 
         {!tabs.length && <strong className="mr-auto pl-2">Notes</strong>}
           {tabs.length > 0 && (
             <nav aria-label="Open notes" className="note-tabs">
-              {tabs.map(({ path, title }, index) => {
+              {tabs.map(({ path, title, file }, index) => {
                 const active = path === pathname;
                 const close = () => setOpenTabs((previous) => ({
                   ...previous, paths: previous.paths.filter((item) => item !== path),
@@ -281,10 +333,25 @@ export function NotesLibrary({ owner, admin, files, folders, subjects, children 
                 const closeLabel = "Close " + title;
                 return (
                   <div key={path} className="note-tab" data-active={active}>
+                    {renaming?.path === path && file ? (
+                      <input autoFocus aria-label="Rename note" value={renaming.value} maxLength={180}
+                        className="note-tab-rename" onFocus={(event) => event.currentTarget.select()}
+                        onChange={(event) => setRenaming({ path, value: event.target.value })}
+                        onBlur={() => { if (renaming) void commitRename(file, renaming.value); }}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter") { event.preventDefault(); void commitRename(file, renaming.value); }
+                          if (event.key === "Escape") { event.preventDefault(); setRenaming(null); }
+                        }} />
+                    ) : (
                     <Link href={scopeHref(path)} ref={active ? activeTab : undefined} data-note-switch aria-current={active ? "page" : undefined}
-                      title={title} className="flex min-h-11 min-w-0 items-center gap-2 pl-3 text-sm">
-                      <FileText size={15} aria-hidden /> <span className="truncate">{title}</span>
+                      title={title} className="flex min-h-11 min-w-0 items-center gap-2 pl-3 text-sm"
+                      onDoubleClick={file?.type === "reader" && file.owned ? (event) => { event.preventDefault(); setRenaming({ path, value: title }); } : undefined}
+                      onKeyDown={file?.type === "reader" && file.owned ? (event) => {
+                        if (event.key === "F2") { event.preventDefault(); setRenaming({ path, value: title }); }
+                      } : undefined}>
+                      {file?.kind === "Handwritten" ? <PenLine size={15} aria-hidden /> : <FileText size={15} aria-hidden />} <span className="truncate">{title}</span>
                     </Link>
+                    )}
                     {active ? (
                       <Link href={scopeHref(tabs[index - 1]?.path ?? tabs[index + 1]?.path ?? folderUrl(current?.folderId))}
                         data-note-switch aria-label={closeLabel} title={closeLabel} className="grid size-11 place-items-center"
@@ -296,6 +363,40 @@ export function NotesLibrary({ owner, admin, files, folders, subjects, children 
                   </div>
                 );
               })}
+              <div className="note-tab-picker" ref={pickerRef}>
+                <button type="button" className="note-tab-plus" aria-label="Open another note" title="Open another note"
+                  aria-haspopup="listbox" aria-expanded={pickerOpen}
+                  onClick={(event) => { const r = event.currentTarget.getBoundingClientRect(); setPickerPos({ top: r.bottom + 4, left: Math.max(8, Math.min(r.left, window.innerWidth - 328)) }); setPickerOpen((open) => !open); setPickerQuery(""); setPickerIndex(0); }}><Plus size={16} /></button>
+                {pickerOpen && (
+                  <div className="note-picker-pop" style={{ top: pickerPos.top, left: pickerPos.left }}>
+                    <input autoFocus type="search" aria-label="Find a note" placeholder="Find a note" value={pickerQuery}
+                      onChange={(event) => { setPickerQuery(event.target.value); setPickerIndex(0); }}
+                      onKeyDown={(event) => {
+                        if (event.key === "Escape") { event.preventDefault(); setPickerOpen(false); }
+                        else if (event.key === "ArrowDown") { event.preventDefault(); setPickerIndex((i) => Math.min(i + 1, pickerFiles.length - 1)); }
+                        else if (event.key === "ArrowUp") { event.preventDefault(); setPickerIndex((i) => Math.max(i - 1, 0)); }
+                        else if (event.key === "Enter") {
+                          event.preventDefault();
+                          const file = pickerFiles[Math.min(pickerIndex, pickerFiles.length - 1)];
+                          if (file) choose(file);
+                        }
+                      }} />
+                    <ul role="listbox" aria-label="Notes">
+                      {pickerFiles.map((file, index) => (
+                        <li key={href(file)} role="option" aria-selected={index === pickerIndex}>
+                          <button type="button" data-active={index === pickerIndex} onMouseEnter={() => setPickerIndex(index)}
+                            onClick={() => choose(file)}>
+                            {file.kind === "Handwritten" ? <PenLine size={14} aria-hidden /> : <FileText size={14} aria-hidden />}
+                            <span className="truncate">{file.title}</span>
+                            <small>{file.kind ?? file.type}</small>
+                          </button>
+                        </li>
+                      ))}
+                      {!pickerFiles.length && <li className="subtle">No other notes.</li>}
+                    </ul>
+                  </div>
+                )}
+              </div>
             </nav>
           )}
         <ReaderUpload admin={admin} owner={owner} folderId={folderId}

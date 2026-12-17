@@ -9,7 +9,8 @@ export const courseBranches = [
   { id: "mtp", kind: "MTP", label: "MTPs" },
 ] as const;
 export type CourseBranchId = (typeof courseBranches)[number]["id"];
-export type CourseCandidate = { title: string; kind?: string; published?: boolean; type?: string };
+/** `course`: the title of the course PDF a linked note belongs to. */
+export type CourseCandidate = { title: string; kind?: string; published?: boolean; type?: string; course?: string };
 
 const separator = /^\s*([A-Za-z]{2,6})\s*·\s*(\S.*)$/;
 const months = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
@@ -28,11 +29,13 @@ export function courseBranch(kind?: string) {
 
 /** Published reader PDFs of a course kind with a paper code. Own notes and folders never qualify. */
 export function isCourseFile(file: CourseCandidate) {
-  const type = file.type ?? "reader";
-  // A side note written on a course PDF files under the same paper as that PDF.
-  const fits = type === "side" ? file.kind === "Side note" : type === "reader" && file.kind !== "Side note";
-  return fits && file.published === true && Boolean(courseBranch(file.kind)) && courseTitle(file.title) !== null;
+  if ((file.type ?? "reader") !== "reader") return false;
+  // A note linked to a course PDF files under the same paper, in "My side notes".
+  if (file.course) return courseTitle(file.course) !== null;
+  return file.published === true && file.kind !== "Side note" && Boolean(courseBranch(file.kind)) && courseTitle(file.title) !== null;
 }
+/** The branch kind a course file sorts into. */
+export const courseKind = (file: CourseCandidate) => (file.course ? "Side note" : file.kind);
 
 export function chapterNumber(rest: string) {
   const match = /^(?:ch(?:apter)?\.?\s*)(\d+)/i.exec(rest);
@@ -76,7 +79,7 @@ export type CourseTree<T> = {
 export function groupCourseFiles<T extends CourseCandidate>(files: T[], paperOrder: string[]): CourseTree<T> {
   const bySubject = new Map<string, T[]>();
   for (const file of files) {
-    const parsed = isCourseFile(file) ? courseTitle(file.title) : null;
+    const parsed = isCourseFile(file) ? courseTitle(file.course ?? file.title) : null;
     if (parsed) bySubject.set(parsed.subject, [...(bySubject.get(parsed.subject) ?? []), file]);
   }
   const rank = (key: string) => { const i = paperOrder.indexOf(key); return i < 0 ? paperOrder.length : i; };
@@ -89,7 +92,7 @@ export function groupCourseFiles<T extends CourseCandidate>(files: T[], paperOrd
         .map(branch => ({
           id: branch.id,
           label: branch.label,
-          files: items.filter(file => file.kind === branch.kind).sort((a, b) => compareCourseFiles(branch.id, a, b)),
+          files: items.filter(file => courseKind(file) === branch.kind).sort((a, b) => compareCourseFiles(branch.id, a, b)),
         }))
         .filter(branch => branch.files.length),
     }));

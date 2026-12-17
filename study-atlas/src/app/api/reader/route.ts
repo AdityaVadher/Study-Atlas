@@ -9,17 +9,12 @@ export const maxDuration = 60;
 const id = z.uuid();
 const page = z.int().positive();
 const coordinate = z.number().min(0).max(1);
-const sideBlock = z.discriminatedUnion("kind", [
-  z.object({ id, kind: z.literal("text"), text: z.string().max(20000) }),
-  z.object({
-    id, kind: z.literal("clip"), path: z.string().max(300), page,
-    rect: z.tuple([coordinate, coordinate, coordinate, coordinate]),
-    width: z.int().min(1).max(4000), height: z.int().min(1).max(8000),
-  }),
-]);
-type SideBlock = z.infer<typeof sideBlock>;
-const clipPath = (user: string, doc: string) =>
-  new RegExp("^" + user + "/side-notes/" + doc + "/[0-9a-f-]{36}\\.(webp|png)$");
+const rect = z.tuple([coordinate, coordinate, coordinate, coordinate]);
+const clipImage = z.string().max(4_000_000).regex(/^data:image\/(webp|png);base64,[A-Za-z0-9+/=]+$/);
+type ClipRow = {
+  id: string; document_id: string; page: number; rect: number[]; path: string;
+  source_document_id: string | null; source_page: number | null; source_rect: number[] | null;
+};
 const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("upload") }),
   z.object({
@@ -39,12 +34,16 @@ const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("done"), id, done: z.boolean() }),
   z.object({ action: z.literal("open"), id }),
   z.object({ action: z.literal("load"), id, page }),
-  z.object({ action: z.literal("side-load"), id }),
-  z.object({ action: z.literal("side-save"), id, blocks: z.array(sideBlock).max(400) }),
+  z.object({ action: z.literal("rename"), id, title: z.string().trim().min(1).max(180) }),
+  z.object({ action: z.literal("add-page"), id }),
+  z.object({ action: z.literal("side-open"), id }),
+  z.object({ action: z.literal("clips"), id }),
   z.object({
-    action: z.literal("side-clip"), id, clip: id,
-    data: z.string().max(4_000_000).regex(/^data:image\/(webp|png);base64,[A-Za-z0-9+/=]+$/),
+    action: z.literal("clip-add"), id, clip: id, page, rect, data: clipImage,
+    source: z.object({ id, page, rect }),
   }),
+  z.object({ action: z.literal("clip-update"), id, clip: id, page, rect }),
+  z.object({ action: z.literal("clip-delete"), id, clip: id }),
   z.object({
     action: z.literal("save"),
     id,
@@ -268,64 +267,103 @@ export async function POST(req: Request) {
         { headers: { "Cache-Control": "private, no-store" } },
       );
     }
-    if (b.action === "side-load") {
-      const { data, error } = await db.from("side_notes").select("blocks,updated_at")
-        .eq("user_id", user.id).eq("document_id", b.id).maybeSingle();
+    const owned = doc.owner_id === user.id;
+    if (b.action === "rename") {
+      if (!owned) return fail("Only your own notes can be renamed.", 403);
+      const { error } = await db.from("reader_documents").update({ title: b.title }).eq("id", b.id).eq("owner_id", user.id);
       if (error) throw error;
-      const blocks = (data?.blocks ?? []) as SideBlock[];
-      const paths = blocks.flatMap((block) => block.kind === "clip" ? [block.path] : []);
-      const signed = new Map<string, string>();
-      if (paths.length) {
-        const { data: urls, error: urlError } = await storage.createSignedUrls(paths, 3600);
-        if (urlError) throw urlError;
-        for (const url of urls) if (url.path && url.signedUrl) signed.set(url.path, url.signedUrl);
-      }
-      return Response.json(
-        {
-          blocks: blocks.map((block) => block.kind === "clip" ? { ...block, src: signed.get(block.path) ?? "" } : block),
-          updatedAt: data?.updated_at ?? null,
-        },
-        { headers: { "Cache-Control": "private, no-store" } },
-      );
+      return Response.json({ ok: true });
     }
-    if (b.action === "side-clip") {
-      const allowed = await checkRateLimit({ key: "reader:side-clip:" + user.id, limit: 300, windowMs: 3600000 });
-      if (!allowed.ok) return fail("Try again later.", 429);
-      const png = b.data.startsWith("data:image/png");
-      const bytes = Buffer.from(b.data.slice(b.data.indexOf(",") + 1), "base64");
-      const magic = png
-        ? bytes.subarray(0, 4).toString("binary") === "\x89PNG"
-        : bytes.subarray(0, 4).toString("ascii") === "RIFF" && bytes.subarray(8, 12).toString("ascii") === "WEBP";
-      if (!magic || bytes.length > 3_000_000) return fail("Choose a smaller clip.");
-      const path = user.id + "/side-notes/" + b.id + "/" + b.clip + (png ? ".png" : ".webp");
-      const { error } = await storage.upload(path, bytes, { contentType: png ? "image/png" : "image/webp", upsert: true });
-      if (error) throw error;
-      return Response.json({ path });
-    }
-    if (b.action === "side-save") {
-      const pattern = clipPath(user.id, b.id);
-      if (b.blocks.some((block) => block.kind === "clip" && (!pattern.test(block.path) || block.page > doc.pages)))
-        return fail("Clip unavailable.");
-      const notes = db.from("side_notes");
-      const { data: before, error: readError } = await notes.select("blocks")
-        .eq("user_id", user.id).eq("document_id", b.id).maybeSingle();
+    if (b.action === "add-page") {
+      if (!owned || doc.kind !== "Handwritten") return fail("Pages can be added to your handwritten notes.", 403);
+      if (doc.pages >= 500) return fail("This note has the maximum number of pages.");
+      const { data: full, error: readError } = await db.from("reader_documents").select("page_text").eq("id", b.id).single();
       if (readError) throw readError;
-      const kept = new Set(b.blocks.flatMap((block) => block.kind === "clip" ? [block.path] : []));
-      const removed = ((before?.blocks ?? []) as SideBlock[])
-        .flatMap((block) => block.kind === "clip" && !kept.has(block.path) && pattern.test(block.path) ? [block.path] : []);
-      const preview = b.blocks.flatMap((block) => block.kind === "text" ? [block.text.trim()] : [])
-        .find(Boolean)?.replace(/\s+/g, " ").slice(0, 200) ?? "";
-      if (!kept.size && !preview) {
-        const { error } = await notes.delete().eq("user_id", user.id).eq("document_id", b.id);
+      const pages = doc.pages + 1;
+      const { error } = await db.from("reader_documents")
+        .update({ pages, page_text: [...((full.page_text as string[] | null) ?? []), ""] })
+        .eq("id", b.id).eq("owner_id", user.id).eq("pages", doc.pages);
+      if (error) throw error;
+      return Response.json({ pages });
+    }
+    if (b.action === "side-open") {
+      if (doc.kind === "Handwritten") return fail("Handwritten notes don't have a side note.");
+      const links = db.from("side_notes");
+      const { data: link, error: linkError } = await links.select("note_id")
+        .eq("user_id", user.id).eq("document_id", b.id).maybeSingle();
+      if (linkError) throw linkError;
+      if (link?.note_id) {
+        const { data: note, error } = await db.from("reader_documents").select("id,title,pages,background")
+          .eq("id", link.note_id).eq("owner_id", user.id).maybeSingle();
         if (error) throw error;
-      } else {
-        const { error } = await notes.upsert({
-          user_id: user.id, document_id: b.id, blocks: b.blocks, preview,
-          clip_count: kept.size, updated_at: new Date().toISOString(),
-        });
-        if (error) throw error;
+        if (note) return Response.json({ note });
       }
-      if (removed.length) await storage.remove(removed);
+      // A module's note lives where the module lives: its folder for your own PDFs.
+      const { data: note, error } = await db.from("reader_documents").insert({
+        id: crypto.randomUUID(), owner_id: user.id, kind: "Handwritten",
+        title: (doc.title + " — notes").slice(0, 180), folder_id: owned ? doc.folder_id ?? null : null,
+        pages: 1, page_text: [""],
+      }).select("id,title,pages,background").single();
+      if (error) throw error;
+      const { error: saveError } = await links.upsert({ user_id: user.id, document_id: b.id, note_id: note.id });
+      if (saveError) throw saveError;
+      return Response.json({ note });
+    }
+    const clips = () => db.from("note_clips");
+    async function signed(rows: ClipRow[]) {
+      const urls = new Map<string, string>();
+      if (rows.length) {
+        const { data, error } = await storage.createSignedUrls(rows.map((row) => row.path), 3600);
+        if (error) throw error;
+        for (const url of data) if (url.path && url.signedUrl) urls.set(url.path, url.signedUrl);
+      }
+      return rows.map((row) => ({
+        id: row.id, documentId: row.document_id, page: row.page, rect: row.rect, src: urls.get(row.path) ?? "",
+        sourceId: row.source_document_id, sourcePage: row.source_page, sourceRect: row.source_rect,
+      }));
+    }
+    const clipFields = "id,document_id,page,rect,path,source_document_id,source_page,source_rect";
+    if (b.action === "clips") {
+      const { data, error } = await clips().select(clipFields).eq("user_id", user.id)
+        .or(`document_id.eq.${b.id},source_document_id.eq.${b.id}`).limit(2000);
+      if (error) throw error;
+      return Response.json({ clips: await signed(data as ClipRow[]) }, { headers: { "Cache-Control": "private, no-store" } });
+    }
+    if (b.action === "clip-add" || b.action === "clip-update" || b.action === "clip-delete") {
+      if (!owned || doc.kind !== "Handwritten") return fail("Clips go into your handwritten notes.", 403);
+      if (b.action !== "clip-delete" && b.page > doc.pages) return fail("Invalid page.");
+      if (b.action === "clip-add") {
+        const allowed = await checkRateLimit({ key: "reader:clip:" + user.id, limit: 300, windowMs: 3600000 });
+        if (!allowed.ok) return fail("Try again later.", 429);
+        const { data: source, error: sourceError } = await visibleDocuments(user.id).eq("id", b.source.id).maybeSingle();
+        if (sourceError) throw sourceError;
+        if (!source || b.source.page > source.pages) return fail("Clip source unavailable.", 404);
+        const png = b.data.startsWith("data:image/png");
+        const bytes = Buffer.from(b.data.slice(b.data.indexOf(",") + 1), "base64");
+        const magic = png
+          ? bytes.subarray(0, 4).toString("binary") === "\x89PNG"
+          : bytes.subarray(0, 4).toString("ascii") === "RIFF" && bytes.subarray(8, 12).toString("ascii") === "WEBP";
+        if (!magic || bytes.length > 3_000_000) return fail("Choose a smaller clip.");
+        const path = user.id + "/clips/" + b.id + "/" + b.clip + (png ? ".png" : ".webp");
+        const { error: uploadError } = await storage.upload(path, bytes, { contentType: png ? "image/png" : "image/webp", upsert: true });
+        if (uploadError) throw uploadError;
+        const { data, error } = await clips().insert({
+          id: b.clip, user_id: user.id, document_id: b.id, page: b.page, rect: b.rect, path,
+          source_document_id: b.source.id, source_page: b.source.page, source_rect: b.source.rect,
+        }).select(clipFields).single();
+        if (error) throw error;
+        return Response.json({ clip: (await signed([data as ClipRow]))[0] });
+      }
+      if (b.action === "clip-update") {
+        const { error } = await clips().update({ page: b.page, rect: b.rect })
+          .eq("user_id", user.id).eq("document_id", b.id).eq("id", b.clip);
+        if (error) throw error;
+        return Response.json({ ok: true });
+      }
+      const { data, error } = await clips().delete().eq("user_id", user.id).eq("document_id", b.id).eq("id", b.clip)
+        .select("path").maybeSingle();
+      if (error) throw error;
+      if (data?.path) await storage.remove([data.path]);
       return Response.json({ ok: true });
     }
     const key = {

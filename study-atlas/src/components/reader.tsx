@@ -1,8 +1,9 @@
 "use client";
 import "./reader-folio.css";
 import { CornerUpLeft as BackToOrigin, BookOpen, Pencil, ChevronLeft, ChevronRight, NotebookPen, Link2, GripVertical } from "lucide-react";
-import { SideNote } from "./side-note";
-import { addClip, onClipsChanged, revealClip, type ClipRef, type NewClip } from "@/lib/side-note";
+import { PlacedClip } from "./placed-clip";
+import { LinkedNotePane } from "./linked-note";
+import { placeClip, type LinkedNote, type NewClip, type NoteClip } from "@/lib/note-clips";
 import {
   isLayout, flowOf, groupOf, groupsFor, rememberBitmap, cachedBitmap, rememberInk,
   PagePreview, ViewMenu, cropClip, type ReaderLayout, type Rect,
@@ -40,6 +41,23 @@ import {
   requestReader,
 } from "./reader-controls";
 
+type ClipRef = { id: string; page: number; rect: Rect };
+/** The module's toolbar drives the linked note too. */
+export type SharedTools = {
+  tool: Tool; setTool: (tool: Tool) => void;
+  styles: Toolbox; setStyles: (next: Toolbox) => void;
+  eraserMode: EraserMode; setEraserMode: (mode: EraserMode) => void;
+};
+/** What the linked-note pane passes to its reader. */
+export type NotePane = {
+  tools: SharedTools;
+  clips: NoteClip[];
+  reveal?: { page: number; rect: Rect; key: number };
+  onPage: (page: number) => void;
+  onMove: (clip: string, page: number, rect: Rect) => void;
+  onRemove: (clip: string) => void;
+  onOpenSource: (clip: NoteClip) => void;
+};
 type Props = {
   owner: string;
   id: string;
@@ -50,8 +68,11 @@ type Props = {
   fullHeight?: boolean;
   handwritten?: boolean;
   initialBackground?: NoteBackground;
+  /** Set when this reader is the note beside a module. */
+  pane?: NotePane;
 };
-export function Reader({ owner, id, pages, start, question, top, fullHeight, handwritten, initialBackground }: Props) {
+export function Reader({ owner, id, pages, start, question, top, fullHeight, handwritten, initialBackground, pane }: Props) {
+  const router = useRouter();
   const [pdf, setPdf] = useState<PDFDocumentProxy>();
   const [error, setError] = useState("");
   const [page, setPage] = useState(start);
@@ -68,11 +89,11 @@ export function Reader({ owner, id, pages, start, question, top, fullHeight, han
     setPage(returnPage);
     setReturnPage(undefined);
   }
-  const [eraserMode, setEraserMode] = useState<EraserMode>("Stroke");
-  const [tool, setTool] = useState<Tool>("Pen");
-  const [styles, updateStyles] = useState<Toolbox>(defaults);
+  const [ownEraserMode, setOwnEraserMode] = useState<EraserMode>("Stroke");
+  const [ownTool, setOwnTool] = useState<Tool>("Pen");
+  const [ownStyles, updateStyles] = useState<Toolbox>(defaults);
   const prefs = "study-atlas:brushes:" + owner;
-  function setStyles(next: Toolbox) {
+  function setOwnStyles(next: Toolbox) {
     updateStyles(next);
     try {
       localStorage.setItem(prefs, JSON.stringify(next));
@@ -80,6 +101,13 @@ export function Reader({ owner, id, pages, start, question, top, fullHeight, han
       /* In-memory presets remain usable. */
     }
   }
+  const tools: SharedTools = pane?.tools ?? {
+    tool: ownTool, setTool: setOwnTool, styles: ownStyles, setStyles: setOwnStyles,
+    eraserMode: ownEraserMode, setEraserMode: setOwnEraserMode,
+  };
+  const { styles, setStyles, eraserMode, setEraserMode, setTool } = tools;
+  // Clipping belongs to the module; in the note the Clip tool scrolls.
+  const tool: Tool = pane && tools.tool === "Clip" ? "Scroll" : tools.tool;
   const zoomKey = "study-atlas:zoom:" + owner;
   // Fit-width (100%) stays the default, including on phones, until the reader picks another zoom.
   const [zoom, updateZoom] = useState(() => {
@@ -100,7 +128,7 @@ export function Reader({ owner, id, pages, start, question, top, fullHeight, han
       return isLayout(saved) ? saved : "page";
     } catch { return "page"; }
   });
-  const layout: ReaderLayout = fullHeight ? savedLayout : "page";
+  const layout: ReaderLayout = fullHeight && !pane ? savedLayout : "page";
   function setLayout(next: ReaderLayout) {
     updateLayout(next);
     try { localStorage.setItem(layoutKey, next); } catch { /* Not saved. */ }
@@ -123,26 +151,63 @@ export function Reader({ owner, id, pages, start, question, top, fullHeight, han
     };
   }, [focus]);
   const noteKey = "study-atlas:side-note-view:" + owner;
-  const [note, updateNote] = useState<{ open: boolean; side: "left" | "right"; collapsed: boolean }>(() => {
+  const [note, updateNote] = useState<{ open: boolean; side: "left" | "right"; width: number }>(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(noteKey) ?? "null");
       if (saved && typeof saved.open === "boolean")
-        return { open: saved.open, side: saved.side === "left" ? "left" : "right", collapsed: Boolean(saved.collapsed) };
+        return {
+          open: saved.open, side: saved.side === "left" ? "left" : "right",
+          width: Number.isFinite(saved.width) ? Math.min(80, Math.max(25, saved.width)) : 45,
+        };
     } catch { /* Default below. */ }
-    return { open: false, side: "right", collapsed: false };
+    return { open: false, side: "right", width: 45 };
   });
   function setNote(next: typeof note) {
     updateNote(next);
     try { localStorage.setItem(noteKey, JSON.stringify(next)); } catch { /* Not saved. */ }
   }
-  // Notes links a side note to its document with ?note=open.
+  // Notes links a module's note with ?note=open.
   useEffect(() => {
-    if (!fullHeight || new URLSearchParams(window.location.search).get("note") !== "open") return;
-    const frame = requestAnimationFrame(() => updateNote((current) => ({ ...current, open: true, collapsed: false })));
+    if (!fullHeight || pane || new URLSearchParams(window.location.search).get("note") !== "open") return;
+    const frame = requestAnimationFrame(() => updateNote((current) => ({ ...current, open: true })));
     return () => cancelAnimationFrame(frame);
-  }, [fullHeight, id]);
-  const [clips, setClips] = useState<ClipRef[]>([]);
-  useEffect(() => (fullHeight ? onClipsChanged(id, ({ clips }) => setClips(clips)) : undefined), [fullHeight, id]);
+  }, [fullHeight, pane, id]);
+  // The note beside this module: a real handwritten note, created on first open.
+  const [linked, setLinked] = useState<LinkedNote>();
+  const [linkError, setLinkError] = useState("");
+  const [noteClips, setNoteClips] = useState<NoteClip[]>([]);
+  const wantsNote = Boolean(fullHeight && !pane && !handwritten && note.open);
+  useEffect(() => {
+    if (!wantsNote || linked) return;
+    let stopped = false;
+    requestReader({ action: "side-open", id }, owner)
+      .then(async ({ note: opened }: { note: LinkedNote }) => {
+        const { clips }: { clips: NoteClip[] } = await requestReader({ action: "clips", id: opened.id }, owner);
+        if (stopped) return;
+        setLinked(opened);
+        setNoteClips(clips);
+        setLinkError("");
+        window.dispatchEvent(new CustomEvent("study-atlas:open-tab", {
+          detail: { path: "/study/notes/" + opened.id, title: opened.title },
+        }));
+      })
+      .catch((error) => { if (!stopped) setLinkError(error instanceof Error ? error.message : "Could not open the note."); });
+    return () => { stopped = true; };
+  }, [wantsNote, linked, id, owner]);
+  // Link badges on this module: clips taken from it, wherever they were placed.
+  const [ownClips, setOwnClips] = useState<NoteClip[]>([]);
+  useEffect(() => {
+    if (!fullHeight || pane || handwritten || linked) return;
+    let stopped = false;
+    requestReader({ action: "clips", id }, owner)
+      .then(({ clips }: { clips: NoteClip[] }) => { if (!stopped) setOwnClips(clips); })
+      .catch(() => { /* Links appear once the note opens. */ });
+    return () => { stopped = true; };
+  }, [fullHeight, pane, handwritten, linked, id, owner]);
+  const sourceClips = linked ? noteClips : ownClips;
+  const links: ClipRef[] = sourceClips.flatMap((clip) =>
+    clip.sourceId === id && clip.sourcePage && clip.sourceRect
+      ? [{ id: clip.id, page: clip.sourcePage, rect: clip.sourceRect }] : []);
   const [flash, setFlash] = useState<{ page: number; rect: Rect; key: number }>();
   function openClip(target: number, rect: Rect) {
     if (busyRef.current && target !== page) return;
@@ -152,20 +217,72 @@ export function Reader({ owner, id, pages, start, question, top, fullHeight, han
       jumpTo(target);
     }
   }
+  // The note shows a clip when the module asks: a link badge was pressed.
+  useEffect(() => {
+    if (!pane?.reveal) return;
+    const { page: target, rect } = pane.reveal;
+    const frame = requestAnimationFrame(() => openClip(target, rect));
+    return () => cancelAnimationFrame(frame);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pane?.reveal?.key]);
+  useEffect(() => { pane?.onPage(page); }, [pane, page]);
+  const [reveal, setReveal] = useState<NotePane["reveal"]>();
+  const notePage = useRef(1);
   function showLinkedNote(clip: string) {
-    setNote({ ...note, open: true, collapsed: false });
-    window.setTimeout(() => revealClip(id, clip), 80);
+    setNote({ ...note, open: true });
+    const placed = noteClips.find((item) => item.id === clip);
+    if (placed) setReveal({ page: placed.page, rect: placed.rect, key: Date.now() });
   }
-  /** Returns whether the clip landed: dropped on the note, or added by button. */
-  function sendClip(clip: NewClip, at?: { x: number; y: number }) {
-    if (at) {
-      const target = document.elementFromPoint(at.x, at.y)?.closest("[data-side-note]");
-      if (!target) return false;
+  async function placeInNote(clip: NewClip, notePageNumber: number, rect: Rect) {
+    if (!linked) return;
+    const clipId = crypto.randomUUID();
+    const draft: NoteClip = {
+      id: clipId, documentId: linked.id, page: notePageNumber, rect, src: clip.src,
+      sourceId: id, sourcePage: clip.page, sourceRect: clip.rect,
+    };
+    setNoteClips((list) => [...list, draft]);
+    try {
+      const { clip: saved }: { clip: NoteClip } = await requestReader({
+        action: "clip-add", id: linked.id, clip: clipId, page: notePageNumber, rect, data: clip.src,
+        source: { id, page: clip.page, rect: clip.rect },
+      }, owner);
+      setNoteClips((list) => list.map((item) => (item.id === clipId ? { ...saved, src: item.src } : item)));
+    } catch (error) {
+      setNoteClips((list) => list.filter((item) => item.id !== clipId));
+      setLinkError(error instanceof Error ? error.message : "The clip could not be saved.");
     }
-    const expanded = note.open && !note.collapsed;
-    if (!expanded) setNote({ ...note, open: true, collapsed: false });
-    addClip(id, clip, expanded ? at?.y : undefined);
+  }
+  /** Returns whether the clip landed: dropped on a note page, or added by button. */
+  function sendClip(clip: NewClip, at?: { x: number; y: number }) {
+    const target = at
+      ? document.elementFromPoint(at.x, at.y)?.closest<HTMLElement>(".reader-note [data-note-page]")
+      : document.querySelector<HTMLElement>(".reader-note:not([hidden]) [data-note-page]");
+    if (at && !target) return false;
+    if (!note.open) setNote({ ...note, open: true });
+    if (!linked) {
+      setLinkError("The note is still opening. Try again in a moment.");
+      return false;
+    }
+    const box = target?.getBoundingClientRect() ?? new DOMRect(0, 0, 1000, 1414);
+    const pageNumber = Number(target?.dataset.notePage) || notePage.current;
+    void placeInNote(clip, pageNumber, placeClip(clip, box, at));
     return true;
+  }
+  function updatePlaced(clip: string, pageNumber: number, rect: Rect) {
+    if (!linked) return;
+    setNoteClips((list) => list.map((item) => (item.id === clip ? { ...item, page: pageNumber, rect } : item)));
+    requestReader({ action: "clip-update", id: linked.id, clip, page: pageNumber, rect }, owner)
+      .catch((error) => setLinkError(error instanceof Error ? error.message : "The clip could not be moved."));
+  }
+  function removePlaced(clip: string) {
+    if (!linked) return;
+    setNoteClips((list) => list.filter((item) => item.id !== clip));
+    requestReader({ action: "clip-delete", id: linked.id, clip }, owner)
+      .catch((error) => setLinkError(error instanceof Error ? error.message : "The clip could not be removed."));
+  }
+  function openSource(clip: NoteClip) {
+    if (clip.sourceId === id && clip.sourcePage && clip.sourceRect) openClip(clip.sourcePage, clip.sourceRect);
+    else if (clip.sourceId) router.push(`/study/notes/${clip.sourceId}?page=${clip.sourcePage ?? 1}`);
   }
   useEffect(() => {
     if (handwritten) return;
@@ -235,9 +352,10 @@ export function Reader({ owner, id, pages, start, question, top, fullHeight, han
     return () => { stopped = true; };
   }, [pdf, pages, layout]);
   useEffect(() => {
+    if (pane) return;
     const frame = requestAnimationFrame(() => updateStyles(loadTools(prefs)));
     return () => cancelAnimationFrame(frame);
-  }, [prefs]);
+  }, [prefs, pane]);
   if (!pdf && !handwritten) return <p role="status">{error || "Opening PDF…"}</p>;
   const reader = (
     <Page
@@ -255,6 +373,7 @@ export function Reader({ owner, id, pages, start, question, top, fullHeight, han
         reading,
         setReading,
         tool: reading ? "Scroll" : tool,
+        pane,
         setTool,
         eraserMode,
         setEraserMode,
@@ -273,8 +392,8 @@ export function Reader({ owner, id, pages, start, question, top, fullHeight, han
         showLinkedNote,
       }}
       noteOpen={note.open}
-      toggleNote={() => setNote({ ...note, open: !note.open, collapsed: false })}
-      clips={clips.filter((clip) => clip.page === page)}
+      toggleNote={() => setNote({ ...note, open: !note.open })}
+      clips={links.filter((clip) => clip.page === page)}
       flash={flash?.page === page ? flash : undefined}
       question={page === start ? question : undefined}
       top={top}
@@ -282,17 +401,23 @@ export function Reader({ owner, id, pages, start, question, top, fullHeight, han
       initialBackground={initialBackground ?? "blank"}
     />
   );
-  if (!fullHeight) return reader;
+  // Notes beside a module belong to PDFs; a handwritten note is already a note.
+  if (!fullHeight || pane || handwritten) return reader;
   return (
-    <div className="reader-frame" data-focus={focus || undefined}>
+    <div className="reader-frame" data-focus={focus || undefined}
+      style={{ "--note-width": note.width + "%" } as React.CSSProperties}>
       {reader}
-      {/* Stays mounted while hidden so page links and drops keep working. */}
-      <div className="reader-note" hidden={!note.open} style={{ order: note.side === "left" ? -1 : 1 }}>
-        <SideNote owner={owner} docId={id} side={note.side} collapsed={note.collapsed}
+      <div className="reader-note" hidden={!note.open} data-side={note.side}
+        style={{ order: note.side === "left" ? -1 : 1 }}>
+        <LinkedNotePane owner={owner} note={linked} error={linkError} side={note.side}
+          tools={tools} clips={noteClips} reveal={reveal}
+          onPage={(n) => { notePage.current = n; }}
+          onRename={(title) => setLinked((current) => (current ? { ...current, title } : current))}
+          onPages={(pages) => setLinked((current) => (current ? { ...current, pages } : current))}
           onSide={(side) => setNote({ ...note, side })}
-          onCollapse={(collapsed) => setNote({ ...note, collapsed })}
+          onWidth={(width) => setNote({ ...note, width })}
           onClose={() => setNote({ ...note, open: false })}
-          onOpenClip={openClip} />
+          onMove={updatePlaced} onRemove={removePlaced} onOpenSource={openSource} />
       </div>
     </div>
   );
@@ -330,6 +455,7 @@ function Page({
   noteOpen,
   toggleNote,
   clips,
+  pane,
   flash,
   question,
   top,
@@ -367,6 +493,7 @@ function Page({
   noteOpen: boolean;
   toggleNote: () => void;
   clips: ClipRef[];
+  pane?: NotePane;
   flash?: { rect: Rect; key: number };
   question?: string;
   top?: number;
@@ -1113,6 +1240,12 @@ function Page({
             </button>
           </div>
         ))}
+        {pane?.clips.filter((placed) => placed.page === page).map((placed) => (
+          <PlacedClip key={placed.id} clip={placed} movable={tool === "Lasso" || tool === "Scroll"}
+            onMove={(rect) => pane.onMove(placed.id, page, rect)}
+            onRemove={() => pane.onRemove(placed.id)}
+            onOpenSource={() => pane.onOpenSource(placed)} />
+        ))}
         {flash && (
           <div key={flash.key} ref={flashRef} className="reader-flash" style={{
             left: flash.rect[0] * 100 + "%", top: flash.rect[1] * 100 + "%",
@@ -1232,13 +1365,13 @@ function Page({
             </option>
           ))}
         </select>
-        {fullHeight && (
+        {fullHeight && !pane && (
           <>
             <ViewMenu {...{ layout, setLayout, focus, setFocus }} disabled={drawing} />
-            <button type="button" className="tool folio-reader-toggle" aria-pressed={noteOpen} aria-label="Note"
+            {pdf && <button type="button" className="tool folio-reader-toggle" aria-pressed={noteOpen} aria-label="Note"
               title={noteOpen ? "Hide side note" : "Open a side note"} onClick={toggleNote}>
               <NotebookPen size={17} aria-hidden />
-            </button>
+            </button>}
           </>
         )}
         {!pdf && !reading && (
@@ -1259,7 +1392,7 @@ function Page({
             ? "Another device edited this page. Your edits are shown."
             : message}
         </small>
-        {!reading && <InkBar
+        {!reading && !pane && <InkBar
           cyclePen={ready && !conflict ? cyclePen : undefined}
           shape={shape} setShape={setShape}
           selectionControls={lasso.controls}
@@ -1352,7 +1485,7 @@ function Page({
         className={`reader-viewport overflow-auto rounded-xl bg-slate-500/15 ${fullHeight ? "note-desk min-h-0 flex-1" : "mt-3 max-h-[75dvh]"}`}
       >
         {layout === "page" ? (
-          <div className="relative mx-auto" style={{ width: fullHeight ? `min(${zoom}%, ${zoom * (reading ? 7.4 : 9)}px)` : zoom + "%" }}>
+          <div className="relative mx-auto" data-note-page={pane ? page : undefined} style={{ width: fullHeight ? `min(${zoom}%, ${zoom * (reading ? 7.4 : 9)}px)` : zoom + "%" }}>
             {surface(false)}
           </div>
         ) : (
