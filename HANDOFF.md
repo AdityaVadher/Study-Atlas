@@ -15,4 +15,6 @@ Live check 17 Dec (signed in): Questions, MCQ checking and card source links wor
 
 Notes home (17 Dec, unreleased, branch claude/project-thread-1usrfs): published course PDFs (title "CODE · …") now sit in a collapsible per-paper tree (Study material, Past papers, RTPs, MTPs) via `src/lib/course-notes.ts` and `notes-course-tree.tsx`; open state is kept per account in localStorage. Checked with the fixture at desktop and phone width, not against live data.
 
-Next action — Ask Aditya which chapter panel he means; consider sending Cards a lighter payload.
+Question papers: `scripts/host-question-papers.mjs` hosted 140 papers (8 reused); all 3,513 questions open in the reader, 1,719 at their exact page. Notes files 291 course PDFs in collapsible per-paper branches. Subject switcher defaults to all six papers when no plan exists.
+
+Next action — Aditya to review Notes, Questions and Cards on his tablet.
