@@ -33,6 +33,7 @@ const goToOrder = [
   "calendar",
   "focus",
   "flashcards",
+  "questions",
   "library",
   "course-track",
   "analysis",

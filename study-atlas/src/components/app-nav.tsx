@@ -8,7 +8,7 @@ import {
   ArrowUp,
   CalendarRange, GraduationCap,
   House, ChartColumn,
-  Brain, NotebookTabs, TimerReset, FolderOpen, ChevronDown,
+  Brain, CircleHelp, NotebookTabs, TimerReset, FolderOpen, ChevronDown,
   WandSparkles, Ellipsis,
   type LucideIcon,
 } from "lucide-react";
@@ -32,6 +32,7 @@ export const navItems: NavItem[] = [
   { id: "notes", href: "/study/notes", label: "Notes", icon: NotebookTabs },
   { id: "library", href: "/study/files", label: "Library", icon: FolderOpen },
   { id: "flashcards", href: "/study/flashcards", label: "Cards", icon: Brain },
+  { id: "questions", href: "/study/questions", label: "Questions", icon: CircleHelp },
   { id: "focus", href: "/study/focus", label: "Focus", icon: TimerReset },
   { id: "course-track", href: "/course-track", label: "Course Track", icon: GraduationCap },
   { id: "analysis", href: "/analysis", label: "Analysis", icon: ChartColumn },
@@ -39,7 +40,7 @@ export const navItems: NavItem[] = [
 ];
 
 const topCount = 5;
-const defaultNavOrder = ["home", "notes", "calendar", "focus", "flashcards", "library", "course-track", "analysis", "ai-studio"];
+const defaultNavOrder = ["home", "notes", "calendar", "focus", "flashcards", "questions", "library", "course-track", "analysis", "ai-studio"];
 
 function readNavOrder() {
   if (typeof window === "undefined") return defaultNavOrder;

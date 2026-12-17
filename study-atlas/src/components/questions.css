@@ -1,0 +1,60 @@
+/* Questions: read-only past-paper and MCQ browser, built on shared Folio tokens. */
+.questions-crumbs { margin: 0 0 14px; color: var(--muted); font-size: 14px; }
+.questions-crumbs a { text-decoration: underline; text-underline-offset: 3px; }
+.questions-grid, .questions-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.questions-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); }
+.questions-card {
+  display: flex; flex-direction: column; gap: 4px; min-height: 56px; padding: 14px 16px;
+  background: var(--folio-card-bg, var(--panel-strong)); color: var(--foreground);
+  border: 1px solid var(--border-soft); border-radius: 16px;
+  box-shadow: 0 6px 18px -12px color-mix(in srgb, var(--foreground) 35%, transparent);
+}
+.questions-card:hover { border-color: var(--border-strong); }
+.questions-card:focus-visible, .questions-button:focus-visible, .questions-link:focus-visible,
+.questions-tabs button:focus-visible { outline: 2px solid var(--highlight); outline-offset: 2px; }
+.questions-card small, .questions-topic, .questions-source { color: var(--muted); }
+.questions-empty { color: var(--muted); padding: 24px 0; }
+.questions-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+.questions-tabs button {
+  min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--border-soft);
+  background: transparent; color: var(--foreground); cursor: pointer;
+}
+.questions-tabs button[aria-selected="true"] { background: var(--highlight-bg); border-color: var(--border-strong); font-weight: 600; }
+.questions-count { color: var(--muted); font-size: 13px; margin-left: 4px; }
+.questions-panel { display: grid; gap: 12px; max-width: 820px; }
+.questions-group { display: grid; gap: 12px; }
+.questions-case { padding: 14px 16px; border-left: 3px solid var(--border-strong); background: var(--accent-soft); border-radius: 12px; }
+.questions-case h3 { margin: 0 0 6px; font-size: 16px; }
+.questions-item {
+  margin: 0; min-width: 0; padding: 14px 16px; background: var(--folio-card-bg, var(--panel-strong));
+  border: 1px solid var(--border-soft); border-radius: 16px;
+}
+.questions-item > header { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; margin-bottom: 8px; }
+.questions-mcq legend { padding: 0 4px; font-size: 13px; }
+.questions-body { margin: 0 0 10px; white-space: pre-line; overflow-wrap: anywhere; line-height: 1.55; }
+.questions-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.questions-button {
+  min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--border-strong);
+  background: var(--accent); color: var(--on-action); cursor: pointer;
+}
+.questions-button:hover:not(:disabled) { background: var(--action-hover); }
+.questions-button:disabled { opacity: .5; cursor: not-allowed; }
+.questions-link { text-decoration: underline; text-underline-offset: 3px; min-height: 44px; display: inline-flex; align-items: center; }
+.questions-answer {
+  margin-top: 12px; padding: 12px 14px; white-space: pre-line; overflow-wrap: anywhere; line-height: 1.55;
+  background: var(--accent-soft); border-radius: 12px;
+}
+.questions-answer[hidden] { display: none; }
+.questions-options { display: grid; gap: 8px; margin-bottom: 12px; }
+.questions-option {
+  display: flex; align-items: flex-start; gap: 10px; min-height: 44px; padding: 10px 12px; cursor: pointer;
+  border: 1px solid var(--border-soft); border-radius: 12px; overflow-wrap: anywhere;
+}
+.questions-option input { margin-top: 4px; accent-color: var(--accent); }
+.questions-option:focus-within { outline: 2px solid var(--highlight); outline-offset: 2px; }
+.questions-letter { color: var(--muted); }
+.questions-flag { margin-left: auto; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.questions-option[data-state="correct"] { border-color: #2f7d4f; background: color-mix(in srgb, #2f7d4f 16%, transparent); }
+.questions-option[data-state="wrong"] { border-color: #b3402f; background: color-mix(in srgb, #b3402f 14%, transparent); }
+.questions-result { margin: 8px 0 0; min-height: 1.2em; font-size: 14px; }
+@media (prefers-reduced-motion: no-preference) { .questions-card, .questions-option { transition: border-color .15s, background-color .15s; } }

@@ -7,6 +7,7 @@ import { useEffect, useRef } from "react";
 const destinations = [
   ["Today", "/"],
   ["Cards", "/study/flashcards"],
+  ["Questions", "/study/questions"],
   ["Notes", "/study/notes"],
   ["Focus", "/study/focus"],
   ["Library", "/study/files"],
