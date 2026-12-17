@@ -4,9 +4,8 @@ On `main` at 99d63c8 (pushed from `codex/atlas-folio`). Production (studyatlas.o
 
 Folio is the root design system (palette, DM Sans, Source Serif) on every page; one primary fill and one progress colour; study plan form deduplicated; card grades preview intervals; one name per page (Today, Cards, Focus, Light).
 
-Second pass: phone bottom tab bar (hidden in the reader), centred ⌘K palette with Go to and Actions, reader one-row phone toolbar with saved zoom, Library rows with chevrons and a quiet Delete, Course Track "Start revision 1", Analysis empty state, one date formatter (`src/lib/format-date.ts`), "Plan done for today", 44px phone tap targets, larger phone Focus timer.
 
-Evidence: tsc, lint, 28 unit tests and the full Playwright suite (tests updated only for intentional renames and the tab bar). Two specs (notes :61, folio-navigation :101) are occasionally flaky under dev load. 24 captures, no overflow or page errors.
+Evidence: Folio passed tsc, lint, unit and Playwright suites; two specs are occasionally flaky under dev load. Import branch: 32 unit tests, lint, live query check of Questions and card source links.
 
 Gaps: Audit icon still matches search; typography scale, Settings sections and Notes previews not started.
 
