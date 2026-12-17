@@ -280,16 +280,19 @@ export async function POST(req: Request) {
       const { data: full, error: readError } = await db.from("reader_documents").select("page_text").eq("id", b.id).single();
       if (readError) throw readError;
       const pages = doc.pages + 1;
-      const { error } = await db.from("reader_documents")
+      // Two devices adding at once: only one wins; the other asks to retry.
+      const { data: updated, error } = await db.from("reader_documents")
         .update({ pages, page_text: [...((full.page_text as string[] | null) ?? []), ""] })
-        .eq("id", b.id).eq("owner_id", user.id).eq("pages", doc.pages);
+        .eq("id", b.id).eq("owner_id", user.id).eq("pages", doc.pages).select("pages");
       if (error) throw error;
+      if (!updated?.length) return fail("This note changed on another device. Try again.", 409);
       return Response.json({ pages });
     }
     if (b.action === "side-open") {
       if (doc.kind === "Handwritten") return fail("Handwritten notes don't have a side note.");
-      const links = db.from("side_notes");
-      const { data: link, error: linkError } = await links.select("note_id")
+      // A fresh builder per query: postgrest builders share their URL.
+      const links = () => db.from("side_notes");
+      const { data: link, error: linkError } = await links().select("note_id")
         .eq("user_id", user.id).eq("document_id", b.id).maybeSingle();
       if (linkError) throw linkError;
       if (link?.note_id) {
@@ -305,8 +308,23 @@ export async function POST(req: Request) {
         pages: 1, page_text: [""],
       }).select("id,title,pages,background").single();
       if (error) throw error;
-      const { error: saveError } = await links.upsert({ user_id: user.id, document_id: b.id, note_id: note.id });
+      // Two tabs opening the note at once must not leave a stray second note.
+      const { data: claimed, error: saveError } = await links()
+        .update({ note_id: note.id }).eq("user_id", user.id).eq("document_id", b.id).is("note_id", null).select("note_id");
       if (saveError) throw saveError;
+      if (!claimed?.length) {
+        const { error: insertError } = await links().insert({ user_id: user.id, document_id: b.id, note_id: note.id });
+        if (insertError) {
+          await db.from("reader_documents").delete().eq("id", note.id).eq("owner_id", user.id);
+          if (insertError.code !== "23505") throw insertError;
+          const { data: winner, error: winnerError } = await links().select("note_id").eq("user_id", user.id).eq("document_id", b.id).single();
+          if (winnerError) throw winnerError;
+          const { data: existing, error: existingError } = await db.from("reader_documents").select("id,title,pages,background")
+            .eq("id", winner.note_id).eq("owner_id", user.id).single();
+          if (existingError) throw existingError;
+          return Response.json({ note: existing });
+        }
+      }
       return Response.json({ note });
     }
     const clips = () => db.from("note_clips");

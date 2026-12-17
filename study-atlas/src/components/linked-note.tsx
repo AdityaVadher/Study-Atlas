@@ -1,5 +1,5 @@
 "use client";
-import { ArrowLeftRight, FilePlus2, X } from "lucide-react";
+import { ArrowLeftRight, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { Reader, type NotePane, type SharedTools } from "./reader";
@@ -9,7 +9,7 @@ import type { NoteBackground } from "@/lib/reader-types";
 
 /** The module's note: a real handwritten note beside the PDF, sharing its toolbar. */
 export function LinkedNotePane({
-  owner, note, error, side, tools, layout, onBackground, clips, reveal, onPage, onRename, onPages, onSide, onWidth, onClose, onMove, onRemove, onOpenSource,
+  owner, note, error, side, tools, layout, onBackground, clips, reveal, onPage, onRename, onSide, onWidth, onClose, onMove, onRemove, onOpenSource,
 }: {
   owner: string;
   note?: LinkedNote;
@@ -22,7 +22,6 @@ export function LinkedNotePane({
   reveal?: NotePane["reveal"];
   onPage: (page: number) => void;
   onRename: (title: string) => void;
-  onPages: (pages: number) => void;
   onSide: (side: "left" | "right") => void;
   onWidth: (percent: number) => void;
   onClose: () => void;
@@ -32,7 +31,6 @@ export function LinkedNotePane({
 }) {
   const router = useRouter();
   const [status, setStatus] = useState("");
-  const [start, setStart] = useState(1);
   const [title, setTitle] = useState<string>();
   const resizing = useRef<{ pointer: number; frame: DOMRect } | null>(null);
   async function rename() {
@@ -46,17 +44,6 @@ export function LinkedNotePane({
       router.refresh();
     } catch (failure) {
       setStatus(failure instanceof Error ? failure.message : "Could not rename.");
-    }
-  }
-  async function addPage() {
-    if (!note) return;
-    try {
-      const { pages }: { pages: number } = await requestReader({ action: "add-page", id: note.id }, owner);
-      setStart(pages);
-      onPages(pages);
-      setStatus("Page " + pages + " added");
-    } catch (failure) {
-      setStatus(failure instanceof Error ? failure.message : "Could not add a page.");
     }
   }
   return (
@@ -94,9 +81,6 @@ export function LinkedNotePane({
                 if (e.key === "Escape") { setTitle(undefined); e.currentTarget.blur(); }
               }} />
           ) : <span className="subtle">{error ? "" : "Opening note…"}</span>}
-          <button type="button" className="tool" aria-label="Add page" title="Add a page" disabled={!note} onClick={() => void addPage()}>
-            <FilePlus2 size={16} aria-hidden />
-          </button>
           <button type="button" className="tool" aria-label={side === "right" ? "Move note to the left" : "Move note to the right"}
             title="Switch side" onClick={() => onSide(side === "right" ? "left" : "right")}>
             <ArrowLeftRight size={16} aria-hidden />
@@ -107,7 +91,7 @@ export function LinkedNotePane({
         </header>
         {(error || status) && <small className="linked-note-status" role="status">{error || status}</small>}
         {note && (
-          <Reader key={note.id + ":" + note.pages} owner={owner} id={note.id} pages={note.pages} start={Math.min(start, note.pages)}
+          <Reader key={note.id + ":" + note.pages} owner={owner} id={note.id} pages={note.pages} start={1}
             fullHeight handwritten initialBackground={(note.background ?? "blank") as NoteBackground}
             pane={{ tools, layout, onBackground, clips, reveal, onPage, onMove, onRemove, onOpenSource }} />
         )}

@@ -1,6 +1,6 @@
 "use client";
 import "./reader-folio.css";
-import { CornerUpLeft as BackToOrigin, BookOpen, Pencil, ChevronLeft, ChevronRight, NotebookPen, Link2, GripVertical } from "lucide-react";
+import { CornerUpLeft as BackToOrigin, BookOpen, Pencil, ChevronLeft, ChevronRight, NotebookPen, Link2, GripVertical, FilePlus2 } from "lucide-react";
 import { PlacedClip } from "./placed-clip";
 import { LinkedNotePane } from "./linked-note";
 import { placeClip, type LinkedNote, type NewClip, type NoteClip } from "@/lib/note-clips";
@@ -61,6 +61,21 @@ export type NotePane = {
   onRemove: (clip: string) => void;
   onOpenSource: (clip: NoteClip) => void;
 };
+/** Clips placed on the pages of a handwritten note. */
+type Placed = {
+  clips: NoteClip[];
+  onMove: (clip: string, page: number, rect: Rect) => void;
+  onRemove: (clip: string) => void;
+  onOpenSource: (clip: NoteClip) => void;
+};
+const penSeenKey = "study-atlas:pen-seen";
+/** Whether this device has ever used an active pen (S Pen, Apple Pencil, USI and similar). */
+function penSeen() {
+  try { return localStorage.getItem(penSeenKey) === "1"; } catch { return false; }
+}
+function rememberPen() {
+  try { if (localStorage.getItem(penSeenKey) !== "1") localStorage.setItem(penSeenKey, "1"); } catch { /* Fingers keep drawing. */ }
+}
 type Props = {
   owner: string;
   id: string;
@@ -74,8 +89,10 @@ type Props = {
   /** Set when this reader is the note beside a module. */
   pane?: NotePane;
 };
-export function Reader({ owner, id, pages, start, question, top, fullHeight, handwritten, initialBackground, pane }: Props) {
+export function Reader({ owner, id, pages: serverPages, start, question, top, fullHeight, handwritten, initialBackground, pane }: Props) {
   const router = useRouter();
+  const [addedPages, setAddedPages] = useState(0);
+  const pages = Math.max(serverPages, addedPages);
   const [pdf, setPdf] = useState<PDFDocumentProxy>();
   const [error, setError] = useState("");
   const [page, setPage] = useState(start);
@@ -263,13 +280,55 @@ export function Reader({ owner, id, pages, start, question, top, fullHeight, han
     if (at && !target) return false;
     if (!note.open) setNote({ ...note, open: true });
     if (!linked) {
-      setLinkError("The note is still opening. Try again in a moment.");
-      return false;
+      pendingClip.current = clip;
+      return true;
     }
     const box = target?.getBoundingClientRect() ?? new DOMRect(0, 0, 1000, 1414);
     const pageNumber = Number(target?.dataset.notePage) || notePage.current;
     void placeInNote(clip, pageNumber, placeClip(clip, box, at));
     return true;
+  }
+  // "Add to note" before the note has opened: place the clip once it is ready.
+  const pendingClip = useRef<NewClip | null>(null);
+  useEffect(() => {
+    const clip = pendingClip.current;
+    if (!linked || !clip) return;
+    pendingClip.current = null;
+    const frame = requestAnimationFrame(() => void placeInNote(clip, 1, placeClip(clip, new DOMRect(0, 0, 1000, 1414))));
+    return () => cancelAnimationFrame(frame);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linked]);
+  // A handwritten note opened on its own still shows its clips and links back to their source.
+  const [ownPlaced, setOwnPlaced] = useState<NoteClip[]>([]);
+  const standaloneNote = Boolean(handwritten && fullHeight && !pane);
+  useEffect(() => {
+    if (!standaloneNote) return;
+    let stopped = false;
+    requestReader({ action: "clips", id }, owner)
+      .then(({ clips }: { clips: NoteClip[] }) => { if (!stopped) setOwnPlaced(clips.filter((clip) => clip.documentId === id)); })
+      .catch(() => { /* The note stays writable without its clips. */ });
+    return () => { stopped = true; };
+  }, [standaloneNote, id, owner]);
+  const placed: Placed | undefined = pane ?? (standaloneNote ? {
+    clips: ownPlaced,
+    onMove: (clip, pageNumber, rect) => {
+      setOwnPlaced((list) => list.map((item) => (item.id === clip ? { ...item, page: pageNumber, rect } : item)));
+      requestReader({ action: "clip-update", id, clip, page: pageNumber, rect }, owner).catch(() => { /* Reload restores it. */ });
+    },
+    onRemove: (clip) => {
+      setOwnPlaced((list) => list.filter((item) => item.id !== clip));
+      requestReader({ action: "clip-delete", id, clip }, owner).catch(() => { /* Reload restores it. */ });
+    },
+    onOpenSource: (clip) => {
+      if (clip.sourceId) router.push(`/study/notes/${clip.sourceId}?page=${clip.sourcePage ?? 1}`);
+    },
+  } : undefined);
+  async function addPage() {
+    const { pages: next }: { pages: number } = await requestReader({ action: "add-page", id }, owner);
+    setAddedPages(next);
+    memoryRef.current.keep = false;
+    setPage(next);
+    router.refresh();
   }
   function updatePlaced(clip: string, pageNumber: number, rect: Rect) {
     if (!linked) return;
@@ -377,6 +436,8 @@ export function Reader({ owner, id, pages, start, question, top, fullHeight, han
         setReading,
         tool: reading ? "Scroll" : tool,
         pane,
+        placed,
+        addPage: handwritten && fullHeight ? addPage : undefined,
         setTool,
         eraserMode,
         setEraserMode,
@@ -417,7 +478,6 @@ export function Reader({ owner, id, pages, start, question, top, fullHeight, han
           onBackground={(background) => setLinked((current) => (current ? { ...current, background } : current))}
           onPage={(n) => { notePage.current = n; }}
           onRename={(title) => setLinked((current) => (current ? { ...current, title } : current))}
-          onPages={(pages) => setLinked((current) => (current ? { ...current, pages } : current))}
           onSide={(side) => setNote({ ...note, side })}
           onWidth={(width) => setNote({ ...note, width })}
           onClose={() => setNote({ ...note, open: false })}
@@ -460,6 +520,8 @@ function Page({
   toggleNote,
   clips,
   pane,
+  placed,
+  addPage,
   flash,
   question,
   top,
@@ -498,6 +560,8 @@ function Page({
   toggleNote: () => void;
   clips: ClipRef[];
   pane?: NotePane;
+  placed?: Placed;
+  addPage?: () => Promise<void>;
   flash?: { rect: Rect; key: number };
   question?: string;
   top?: number;
@@ -984,8 +1048,41 @@ function Page({
     if (erasing.current) restoreAfterErase.current = hold.erasing.restore;
     else setTool(hold.erasing.restore);
   }
+  function beginErase(e: PointerEvent<SVGSVGElement>) {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const point: [number, number] = [e.clientX - rect.left, e.clientY - rect.top];
+    let value = latest.current;
+    if (eraserMode === "Stroke") {
+      const index = hitStroke(value, ...point, rect.width, rect.height);
+      if (index >= 0) value = value.filter((_, i) => i !== index);
+    } else {
+      value = eraseSweep(value, point, point, rect.width, rect.height, eraserMode);
+    }
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* Synthetic or ended pointer. */ }
+    erasing.current = { pointer: e.pointerId, last: point, value };
+    setDrawing(true);
+    setPreview(value);
+  }
   function barrelClick(e: PointerEvent<SVGSVGElement>) {
     if (reading) return false;
+    // Holding the barrel to erase: any contact erases, whatever buttons the pen reports,
+    // and the hold ends once the pen hovers with no button down or leaves the page.
+    if (barrelHold.current?.erasing && e.pointerType === "pen") {
+      penButton(e, hoverPointer);
+      // With the barrel already down, the tip arrives as a chorded move (button 0), not a pointerdown.
+      if (e.type === "pointermove" && e.button === 0) {
+        if ((e.buttons & 1) !== 0) {
+          if (!erasing.current && ready && !conflict && !writing.current) beginErase(e);
+        } else if (erasing.current) finish(e, true);
+        return false;
+      }
+      if (e.type === "pointerdown" || e.type === "pointerup" || erasing.current) return false;
+      if (e.type === "pointerleave" || (e.type === "pointermove" && (e.buttons & 3) === 0)) {
+        barrelPointer.current = null;
+        releaseBarrel();
+      }
+      return false;
+    }
     const pressed = penButton(e, hoverPointer);
     const held = barrelPointer.current === e.pointerId;
     if (pressed && !held && e.type !== "pointerup") {
@@ -1085,10 +1182,14 @@ function Page({
     setClipBox(null);
     setDrawing(false);
   }
-  function finish(e: PointerEvent<SVGSVGElement>) {
-    navigation.end(e);
-    if (touchEdit.current === e.pointerId) touchEdit.current = null;
-    barrelClick(e);
+  /** `lifted`: the tip left the page while the pen stayed active (a chorded release). */
+  function finish(e: PointerEvent<SVGSVGElement>, lifted = false) {
+    const ended = lifted || e.type === "pointerup";
+    if (!lifted) {
+      navigation.end(e);
+      if (touchEdit.current === e.pointerId) touchEdit.current = null;
+      barrelClick(e);
+    }
     if (lasso.update(e, true)) { setDrawing(false); return; }
     const cut = clipping.current;
     if (cut && cut.pointer === e.pointerId) {
@@ -1106,7 +1207,7 @@ function Page({
     if (pan.current?.pointer === e.pointerId) pan.current = null;
     const erase = erasing.current;
     if (erase && erase.pointer === e.pointerId) {
-      if (e.type === "pointerup") move(e);
+      if (ended) move(e);
       erasing.current = null;
       setDrawing(false);
       setPreview(null);
@@ -1114,7 +1215,7 @@ function Page({
         setTool(restoreAfterErase.current);
         restoreAfterErase.current = null;
       }
-      if (e.type === "pointerup" && erase.value !== latest.current) {
+      if (ended && erase.value !== latest.current) {
         record(erase.value);
       }
       return;
@@ -1167,17 +1268,21 @@ function Page({
           }}
           onPointerDown={(e) => {
             const replacingTouch = e.pointerType === "pen" && touchEdit.current !== null;
+            if (e.pointerType === "pen") rememberPen();
             navigation.pen(e);
             if (e.pointerType === "pen") cancelTouch();
             if (barrelClick(e)) return;
-            if (e.button !== 0 && e.button !== 5) return;
+            const holdErase = e.pointerType === "pen" && Boolean(barrelHold.current?.erasing);
+            if (e.button !== 0 && e.button !== 5 && !holdErase) return;
             if (!ready || conflict || tool === "Scroll") return;
             if (drawing && touchEdit.current === null && !replacingTouch) return;
             const gesture = navigation.start(e);
             if (gesture === "ignore") return;
             if (gesture === "pinch") { cancelTouch(); return; }
             if (writing.current || erasing.current || (drawing && !replacingTouch)) return;
-            if (e.pointerType === "touch" && (pdf || styles.Pen.penOnly)) {
+            // Fingers pan on PDFs once this device has used an active pen; passive styluses
+            // and fingers draw otherwise. "Ignore finger drawing" overrides both ways.
+            if (e.pointerType === "touch" && (styles.Pen.penOnly ?? (pdf ? penSeen() : false))) {
               if (!pan.current) {
                 e.currentTarget.setPointerCapture(e.pointerId);
                 pan.current = {
@@ -1206,22 +1311,7 @@ function Page({
               return;
             }
             select([]);
-            if (tool === "Eraser" || e.button === 5) {
-              const rect = e.currentTarget.getBoundingClientRect();
-              const point: [number, number] = [e.clientX - rect.left, e.clientY - rect.top];
-              let value = latest.current;
-              if (eraserMode === "Stroke") {
-                const index = hitStroke(value, ...point, rect.width, rect.height);
-                if (index >= 0) value = value.filter((_, i) => i !== index);
-              } else {
-                value = eraseSweep(value, point, point, rect.width, rect.height, eraserMode);
-              }
-              e.currentTarget.setPointerCapture(e.pointerId);
-              erasing.current = { pointer: e.pointerId, last: point, value };
-              setDrawing(true);
-              setPreview(value);
-              return;
-            }
+            if (tool === "Eraser" || e.button === 5 || holdErase) return beginErase(e);
             if (!brush) return;
             e.currentTarget.setPointerCapture(e.pointerId);
             setDrawing(true);
@@ -1278,11 +1368,11 @@ function Page({
             </button>
           </div>
         ))}
-        {pane?.clips.filter((placed) => placed.page === page).map((placed) => (
-          <PlacedClip key={placed.id} clip={placed} movable={tool === "Lasso" || tool === "Scroll"}
-            onMove={(rect) => pane.onMove(placed.id, page, rect)}
-            onRemove={() => pane.onRemove(placed.id)}
-            onOpenSource={() => pane.onOpenSource(placed)} />
+        {placed?.clips.filter((item) => item.page === page).map((item) => (
+          <PlacedClip key={item.id} clip={item} movable={tool === "Lasso" || tool === "Scroll"}
+            onMove={(rect) => placed.onMove(item.id, page, rect)}
+            onRemove={() => placed.onRemove(item.id)}
+            onOpenSource={() => placed.onOpenSource(item)} />
         ))}
         {flash && (
           <div key={flash.key} ref={flashRef} className="reader-flash" style={{
@@ -1412,6 +1502,12 @@ function Page({
             </button>}
           </>
         )}
+        {addPage && !reading && (
+          <button type="button" className="tool" aria-label="Add page" title="Add a page at the end" disabled={drawing || saving}
+            onClick={() => addPage().catch((error) => setMessage(error instanceof Error ? error.message : "Could not add a page."))}>
+            <FilePlus2 size={17} aria-hidden />
+          </button>
+        )}
         {!pdf && !reading && (
           <select aria-label="Page background" value={initialBackground} disabled={backgroundBusy || backgroundRefreshing || drawing}
             onChange={(event) => void changeBackground(event.target.value as NoteBackground)}>
@@ -1540,11 +1636,11 @@ function Page({
                 ) : (
                   <PagePreview key={n} {...{ pdf, owner, id, n }} aspect={pdf ? aspect(n) : 1 / 1.414}
                     background={initialBackground} root={viewportRef} onActivate={activate} noteTarget={Boolean(pane)}>
-                    {pane?.clips.filter((placed) => placed.page === n).map((placed) => (
+                    {placed?.clips.filter((item) => item.page === n).map((item) => (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img key={placed.id} src={placed.src} alt="" className="placed-clip-preview" style={{
-                        left: placed.rect[0] * 100 + "%", top: placed.rect[1] * 100 + "%",
-                        width: placed.rect[2] * 100 + "%", height: placed.rect[3] * 100 + "%",
+                      <img key={item.id} src={item.src} alt="" className="placed-clip-preview" style={{
+                        left: item.rect[0] * 100 + "%", top: item.rect[1] * 100 + "%",
+                        width: item.rect[2] * 100 + "%", height: item.rect[3] * 100 + "%",
                       }} />
                     ))}
                   </PagePreview>

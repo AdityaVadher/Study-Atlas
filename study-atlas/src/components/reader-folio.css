@@ -241,12 +241,12 @@
 .reader-link > button {
   pointer-events: auto;
   position: absolute;
-  top: -13px;
-  right: -13px;
+  top: -16px;
+  right: -16px;
   display: grid;
   place-items: center;
-  width: 26px;
-  height: 26px;
+  width: 32px;
+  height: 32px;
   border-radius: 999px;
   color: var(--note-accent);
   background: #fff;

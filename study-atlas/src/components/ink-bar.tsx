@@ -316,7 +316,7 @@ export function InkBar({
                   <input type="checkbox" className="size-5" checked={active[key] ?? key !== "penOnly"}
                     onChange={e => change({[key]:e.target.checked})}/>
                 </label>)}
-              <small>Use two fingers to pan or pinch to zoom.</small>
+              <small>Use two fingers to pan or pinch to zoom. On PDFs, fingers pan once this device has used an active pen; otherwise a finger or passive stylus writes.</small>
             </div>}
           </> : panel === "width" ? (
             <>

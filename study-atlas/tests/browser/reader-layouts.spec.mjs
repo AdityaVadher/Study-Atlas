@@ -157,3 +157,70 @@ test("the module's note follows the PDF's scroll layout and keeps its paper styl
   await page.reload({ waitUntil: "domcontentloaded" });
   await expect(page.locator(".reader-note").getByLabel("Page background")).toHaveValue("ruled", { timeout: 30_000 });
 });
+
+test("a note opened on its own adds pages and shows its clips with links back to the module", async ({ page, request, context, baseURL }) => {
+  const reader = await open(page, request, context, baseURL);
+  await reader.first().getByRole("button", { name: "Note", exact: true }).click();
+  const note = page.locator(".reader-note");
+  await expect(note.getByRole("textbox", { name: "Note name" })).toHaveValue("Existing PDF — notes", { timeout: 30_000 });
+  const module = reader.first();
+  await module.getByRole("button", { name: "Clip", exact: true }).click();
+  const sheet = await module.locator("canvas + svg").boundingBox();
+  await page.mouse.move(sheet.x + 40, sheet.y + 40);
+  await page.mouse.down();
+  await page.mouse.move(sheet.x + 220, sheet.y + 160, { steps: 5 });
+  await page.mouse.up();
+  // "Add to note" works with the button too, not only by dragging.
+  await module.getByRole("button", { name: "Add to note" }).click();
+  await expect(note.getByRole("img", { name: "Clip from page 1" })).toBeVisible();
+
+  await page.getByRole("navigation", { name: "Open notes" }).getByRole("link", { name: "Existing PDF — notes", exact: true }).click();
+  await expect(page).not.toHaveURL(new RegExp(pdfId));
+  const standalone = page.locator("[data-reader-mode]");
+  await expect(standalone.getByRole("img", { name: "Clip from page 1" })).toBeVisible({ timeout: 30_000 });
+  await standalone.getByRole("button", { name: "Add page" }).click();
+  await expect(standalone.getByLabel("Page", { exact: true })).toHaveValue("2");
+  await standalone.getByLabel("Page", { exact: true }).selectOption("1");
+  await standalone.getByRole("button", { name: "Open the source, page 1" }).click();
+  await expect(page).toHaveURL(new RegExp(pdfId + "\\?page=1"));
+});
+
+test("holding the pen button erases on contact and letting go returns to the pen", async ({ page, request, context, baseURL }) => {
+  const reader = await open(page, request, context, baseURL);
+  const sheet = reader.locator("canvas + svg");
+  const box = await sheet.boundingBox();
+  await page.mouse.move(box.x + 60, box.y + 80);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 260, box.y + 80, { steps: 6 });
+  await page.mouse.up();
+  const strokes = reader.locator("canvas + svg polyline[points]:not([points=''])");
+  await expect(strokes).toHaveCount(2);
+  const cdp = await context.newCDPSession(page);
+  const pen = (type, dx, button, buttons) => cdp.send("Input.dispatchMouseEvent", {
+    type, pointerType: "pen", x: box.x + 160 + dx, y: box.y + 80, button, buttons, force: buttons & 1 ? 0.5 : 0,
+  });
+  // Hover with the barrel held, wait for the hold, then touch the stroke with the tip.
+  await pen("mouseMoved", 0, "none", 2);
+  await pen("mouseMoved", 1, "none", 2);
+  const eraser = reader.getByRole("button", { name: "Eraser", exact: true });
+  await expect(eraser).toHaveAttribute("aria-pressed", "true", { timeout: 2000 });
+  await pen("mousePressed", 1, "left", 3);
+  await pen("mouseMoved", 4, "left", 3);
+  await pen("mouseReleased", 4, "left", 2);
+  await expect(strokes).toHaveCount(1);
+  await expect(eraser).toHaveAttribute("aria-pressed", "true");
+  await pen("mouseMoved", 6, "none", 0);
+  await expect(reader.getByRole("button", { name: "Pen", exact: true })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("without an active pen, a finger or passive stylus writes on a PDF", async ({ page, request, context, baseURL }) => {
+  const reader = await open(page, request, context, baseURL);
+  const box = await reader.locator("canvas + svg").boundingBox();
+  const cdp = await context.newCDPSession(page);
+  const touch = (type, points) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points.map(([x, y]) => ({ x: box.x + x, y: box.y + y, radiusX: 1, radiusY: 1 })) });
+  await touch("touchStart", [[80, 120]]);
+  await touch("touchMove", [[140, 150]]);
+  await touch("touchMove", [[200, 170]]);
+  await touch("touchEnd", []);
+  await expect(reader.locator("canvas + svg polyline[points]:not([points=''])")).toHaveCount(2);
+});
