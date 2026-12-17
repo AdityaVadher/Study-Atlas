@@ -130,6 +130,14 @@ if (process.argv[1]?.endsWith("/notes-fixture.mjs")) {
             tables.course_subjects = [{id:subject,user_id:owner,name:"Financial reporting"}];
             tables.course_chapters = [{id:crypto.randomUUID(),subject_id:subject,title:"Leases",difficulty:"medium",lecture_done:true}];
           }
+          if (url.searchParams.has("courseDocs")) {
+            const titles = [["Module", "FR · Ch 10 Segments"], ["Module", "FR · Ch 2 Leases"], ["Module", "FR · Ch 1 Introduction"],
+              ["Past paper", "FR · Exam May 2025"], ["Past paper", "FR · Exam Nov 2025"], ["RTP", "AUDIT · RTP Nov 2026"],
+              ["MTP", "IDT · MTP Series 1 Mar 2026"], ["Module", "IDT · Ch 31 Customs: Refund"], ["Module", "DT · Ch 3 Residence"]];
+            tables.reader_documents.push(...titles.map(([kind, title]) => ({
+              id: crypto.randomUUID(), owner_id: otherOwner, kind, title, pages: 2, questions: [], published: true,
+            })));
+          }
           if (url.searchParams.has("cards")) tables.cards.push({
             id:crypto.randomUUID(), is_official:false, material_id:null, topic:"Fractions",
             prompt:"What is one half as a decimal?", answer:"0.5", rank:"N",

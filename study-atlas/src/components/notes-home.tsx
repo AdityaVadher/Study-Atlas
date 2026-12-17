@@ -22,6 +22,8 @@ import type { FolderRecord } from "@/lib/types";
 import type { NoteFile } from "./notes-library";
 import { NoteInspector } from "./note-inspector";
 import { ReviewSubjects } from "./review-subjects";
+import { NotesCourseTree } from "./notes-course-tree";
+import { courseTitle, groupCourseFiles, isCourseFile } from "@/lib/course-notes";
 import { allStudySubjects, explicitStudySubject, noteSubjectHref, studySubjectKey, type StudySubject } from "@/lib/study-subjects";
 import "./folio-notes.css";
 import { ReaderUpload, requestReader } from "./reader-controls";
@@ -49,6 +51,7 @@ export function NotesHome({
   recent: NoteResume | null;
 }) {
   const library = useContext(NotesContext);
+  const selectedPaper = library?.subjects.find(item => item.key === subject);
   const router = useRouter();
   const [list, setList] = useState(true);
   const [selected, setSelected] = useState<string>();
@@ -68,8 +71,10 @@ export function NotesHome({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   if (!library) return null;
-  const { files, folders, owner, admin, href, subjects } = library;
-  const selectedPaper = subjects.find(item => item.key === subject);
+  const { files: allFiles, folders, owner, admin, href, subjects } = library;
+  // Published course PDFs have their own subject tree and never count as unfiled.
+  const files = allFiles.filter(file => !isCourseFile(file));
+  const courseFiles = allFiles.filter(file => isCourseFile(file) && (!selectedPaper || courseTitle(file.title)?.subject === selectedPaper.key));
   const scope = selectedPaper?.key ?? allStudySubjects;
   const scopeHref = (url: string) => noteSubjectHref(url, scope);
   const index = new Map(folders.map((f) => [f.id, f]));
@@ -111,6 +116,11 @@ export function NotesHome({
       ? (f.title + " " + (f.search ?? "")).toLowerCase().includes(term)
       : (selectedPaper && !parent) || location(f.folderId) === parent,
   );
+  const treeFiles = courseFiles.filter(file => !term || (file.title + " " + (file.search ?? "")).toLowerCase().includes(term));
+  const tree = !parent || term ? groupCourseFiles(treeFiles, subjects.map(item => item.key)) : [];
+  const courseOrder = tree.flatMap(group => group.branches.flatMap(branch => branch.files));
+  // Keyboard filtering walks personal matches first, then the course tree in display order.
+  const found = term ? [...notes, ...courseOrder] : notes;
   const counts = new Map<string, number>();
   for (const id of [
     ...scopedFiles.map((f) => f.folderId),
@@ -119,10 +129,11 @@ export function NotesHome({
     if (id) counts.set(id, (counts.get(id) ?? 0) + 1);
   }
   const resumePath = recent?.href.split("?")[0];
-  const scopedRecent = recent && scopedFiles.some(file => href(file) === resumePath) ? { ...recent, href: scopeHref(recent.href) } : null;
+  const scopedRecent = recent && [...scopedFiles, ...courseFiles].some(file => href(file) === resumePath) ? { ...recent, href: scopeHref(recent.href) } : null;
+  const inspectable = [...notes, ...courseFiles];
   const inspected =
-    notes.find((note) => href(note) === selected) ??
-    notes.find((note) => href(note) === resumePath) ??
+    inspectable.find((note) => href(note) === selected) ??
+    inspectable.find((note) => href(note) === resumePath) ??
     notes[0];
   function selectNote(file: NoteFile) {
     setSelected(href(file));
@@ -140,6 +151,65 @@ export function NotesHome({
     reset();
     router.replace(noteSubjectHref(folderUrl(), next), { scroll: false });
   }
+  function renderNote(f: NoteFile) {
+    const course = isCourseFile(f);
+    const ink = f.kind === "Handwritten";
+    const label =
+      f.type === "guide"
+        ? "Notebook"
+        : f.type === "file"
+          ? "File"
+          : ink
+            ? "Handwriting"
+            : "PDF";
+    const Icon = ink
+      ? PenLine
+      : f.type === "guide"
+        ? Notebook
+        : FileText;
+    return (
+      <li key={href(f)} data-selected={f === inspected}>
+        <Link
+          href={
+            href(f) === resumePath && scopedRecent
+              ? scopedRecent.href
+              : scopeHref(href(f))
+          }
+          prefetch={false}
+          aria-label={f.title}
+          aria-description={
+            (term || selectedPaper) && !course ? folderPath(f.folderId) : undefined
+          }
+        >
+          <span className="file-symbol" data-kind={label}>
+            <Icon size={20} aria-hidden />
+          </span>
+          <span>
+            <strong>{course ? courseTitle(f.title)?.rest ?? f.title : f.title}</strong>
+            <small>
+              {course ? f.kind : label}
+              {f.pages
+                ? " · " +
+                  f.pages +
+                  (f.pages === 1 ? " page" : " pages")
+                : ""}
+              {(term || selectedPaper) && !course && " · " + folderPath(f.folderId)}
+            </small>
+          </span>
+        </Link>
+        <button
+          type="button"
+          className="folio-inspect"
+          title="Show details"
+          aria-pressed={f === inspected}
+          aria-label={"Show details for " + f.title}
+          onClick={() => selectNote(f)}
+        >
+          <PanelRight size={16} aria-hidden />
+        </button>
+      </li>
+    );
+  }
   const detail = (
     <>
       {inspected ? (
@@ -147,7 +217,7 @@ export function NotesHome({
           key={href(inspected)}
           file={inspected}
           owner={owner}
-          path={folderPath(inspected.folderId)}
+          path={isCourseFile(inspected) ? "Course material" : folderPath(inspected.folderId)}
           href={scopeHref(href(inspected))}
           recent={href(inspected) === resumePath ? scopedRecent : null}
         />
@@ -201,10 +271,10 @@ export function NotesHome({
                   }
                   if (
                     (event.key === "ArrowDown" || event.key === "ArrowUp") &&
-                    notes.length
+                    found.length
                   ) {
                     event.preventDefault();
-                    const current = notes.findIndex(
+                    const current = found.findIndex(
                       (note) => href(note) === selected,
                     );
                     const delta = event.key === "ArrowDown" ? 1 : -1;
@@ -212,9 +282,9 @@ export function NotesHome({
                       current < 0
                         ? delta > 0
                           ? 0
-                          : notes.length - 1
-                        : (current + delta + notes.length) % notes.length;
-                    setSelected(href(notes[next]));
+                          : found.length - 1
+                        : (current + delta + found.length) % found.length;
+                    setSelected(href(found[next]));
                     return;
                   }
                   if (
@@ -232,15 +302,15 @@ export function NotesHome({
                     reset();
                     return;
                   }
-                  if (event.key !== "Enter" || groups.length + notes.length !== 1)
+                  if (event.key !== "Enter" || groups.length + found.length !== 1)
                     return;
                   event.preventDefault();
                   router.push(
                     groups[0]
                       ? scopeHref(folderUrl(groups[0].id))
-                      : href(notes[0]) === resumePath && scopedRecent
+                      : href(found[0]) === resumePath && scopedRecent
                         ? scopedRecent.href
-                        : scopeHref(href(notes[0])),
+                        : scopeHref(href(found[0])),
                   );
                   reset();
                 }}
@@ -351,14 +421,14 @@ export function NotesHome({
           {term && (
             <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
               <span role="status">
-                {groups.length + notes.length
-                  ? `${groups.length + notes.length} matching across all folders`
+                {groups.length + found.length
+                  ? `${groups.length + found.length} matching across all folders`
                   : "No matching folders or notes."}
               </span>
-              {groups.length + notes.length === 1 && (
+              {groups.length + found.length === 1 && (
                 <span className="notes-filter-key">Press Enter to open</span>
               )}
-              {notes.length > 1 && (
+              {found.length > 1 && (
                 <span className="notes-filter-key">
                   ↑ ↓ to select · Enter to open
                 </span>
@@ -401,68 +471,19 @@ export function NotesHome({
                 <small>{notes.length}</small>
               </h2>
               <ul className="document-grid">
-                {notes.map((f) => {
-                  const ink = f.kind === "Handwritten";
-                  const label =
-                    f.type === "guide"
-                      ? "Notebook"
-                      : f.type === "file"
-                        ? "File"
-                        : ink
-                          ? "Handwriting"
-                          : "PDF";
-                  const Icon = ink
-                    ? PenLine
-                    : f.type === "guide"
-                      ? Notebook
-                      : FileText;
-                  return (
-                    <li key={href(f)} data-selected={f === inspected}>
-                      <Link
-                        href={
-                          href(f) === resumePath && scopedRecent
-                            ? scopedRecent.href
-                            : scopeHref(href(f))
-                        }
-                        prefetch={false}
-                        aria-label={f.title}
-                        aria-description={
-                          (term || selectedPaper) ? folderPath(f.folderId) : undefined
-                        }
-                      >
-                        <span className="file-symbol" data-kind={label}>
-                          <Icon size={20} aria-hidden />
-                        </span>
-                        <span>
-                          <strong>{f.title}</strong>
-                          <small>
-                            {label}
-                            {f.pages
-                              ? " · " +
-                                f.pages +
-                                (f.pages === 1 ? " page" : " pages")
-                              : ""}
-                            {(term || selectedPaper) && " · " + folderPath(f.folderId)}
-                          </small>
-                        </span>
-                      </Link>
-                      <button
-                        type="button"
-                        className="folio-inspect"
-                        title="Show details"
-                        aria-pressed={f === inspected}
-                        aria-label={"Show details for " + f.title}
-                        onClick={() => selectNote(f)}
-                      >
-                        <PanelRight size={16} aria-hidden />
-                      </button>
-                    </li>
-                  );
-                })}
+                {notes.map(renderNote)}
               </ul>
             </section>
           )}
-          {!term && !groups.length && !notes.length && (
+          {tree.length > 0 && (
+            <section className="folio-note-results folio-course-notes">
+              <h2 className="mb-3 font-semibold">
+                Course material <small>{courseOrder.length}</small>
+              </h2>
+              <NotesCourseTree tree={tree} subjects={subjects} owner={owner} filtering={Boolean(term)} renderFile={renderNote} />
+            </section>
+          )}
+          {!term && !groups.length && !notes.length && !tree.length && (
             <p className="surface text-sm [overflow-wrap:anywhere]">
               {selectedPaper
                 ? "No notes match this subject. Tap the selected subject again to see all notes."

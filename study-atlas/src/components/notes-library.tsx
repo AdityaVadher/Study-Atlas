@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { isCourseFile } from "@/lib/course-notes";
 import { NotesContext, folderUrl } from "./notes-home";
 import { MiniFocus } from "./mini-focus";
 import { ThemeToggle } from "./theme-toggle";
@@ -22,6 +23,7 @@ export type NoteFile = {
   subject?: string;
   pages?: number;
   kind?: string;
+  published?: boolean;
 };
 
 function href(file: NoteFile) {
@@ -102,7 +104,9 @@ export function NotesLibrary({ owner, admin, files, folders, subjects, children 
       if (path.some(matchesFolder)) path.forEach((item) => visibleFolders.add(item.id));
     }
   }
+  // Course PDFs live in the Notes home course tree, not the personal folder list.
   const matches = files.filter((file) => {
+    if (isCourseFile(file)) return false;
     if (!term) return true;
     const path = folderPath(file.folderId);
     const match = `${file.title} ${file.search ?? ""}`.toLowerCase().includes(term) || path.some(matchesFolder);

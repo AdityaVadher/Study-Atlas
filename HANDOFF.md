@@ -13,4 +13,6 @@ CA Final data (17 Dec, live DB): approved reset deleted 41 load-test accounts, t
 
 Live check 17 Dec (signed in): Questions, MCQ checking and card source links work; Cards now skips the 2 MB data cache (deck payload is 7 MB). Cards loads slowly because the whole deck goes to the browser.
 
+Notes home (17 Dec, unreleased, branch claude/project-thread-1usrfs): published course PDFs (title "CODE · …") now sit in a collapsible per-paper tree (Study material, Past papers, RTPs, MTPs) via `src/lib/course-notes.ts` and `notes-course-tree.tsx`; open state is kept per account in localStorage. Checked with the fixture at desktop and phone width, not against live data.
+
 Next action — Ask Aditya which chapter panel he means; consider sending Cards a lighter payload.

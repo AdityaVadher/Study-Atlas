@@ -7,6 +7,7 @@ import { getCurrentAccountUser } from "@/lib/auth";
 import { getCachedNotesPageDataForUser } from "@/lib/materials";
 import { isNoteDocument } from "@/lib/reader-types";
 import { documents } from "@/lib/reader";
+import { isCourseFile } from "@/lib/course-notes";
 import { getSupabaseAppSettings } from "@/lib/supabase-productivity";
 import { planSubjects, studySubjectOptions } from "@/lib/study-subjects";
 
@@ -24,9 +25,9 @@ export default async function NotesLayout({ children }: { children: React.ReactN
   ]);
   const materialById = new Map(materials.map((material) => [material.id, material]));
   const files: NoteFile[] = [
-    ...docs.filter((doc) => isNoteDocument(doc.kind)).map((doc) => ({
+    ...docs.filter((doc) => isNoteDocument(doc.kind) || isCourseFile(doc)).map((doc) => ({
       id: doc.id, title: doc.title, type: "reader" as const, folderId: doc.folderId ?? null,
-      pages: doc.pages, kind: doc.kind, owned: Boolean(doc.owned), search: [doc.kind, ...doc.questions.map((question) => question.label)].join(" "),
+      pages: doc.pages, kind: doc.kind, owned: Boolean(doc.owned), published: Boolean(doc.published), search: [doc.kind, ...doc.questions.map((question) => question.label)].join(" "),
     })),
     ...guides.map((note) => ({
       id: note.materialId, title: note.materialTitle, type: "guide" as const,

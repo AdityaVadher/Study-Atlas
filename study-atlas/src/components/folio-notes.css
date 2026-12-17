@@ -294,3 +294,46 @@ body:has(.folio-detail-dialog[open]) { overflow: hidden; }
   @keyframes folio-sheet { from { opacity: .4; translate: 0 24px; } }
   .folio-notes .folio-note-index li { transition: background-color var(--folio-reveal); }
 }
+
+/* Published course PDFs: paper > kind > files. Papers reuse the subject switcher colours. */
+.folio-notes .course-tree [hidden] {display:none !important;}
+.folio-notes .course-subject {
+  --course-wash: var(--study-neutral, #eef0fa);
+  margin-bottom:6px;
+  border-radius:9px;
+  background:color-mix(in srgb, var(--course-wash) 38%, transparent);
+}
+html[data-theme=dark] .folio-notes .course-subject {background:color-mix(in srgb, var(--course-wash) 16%, transparent);}
+.folio-notes .course-subject[data-course-paper="chart-line-up"] {--course-wash:#ffe6b7;}
+.folio-notes .course-subject[data-course-paper="book-open"] {--course-wash:#ccddff;}
+.folio-notes .course-subject[data-course-paper="magnifying-glass"] {--course-wash:#eedbfd;}
+.folio-notes .course-subject[data-course-paper="scales"] {--course-wash:#d9efcc;}
+.folio-notes .course-subject[data-course-paper="receipt"] {--course-wash:#ffe4df;}
+.folio-notes .course-subject[data-course-paper="briefcase"] {--course-wash:#fff6cb;}
+.folio-notes .course-tree :is(h3,h4) {margin:0;font-size:inherit;}
+.folio-notes .course-tree :is(h3,h4) > button {
+  display:flex;
+  align-items:center;
+  gap:9px;
+  width:100%;
+  min-height:44px;
+  padding:6px 10px;
+  text-align:start;
+  color:var(--foreground);
+  background:transparent;
+  border:0;
+  border-radius:9px;
+}
+.folio-notes .course-tree :is(h3,h4) > button:hover {background:color-mix(in srgb, var(--course-wash) 55%, transparent);}
+.folio-notes .course-tree :is(h3,h4) > button[aria-disabled=true] {cursor:default;}
+.folio-notes .course-tree .course-chevron {flex:none;color:var(--muted);transition:transform .15s;}
+.folio-notes .course-tree :is(h3,h4) > button[aria-expanded=true] > .course-chevron {transform:rotate(90deg);}
+.folio-notes .course-tree .course-name {display:grid;min-width:0;flex:1;}
+.folio-notes .course-tree .course-name small {color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.folio-notes .course-tree .course-count {margin-inline-start:auto;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;}
+.folio-notes .course-tree .course-branch {margin-inline-start:14px;}
+.folio-notes .course-tree .course-branch > h4 > button {min-height:40px;font-size:14px;}
+.folio-notes .course-tree .document-grid {padding:0 4px 6px 8px;}
+@media (prefers-reduced-motion: reduce) {
+  .folio-notes .course-tree .course-chevron {transition:none;}
+}
