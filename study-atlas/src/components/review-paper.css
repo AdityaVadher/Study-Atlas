@@ -3,7 +3,8 @@
   grid-template-rows: minmax(0,1fr) auto;
   grid-template-columns: minmax(0,1fr);
   min-width: 0;
-  height: var(--study-room-height);
+  /* Taller than the shared room so long answers get space and the footer stays in view. */
+  height: calc(var(--study-room-height) + 28px);
   padding: clamp(8px,1.15vw,14px);
   gap: clamp(10px,2.2svh,26px);
   font-family: RecallSans, system-ui, sans-serif;
@@ -70,8 +71,9 @@
   flex-direction: column;
   justify-content: safe center;
   min-height: 0;
-  align-self: center;
-  height: min(100%, clamp(330px, 54svh, 620px));
+  position: relative;
+  align-self: stretch;
+  height: 100%;
   gap: clamp(4px, 1.6svh, 16px);
 }
 .recall-scroll {
@@ -263,3 +265,21 @@
 .recall-paper .recall-actions button[data-grade="1"] { color: #a23a3a; }
 html[data-theme=dark] .recall-paper .recall-actions button[data-grade="1"] { color: #ffb4b0; }
 .recall-paper .recall-actions button[data-grade="3"] { border-color: color-mix(in srgb, var(--foreground) 28%, transparent); }
+
+/* Quiet corner controls: Focus cards (start) and Star (end). */
+.recall-paper .recall-focus-open, .recall-paper .recall-star {
+  position: absolute;
+  inset-block-start: 0;
+  z-index: 1;
+  width: 44px;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+}
+.recall-paper .recall-focus-open { inset-inline-start: 0; }
+.recall-paper .recall-star { inset-inline-end: 0; }
+.recall-paper .recall-star[aria-pressed=true] { color: var(--highlight); }
+@media (hover:hover) {
+  .recall-paper .recall-focus-open:hover, .recall-paper .recall-star:hover { background: var(--study-glass); color: var(--foreground); }
+}
+.recall-paper .recall-context { max-width: calc(100% - 100px); }

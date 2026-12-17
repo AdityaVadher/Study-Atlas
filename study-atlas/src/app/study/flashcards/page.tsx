@@ -39,7 +39,7 @@ export default async function FlashcardsPage() {
       description="Review what is due, work through new cards from your decks, and keep your own cards alongside them."
       badge={`${data.counts.dueReviews + data.counts.newAvailable} to study today`}
     >
-      <FlashcardsStudio links={await sourceLinks(user.id)} data={data} configuredSubjects={planSubjects(settings?.studyPlan?.subjects)} />
+      <FlashcardsStudio owner={user.id} links={await sourceLinks(user.id)} data={data} configuredSubjects={planSubjects(settings?.studyPlan?.subjects)} />
     </AppShell>
   );
 }

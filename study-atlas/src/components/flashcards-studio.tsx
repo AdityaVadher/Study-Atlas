@@ -4,7 +4,8 @@ import "./folio-session.css";
 import "./review-paper.css";
 import { ReviewSubjects } from "./review-subjects";
 import { allStudySubjects, studySubjectKey, studySubjectOptions } from "@/lib/study-subjects";
-import { ArrowLeft, ChevronDown, Library, Tags, X } from "lucide-react";
+import { ArrowLeft, ChevronDown, Library, Maximize2, Tags, X } from "lucide-react";
+import { CardFocus, StarButton, useStarredCards } from "./card-focus";
 
 import { formatDistanceToNow } from "date-fns";
 import { createEmptyCard, fsrs, State, type Card as FsrsCard, type Grade } from "ts-fsrs";
@@ -97,8 +98,10 @@ const rankMeta: Record<CardRank, { label: string; hint: string }> = {
   },
 };
 
-export function FlashcardsStudio({ data, links, configuredSubjects }: {
+export function FlashcardsStudio({ data, links, configuredSubjects, owner = "local" }: {
   data: FlashcardsPageData;
+  /** Signed-in owner id; keys the stars kept in this browser. */
+  owner?: string;
   links: Record<string, { href: string; label: string }[]>;
   configuredSubjects?: string[];
 }) {
@@ -125,6 +128,8 @@ export function FlashcardsStudio({ data, links, configuredSubjects }: {
   const answer = useRef<HTMLSpanElement>(null);
   const options = useRef<HTMLDialogElement>(null);
   const [dragX, setDragX] = useState(0);
+  const [focusCards, setFocusCards] = useState(false);
+  const { starred, toggle: toggleStar } = useStarredCards(owner);
   const [error, setError] = useState<string | null>(null);
   const [isToolsOpen, setIsToolsOpen] = useState(data.allCards.length === 0);
   const [activeCardId, setActiveCardId] = useState<string | null>(null);
@@ -542,7 +547,7 @@ export function FlashcardsStudio({ data, links, configuredSubjects }: {
     }
 
     function onKeyDown(event: KeyboardEvent) {
-      if (!topCard || event.defaultPrevented || event.repeat || event.isComposing || event.shiftKey || document.querySelector("dialog[open]") || event.metaKey || event.ctrlKey || event.altKey || isTypingTarget(event.target)) {
+      if (!topCard || event.defaultPrevented || event.repeat || event.isComposing || event.shiftKey || document.querySelector("dialog[open]:not(.card-focus)") || event.metaKey || event.ctrlKey || event.altKey || isTypingTarget(event.target)) {
         return;
       }
 
@@ -819,6 +824,11 @@ export function FlashcardsStudio({ data, links, configuredSubjects }: {
                 </span>
                 <ChevronDown aria-hidden size={16} />
               </button>
+              {topCard && (
+                <button type="button" className="recall-focus-open" aria-label="Focus cards" title="Focus cards"
+                  onClick={() => setFocusCards(true)}><Maximize2 aria-hidden size={18} /></button>
+              )}
+              {topCard && <StarButton className="recall-star" starred={starred.has(topCard.id)} onToggle={() => toggleStar(topCard.id)} />}
               {topCard && <progress className="recall-progress" aria-label="Cards reviewed" value={doneInQueue} max={doneInQueue + activeDeck.length} />}
               <div className="recall-scroll" key={topCard?.id ?? "complete"}>
                 {topCard ? (
@@ -939,6 +949,15 @@ export function FlashcardsStudio({ data, links, configuredSubjects }: {
               </div>
             </div>
             <ReviewSubjects subjects={dockSubjects} selected={studySubject} onSelect={switchPaper} />
+            {focusCards && topCard && (
+              <CardFocus card={topCard} revealed={revealed} busy={isPending && activeCardId === topCard.id}
+                context={(topCard.topic && topCard.topic !== currentSubject ? currentSubject + " · " + topCard.topic : currentSubject) + " · " + (doneInQueue + 1) + " of " + (doneInQueue + activeDeck.length)}
+                starred={starred.has(topCard.id)} onToggleStar={() => toggleStar(topCard.id)}
+                intervalFor={rating => nextIntervalLabel(topCard, rating, new Date())}
+                onReveal={reveal} onHide={() => setRevealed(false)}
+                onGrade={rating => { if (activeDeck.length <= 1) setFocusCards(false); review(topCard, rating); }}
+                onClose={() => setFocusCards(false)} />
+            )}
             <span className="sr-only" aria-live="polite" aria-atomic="true">
               {topCard && (revealed ? "Answer: " + topCard.answer : "Question: " + topCard.prompt)}
             </span>
