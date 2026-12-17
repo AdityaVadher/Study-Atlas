@@ -1,5 +1,6 @@
 import "server-only";
 import { planSchema } from "./study-plan";
+import { aggregateStudyTime, istWeekStart, trackSubjectOptions } from "./study-time";
 
 import { createSupabaseAdminClient } from "@/lib/supabase";
 import type {
@@ -40,6 +41,8 @@ type PomodoroSessionRow = {
   break_minutes: number;
   completed_at: string;
 };
+
+type StudyTimeRow = { intention: string | null; focus_minutes: number; completed_at: string; subject?: string | null };
 
 const defaultProductivitySettings: AppSettings = {
   dailyFocusMinutes: 120,
@@ -126,6 +129,10 @@ function toPomodoroSessionRecord(row: PomodoroSessionRow): PomodoroSessionRecord
     breakMinutes: row.break_minutes,
     completedAt: row.completed_at,
   };
+}
+
+function isMissingSubjectColumn(error: { code?: string; message?: string } | null | undefined) {
+  return error?.code === "PGRST204" || error?.code === "42703";
 }
 
 function localDateKey(isoDate: string) {
@@ -303,11 +310,13 @@ export async function insertSupabasePomodoroSession(input: {
   completedAt?: string;
   userId: string;
   intention: string | null;
+  /** Paper key from resolveFocusSubject; null or absent when the session has no paper. */
+  subject?: string | null;
   focusMinutes: number;
   breakMinutes: number;
 }) {
   const supabase = getProductivityClient();
-  const { error } = await supabase.from("pomodoro_sessions").insert({
+  const row = {
     id: input.sessionId ?? crypto.randomUUID(),
     user_id: input.userId,
     intention: input.task
@@ -316,7 +325,12 @@ export async function insertSupabasePomodoroSession(input: {
     focus_minutes: input.focusMinutes,
     break_minutes: input.breakMinutes,
     completed_at: input.completedAt ?? new Date().toISOString(),
-  });
+  };
+  let { error } = await supabase.from("pomodoro_sessions").insert(input.subject ? { ...row, subject: input.subject } : row);
+  // Until 202612170003_focus_session_subject.sql is applied, save the session without its paper.
+  if (input.subject && isMissingSubjectColumn(error)) {
+    ({ error } = await supabase.from("pomodoro_sessions").insert(row));
+  }
 
   // A response can be lost after the insert commits. Verify ownership before acknowledging a replay.
   if (error?.code === "23505" && input.sessionId) {
@@ -387,4 +401,39 @@ async function listSupabasePomodoroSessionRows(userId: string, startDate: string
     rows.push(...data);
     if (data.length < pageSize) return rows;
   }
+}
+
+/** Focus minutes per paper key, in total and this IST week, for the named Course Track papers. */
+export async function getSupabaseStudyTimeByPaper(userId: string, paperNames: string[]) {
+  const supabase = getProductivityClient();
+  const rows: StudyTimeRow[] = [];
+  let withSubject = true;
+  while (true) {
+    const { data, error } = await supabase.from("pomodoro_sessions")
+      .select(withSubject ? "intention,focus_minutes,completed_at,subject" : "intention,focus_minutes,completed_at")
+      .eq("user_id", userId)
+      .order("completed_at")
+      .order("id")
+      .range(rows.length, rows.length + pageSize - 1);
+    if (withSubject && isMissingSubjectColumn(error)) {
+      // The migration is not applied yet: match sessions by title only.
+      withSubject = false;
+      rows.length = 0;
+      continue;
+    }
+    if (error) throw new Error(error.message);
+    const page = data as unknown as StudyTimeRow[];
+    rows.push(...page);
+    if (page.length < pageSize) break;
+  }
+  return aggregateStudyTime(
+    rows.map(row => ({
+      subject: row.subject,
+      intention: decodeIntention(row.intention).intention,
+      focusMinutes: row.focus_minutes,
+      completedAt: row.completed_at,
+    })),
+    trackSubjectOptions(paperNames),
+    istWeekStart(new Date()),
+  );
 }

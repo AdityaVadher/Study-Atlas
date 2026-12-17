@@ -255,6 +255,9 @@ export interface CourseSubjectRecord {
   name: string;
   createdAt: string;
   chapters: CourseChapterRecord[];
+  /** Focus minutes on this paper, in total and this week. Present only when study time was loaded. */
+  studiedMinutes?: number;
+  studiedWeekMinutes?: number;
 }
 
 export interface CourseTrackStats {
@@ -265,6 +268,9 @@ export interface CourseTrackStats {
   completionPercent: number;
   lecturePercent: number;
   revisionPercent: number;
+  /** Focus minutes on papers, in total and this week. Present only when study time was loaded. */
+  studiedMinutes?: number;
+  studiedWeekMinutes?: number;
 }
 
 export interface CourseTrackData {

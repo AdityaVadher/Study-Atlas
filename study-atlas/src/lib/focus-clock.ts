@@ -6,6 +6,8 @@ export type FocusSession = {
   focusMinutes: number;
   breakMinutes: number;
   intention: string;
+  /** Paper chosen in Focus when the block started; absent for All subjects. */
+  subject?: string;
 };
 
 export type Clock = {
@@ -93,12 +95,13 @@ export function finish(clock: Clock, now: number): Clock {
   const focusMinutes =
     clock.focusMinutes - Math.ceil(remaining(clock, now) / 60);
   if (!focusMinutes) return reset(clock);
-  const { sessionId, breakMinutes, intention, task } = clock;
+  const { sessionId, breakMinutes, intention, task, paperSubject } = clock;
   const result = {
     sessionId,
     breakMinutes,
     intention,
     task,
+    subject: paperSubject,
     focusMinutes,
     completedAt: new Date(now).toISOString(),
   };

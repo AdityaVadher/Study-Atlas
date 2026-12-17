@@ -19,4 +19,8 @@ Question papers: `scripts/host-question-papers.mjs` hosted 140 papers (8 reused)
 
 Next action — Aditya to review Notes, Questions and Cards on his tablet.
 
-Course Track (17 Dec, unreleased, branch claude/project-thread-1usrfs): first visit seeds the six CA Final papers and 119 chapters per account once; empty state has an Add the CA Final syllabus button; paper rows show lectures, R1-R3, difficult flags. Seed checked live with a throwaway account (concurrent calls, no duplicates), UI with a fixture. Study time per paper not shown: focus sessions store no subject.
+Course Track (17 Dec, unreleased, branch claude/project-thread-1usrfs): first visit seeds six CA Final papers and 119 chapters per account once; paper rows show lectures, R1-R3, difficult flags and Studied Xh Ym (total and this week), with a total at the top. Focus sessions now store the paper in `pomodoro_sessions.subject`; older sessions count by paper named in the title.
+
+Evidence: tsc, lint, 51 unit tests and build pass. Probe with a throwaway user (deleted) confirmed saves and reads fall back cleanly while the column is missing. Not rendered in a browser against live data.
+
+Next action — apply `supabase/migrations/202612170003_focus_session_subject.sql` to production before deploying, then check Course Track with a real session.

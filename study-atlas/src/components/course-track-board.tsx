@@ -6,6 +6,7 @@ import { useState, useTransition } from "react";
 
 import { summarizeSubject } from "@/lib/course-track-summary";
 import { studySubjectOptions } from "@/lib/study-subjects";
+import { formatStudied } from "@/lib/study-time";
 import type { CourseChapterRecord, CourseTrackData } from "@/lib/types";
 import "./course-track.css";
 
@@ -202,6 +203,9 @@ export function CourseTrackBoard({ data }: { data: CourseTrackData }) {
         </div>
         <progress className="my-2 w-full" aria-label="Course completion" value={data.stats.completionPercent} max={100}/>
         <small>Lectures {data.stats.lecturePercent}% · Revisions {data.stats.revisionPercent}% across 3 rounds</small>
+        {data.stats.studiedMinutes !== undefined && <p className="track-studied">
+          Studied {formatStudied(data.stats.studiedMinutes)} · {formatStudied(data.stats.studiedWeekMinutes ?? 0)} this week
+        </p>}
       </section>}
 
       {!data.subjects.length && (
@@ -278,6 +282,9 @@ export function CourseTrackBoard({ data }: { data: CourseTrackData }) {
                   <span>Lectures {summary.lectures}/{summary.chapters}</span>
                   <span>Revisions R1 {summary.revisions[0]} · R2 {summary.revisions[1]} · R3 {summary.revisions[2]}</span>
                   <span className={summary.difficult ? "track-flagged" : undefined}>{summary.difficult} difficult</span>
+                  {subject.studiedMinutes !== undefined && (
+                    <span>Studied {formatStudied(subject.studiedMinutes)} · {formatStudied(subject.studiedWeekMinutes ?? 0)} this week</span>
+                  )}
                 </span>
                 <span className="track-progress">
                   <progress aria-label={`${subject.name} progress`} value={summary.percent} max={100} />

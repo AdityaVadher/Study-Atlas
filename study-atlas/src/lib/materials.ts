@@ -62,6 +62,7 @@ import {
 import {
   getSupabaseAppSettings,
   getSupabasePomodoroTotals,
+  getSupabaseStudyTimeByPaper,
   insertSupabasePomodoroSession,
   summarizePomodoroDays,
   listSupabasePomodoroSessions,
@@ -69,6 +70,8 @@ import {
   updateSupabaseAppSettings,
   upsertSupabaseStudyDay,
 } from "@/lib/supabase-productivity";
+import { studySubjectKey } from "@/lib/study-subjects";
+import { resolveFocusSubject } from "@/lib/study-time";
 import { getLlmStatus, hasAnyLlmProvider } from "@/lib/llm-providers";
 import { buildNotebookHtml } from "@/lib/notebook";
 import { timed } from "@/lib/perf";
@@ -170,6 +173,8 @@ const pomodoroSessionSchema = z.object({
   owner: z.uuid().optional(),
   completedAt: z.iso.datetime().refine(value => Date.parse(value) <= Date.now() + 300000).optional(),
   intention: z.string().trim().max(500).optional(),
+  /** Paper key chosen in Focus, or "all". */
+  subject: z.string().trim().max(100).optional(),
   focusMinutes: z.number().int().min(1).max(240),
   breakMinutes: z.number().int().min(1).max(120),
 });
@@ -692,6 +697,7 @@ export async function savePomodoroSession(userId: string, input: unknown) {
     completedAt: parsed.completedAt,
     userId,
     intention: parsed.intention ?? null,
+    subject: resolveFocusSubject({ selected: parsed.subject, intention: parsed.intention, hasTask: Boolean(parsed.task) }),
     focusMinutes: parsed.focusMinutes,
     breakMinutes: parsed.breakMinutes,
   };
@@ -796,7 +802,7 @@ function buildCourseTrackData(
 
 export async function getCourseTrackDataForUser(
   userId: string,
-  options: { includeCardScoring?: boolean } = {},
+  options: { includeCardScoring?: boolean; includeStudyTime?: boolean } = {},
 ): Promise<CourseTrackData> {
   const [subjects, paperInsightRows, cards] = await Promise.all([
     timed("courseTrack.subjects", () => listSupabaseCourseSubjects(userId)),
@@ -806,11 +812,39 @@ export async function getCourseTrackDataForUser(
       : timed("courseTrack.allCards", () => listStudyCards(userId)),
   ]);
 
-  return buildCourseTrackData(
+  const data = buildCourseTrackData(
     subjects,
     aggregateTopicInsights(paperInsightRows.map((entry) => entry.payload)),
     cards,
   );
+  return options.includeStudyTime ? withStudyTime(userId, data) : data;
+}
+
+/** Adds focus time per paper. Study time is extra: a failed read leaves the tracker as it was. */
+async function withStudyTime(userId: string, data: CourseTrackData): Promise<CourseTrackData> {
+  try {
+    const time = await timed("courseTrack.studyTime", () =>
+      getSupabaseStudyTimeByPaper(userId, data.subjects.map((subject) => subject.name)),
+    );
+    // The headline counts what the rows below show: time on papers that are tracked here.
+    const keys = new Set(data.subjects.map((subject) => studySubjectKey(subject.name)));
+    let studiedMinutes = 0;
+    let studiedWeekMinutes = 0;
+    for (const key of keys) {
+      studiedMinutes += time.byPaper.get(key)?.totalMinutes ?? 0;
+      studiedWeekMinutes += time.byPaper.get(key)?.weekMinutes ?? 0;
+    }
+    return {
+      subjects: data.subjects.map((subject) => {
+        const entry = time.byPaper.get(studySubjectKey(subject.name));
+        return { ...subject, studiedMinutes: entry?.totalMinutes ?? 0, studiedWeekMinutes: entry?.weekMinutes ?? 0 };
+      }),
+      stats: { ...data.stats, studiedMinutes, studiedWeekMinutes },
+    };
+  } catch (error) {
+    console.error("Course Track study time failed", error);
+    return data;
+  }
 }
 
 export function getCourseSubjectsForUser(userId: string): Promise<CourseSubjectRecord[]> {
@@ -1067,7 +1101,9 @@ export async function getSummariesPageDataForUser(userId: string): Promise<Summa
 
 export async function getCourseTrackPageDataForUser(userId: string): Promise<CourseTrackPageData> {
   return {
-    courseTrack: await timed("page.courseTrack.data", () => getCourseTrackDataForUser(userId)),
+    courseTrack: await timed("page.courseTrack.data", () =>
+      getCourseTrackDataForUser(userId, { includeStudyTime: true }),
+    ),
   };
 }
 
