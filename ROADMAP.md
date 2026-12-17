@@ -62,7 +62,7 @@ The first beta is for friends. Keep personal notes, planning and revision useful
 
 ## C · Phases 8–9 · Content and connections
 
-- [ ] 8. **On hold.** Await final dataset. Check every answer, attempt and question link against source pages. Verify scheduling, analytics and automatic/manual paper progress. Offer one optional complete CA Final kit, now or later from Settings. Repeated setup must preserve personal work and avoid duplicates.
+- [ ] 8. **In progress.** CA Final kit imported live on 17 December 2026 (1,675 cards, 76 linked ICAI PDFs, 3,513 questions and MCQs). Still to do: Check every answer, attempt and question link against source pages. Verify scheduling, analytics and automatic/manual paper progress. Offer one optional complete CA Final kit, now or later from Settings. Repeated setup must preserve personal work and avoid duplicates.
 - [ ] 9. Connect selected handwriting to flashcards and source pages. Add split-screen answers, mistake review and subject-level Calendar, Focus and Course Track insights.
 
 ## D · Phases 10–11 · Release readiness

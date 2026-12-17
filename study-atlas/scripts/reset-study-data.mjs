@@ -97,10 +97,18 @@ async function main() {
     const { data } = await db.storage.from("atlas-reader").list(id, { limit: 1000 });
     if (data?.length) await db.storage.from("atlas-reader").remove(data.map((f) => `${id}/${f.name}`));
   }
+  // Official cards first: deleting a course nulls their chapter, which the card check forbids.
+  const { data: oldChapters, error: chapterError } = await db
+    .from("catalog_chapters")
+    .select("id,catalog_subjects!inner(courses!inner(slug))")
+    .neq("catalog_subjects.courses.slug", "ca-final");
+  if (chapterError) throw new Error(chapterError.message);
+  for (let i = 0; i < oldChapters.length; i += 200) {
+    const { error } = await db.from("study_cards").delete().is("owner_id", null).in("chapter_id", oldChapters.slice(i, i + 200).map((c) => c.id));
+    if (error) throw new Error(error.message);
+  }
   const { error: courseError } = await db.from("courses").delete().neq("slug", "ca-final");
   if (courseError) throw new Error(courseError.message);
-  const { error: cardError } = await db.from("study_cards").delete().is("owner_id", null).is("chapter_id", null);
-  if (cardError) throw new Error(cardError.message);
   console.log(`Deleted ${testUsers.length} test accounts, cleared ${ids.length} accounts, removed sample courses.`);
 }
 

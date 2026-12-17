@@ -94,6 +94,10 @@ export function questionRows(subjectId, chapterIds, data) {
     topic: q.topic ?? "",
     body: plainText(Array.isArray(q.text) ? q.text.join("\n") : q.text) || "(question text unavailable)",
     answer: plainText(Array.isArray(q.ans) ? q.ans.join("\n") : q.ans ?? ""),
+    // Mixed batches send every column, so descriptive rows spell out the MCQ fields.
+    case_id: null,
+    options: [],
+    correct_option: null,
     source_url: q.url ?? null,
     sort_order: index,
   }));
@@ -112,6 +116,7 @@ export function mcqRows(subjectId, chapterIds, caseIds, data) {
     body: plainText((q.stem ?? []).join("\n")) || "(question text unavailable)",
     options: (q.opts ?? []).map((o) => plainText(o)),
     correct_option: q.ans ?? null,
+    answer: "",
     source_url: q.url ?? null,
     sort_order: index,
   }));

@@ -10,4 +10,6 @@ Evidence: tsc, lint, 28 unit tests and the full Playwright suite (tests updated 
 
 Gaps: Audit icon still matches search; typography scale, Settings sections and Notes previews not started.
 
-Next action — Production deploy on Aditya's go, after the data reset thread lands.
+CA Final data (17 Dec, live DB): approved reset deleted 41 load-test accounts, the sample course and all study data of the 4 real accounts (logins kept). Backup: ~/Documents/Codex/Study-Atlas-backups/. Imported with `scripts/import-ca-final.mjs`: published course `ca-final`, 6 papers, 1,675 cards, 76 ICAI PDFs as published reader documents linking 458 FR/Audit cards to cited pages, 3,513 questions/MCQs in new `exam_questions`/`exam_cases`. Questions page `/study/questions` is on branch `claude/project-thread-1usrfs`, not yet rendered in a browser. AFM/DT/IDT module PDFs await approval.
+
+Next action — Merge the branch, deploy on Aditya's go, then sign in and click through Cards source links and Questions on phone and desktop.
