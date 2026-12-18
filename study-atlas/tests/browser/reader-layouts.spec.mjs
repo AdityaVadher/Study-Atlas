@@ -163,15 +163,15 @@ test("a note opened on its own adds pages and shows its clips with links back to
   await reader.first().getByRole("button", { name: "Note", exact: true }).click();
   const note = page.locator(".reader-note");
   await expect(note.getByRole("textbox", { name: "Note name" })).toHaveValue("Existing PDF — notes", { timeout: 30_000 });
-  const module = reader.first();
-  await module.getByRole("button", { name: "Clip", exact: true }).click();
-  const sheet = await module.locator("canvas + svg").boundingBox();
+  const source = reader.first();
+  await source.getByRole("button", { name: "Clip", exact: true }).click();
+  const sheet = await source.locator("canvas + svg").boundingBox();
   await page.mouse.move(sheet.x + 40, sheet.y + 40);
   await page.mouse.down();
   await page.mouse.move(sheet.x + 220, sheet.y + 160, { steps: 5 });
   await page.mouse.up();
   // "Add to note" works with the button too, not only by dragging.
-  await module.getByRole("button", { name: "Add to note" }).click();
+  await source.getByRole("button", { name: "Add to note" }).click();
   await expect(note.getByRole("img", { name: "Clip from page 1" })).toBeVisible();
 
   await page.getByRole("navigation", { name: "Open notes" }).getByRole("link", { name: "Existing PDF — notes", exact: true }).click();
@@ -245,4 +245,75 @@ test("a pen that hovers as a pen but touches down as a finger still writes, whil
   await touch("touchMove", [[200, 170]]);
   await touch("touchEnd", []);
   await expect(strokes).toHaveCount(2);
+});
+
+test("the library reader adds pages, scrolls, goes full screen and downloads the PDF with its ink", async ({ page, request, context, baseURL }) => {
+  await request.post(fixtureURL + "/reset");
+  await context.addCookies([{ name: "study_atlas_supabase_access", value: "student-fixture", url: baseURL }]);
+  await page.addInitScript(() => localStorage.setItem("study-atlas-cookie-consent", "necessary"));
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.goto("/study/files/" + pdfId, { waitUntil: "domcontentloaded" });
+  const reader = page.locator(".reader-screen");
+  await expect(reader.getByRole("status").first()).toHaveText("Saved", { timeout: 30_000 });
+  const pageSelect = reader.getByLabel("Page", { exact: true });
+
+  // A blank page after the PDF takes ink like any other page, and its ink brings it back anywhere.
+  await reader.getByRole("button", { name: "Add page" }).click();
+  await expect(pageSelect).toHaveValue("3");
+  await expect(reader.locator(".note-paper")).toBeVisible();
+  const box = await reader.locator(".note-paper + svg, .note-paper ~ svg").first().boundingBox();
+  await page.mouse.move(box.x + 60, box.y + 80);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 260, box.y + 140, { steps: 6 });
+  await page.mouse.up();
+  await expect(reader.getByRole("status").first()).toHaveText("Saved", { timeout: 15_000 });
+  await page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith("study-atlas:extra-pages:")).forEach((key) => localStorage.removeItem(key)));
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(reader.getByRole("status").first()).toHaveText("Saved", { timeout: 30_000 });
+  await expect(pageSelect.locator("option")).toHaveCount(3);
+
+  // Scrolling layouts work here as in Notes.
+  await reader.getByRole("button", { name: "View options" }).click();
+  await reader.getByRole("group", { name: "View options" }).getByRole("button", { name: "Vertical scroll", exact: true }).click();
+  await expect(reader.locator("[data-page]")).toHaveCount(3);
+  await reader.getByRole("button", { name: "View options" }).click();
+  await reader.getByRole("group", { name: "View options" }).getByRole("button", { name: "Horizontal, two pages", exact: true }).click();
+  await expect(reader.locator(".reader-flow[data-flow='horizontal'][data-spread]")).toBeVisible();
+  await expect.poll(async () => (await reader.locator(".reader-slot").first().boundingBox())?.height ?? 0).toBeGreaterThan(300);
+  // The editable page follows the scroll once it settles, which closes any open menu.
+  await expect(pageSelect).toHaveValue("2");
+  await expect(reader.getByRole("status").first()).toHaveText("Saved");
+  await expect(async () => {
+    await reader.getByRole("button", { name: "View options" }).click();
+    await reader.getByRole("group", { name: "View options" }).getByRole("button", { name: "One page", exact: true }).click({ timeout: 2000 });
+    await expect(reader.locator(".reader-flow")).toHaveCount(0, { timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
+
+  await reader.getByRole("button", { name: "View options" }).click();
+  await reader.getByRole("group", { name: "View options" }).getByRole("button", { name: "Full screen" }).click();
+  await expect.poll(() => reader.evaluate((el) => el.matches(":fullscreen, [data-screen]"))).toBe(true);
+  const screen = await reader.boundingBox();
+  expect(screen.height).toBeGreaterThan(850);
+  await reader.getByRole("button", { name: "View options" }).click();
+  await reader.getByRole("group", { name: "View options" }).getByRole("button", { name: "Exit full screen" }).click();
+  await expect.poll(() => reader.evaluate((el) => el.matches(":fullscreen, [data-screen]"))).toBe(false);
+
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    reader.getByRole("button", { name: "Download with annotations" }).click(),
+  ]);
+  expect(download.suggestedFilename()).toBe("Existing PDF (annotated).pdf");
+  const { PDFDocument } = await import("pdf-lib");
+  const saved = await PDFDocument.load(await (await download.createReadStream()).toArray().then((parts) => Buffer.concat(parts)));
+  expect(saved.getPageCount()).toBe(3);
+  // The added page carries the stroke drawn on it as vector ink.
+  const { inflateSync } = await import("node:zlib");
+  const contents = saved.getPage(2).node.Contents();
+  const streams = contents?.asArray ? contents.asArray().map((ref) => saved.context.lookup(ref)) : [contents];
+  const operators = streams.map((stream) => {
+    const raw = stream.getContents();
+    try { return inflateSync(raw).toString("latin1"); } catch { return Buffer.from(raw).toString("latin1"); }
+  }).join("\n");
+  expect(operators).toMatch(/\sl\s/);
+  expect(operators).toMatch(/\sS\s/);
 });

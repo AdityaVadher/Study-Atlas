@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import type { NoteBackground, Stroke } from "@/lib/reader-types";
 import { paint } from "@/lib/ink-tools";
-import { Check, Focus, LayoutTemplate } from "lucide-react";
+import { Check, Focus, LayoutTemplate, Maximize, Minimize } from "lucide-react";
 import { requestReader } from "./reader-controls";
 
 export const readerLayouts = {
@@ -202,11 +202,19 @@ export async function cropClip(page: HTMLCanvasElement | null, ink: SVGSVGElemen
 }
 
 /** Page layout choices and focus mode, folded into one toolbar button. */
-export function ViewMenu({ layout, setLayout, focus, setFocus, disabled }: {
+/** A page command shown in the toolbar, or in View options where the toolbar is full. */
+export type PageAction = {
+  label: string; title: string; icon: React.ComponentType<{ size?: number; "aria-hidden"?: boolean }>;
+  run: () => void; disabled: boolean;
+};
+export function ViewMenu({ layout, setLayout, focus, setFocus, screen, actions, disabled }: {
   layout: ReaderLayout;
   setLayout: (layout: ReaderLayout) => void;
-  focus: boolean;
-  setFocus: (focus: boolean) => void;
+  focus?: boolean;
+  setFocus?: (focus: boolean) => void;
+  /** Full screen, offered where focus mode is not. */
+  screen?: { on: boolean; toggle: () => void };
+  actions?: PageAction[];
   disabled: boolean;
 }) {
   const [open, setOpen] = useState(false);
@@ -230,8 +238,8 @@ export function ViewMenu({ layout, setLayout, focus, setFocus, disabled }: {
   }, [open]);
   return (
     <span ref={root} className="reader-view">
-      <button type="button" className="tool" aria-label="View options" title="Page layout and focus mode"
-        aria-expanded={open} aria-pressed={focus || layout !== "page"} disabled={disabled}
+      <button type="button" className="tool" aria-label="View options" title={screen ? "Page layout and full screen" : "Page layout and focus mode"}
+        aria-expanded={open} aria-pressed={Boolean(focus || screen?.on) || layout !== "page"} disabled={disabled}
         onClick={() => setOpen(!open)}>
         <LayoutTemplate size={17} aria-hidden />
       </button>
@@ -244,10 +252,27 @@ export function ViewMenu({ layout, setLayout, focus, setFocus, disabled }: {
               {label}{layout === value && <Check size={15} aria-hidden />}
             </button>
           ))}
-          <hr />
-          <button type="button" aria-pressed={focus} onClick={() => { setFocus(!focus); setOpen(false); }}>
-            <Focus size={15} aria-hidden /> Focus mode <kbd>Esc</kbd>
-          </button>
+          {setFocus && <>
+            <hr />
+            <button type="button" aria-pressed={Boolean(focus)} onClick={() => { setFocus(!focus); setOpen(false); }}>
+              <Focus size={15} aria-hidden /> Focus mode <kbd>Esc</kbd>
+            </button>
+          </>}
+          {actions?.length ? <>
+            <hr />
+            {actions.map(({ label, title, icon: Icon, run, disabled: off }) => (
+              <button key={label} type="button" title={title} disabled={off} onClick={() => { run(); setOpen(false); }}>
+                <Icon size={15} aria-hidden /> {label}
+              </button>
+            ))}
+          </> : null}
+          {screen && <>
+            <hr />
+            <button type="button" aria-pressed={screen.on} onClick={() => { screen.toggle(); setOpen(false); }}>
+              {screen.on ? <Minimize size={15} aria-hidden /> : <Maximize size={15} aria-hidden />}
+              {screen.on ? "Exit full screen" : "Full screen"} <kbd>Esc</kbd>
+            </button>
+          </>}
         </span>
       )}
     </span>

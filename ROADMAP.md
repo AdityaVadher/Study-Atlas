@@ -19,6 +19,7 @@ The first beta is for friends. Keep personal notes, planning and revision useful
 - [x] 5.4 Add New Note for immediate handwriting alongside Upload PDF. Save in the selected folder. Verify reload and undo.
 - [x] 5.5 Support blank, ruled, dotted and grid backgrounds without changing ink coordinates.
 - [x] 5.6 Open multiple documents in tabs. Keep drafts separate during switches.
+- [x] 5.7 Library PDF reader: add blank pages, scroll and two-page layouts, full screen, and download with annotations.
 - [x] 5.7 Offer the last document and page per account via Continue in the Notes browser.
 - [x] 5.8 Verify existing and new notes, import, save, undo and reload across phone, tablet and laptop, both themes. Check folder collapse and keyboard navigation.
 

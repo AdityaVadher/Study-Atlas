@@ -329,3 +329,30 @@
   .reader-note { width: min(420px, 92vw); background: var(--panel); }
   .note-split-handle { display: none; }
 }
+
+/* Library reader: scrolling layouts and full screen. */
+.reader-viewport[data-flow="horizontal"]:not(.note-desk) { height: 75dvh; }
+.reader-screen:fullscreen,
+.reader-screen[data-screen] {
+  display: flex;
+  flex-direction: column;
+  padding: 10px;
+  background: var(--page-bg);
+  overflow: hidden;
+}
+.reader-screen[data-screen] { position: fixed; inset: 0; z-index: 80; }
+:root[data-reader-screen] { overflow: hidden; }
+.reader-screen:is(:fullscreen, [data-screen]) > section {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.reader-screen:is(:fullscreen, [data-screen]) .reader-viewport {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+  height: auto;
+}
+.reader-screen:is(:fullscreen, [data-screen]) > section > p.subtle { display: none; }
+.reader-screen .reader-view > button.tool { width: 44px; height: 44px; padding-inline: 0; justify-content: center; }

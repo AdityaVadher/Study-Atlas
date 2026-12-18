@@ -10,6 +10,8 @@ const id = z.uuid();
 const page = z.int().positive();
 const coordinate = z.number().min(0).max(1);
 const rect = z.tuple([coordinate, coordinate, coordinate, coordinate]);
+/** Blank pages a reader may add after a PDF's own pages, kept per user as ink pages. */
+const extraPdfPages = 100;
 const clipImage = z.string().max(4_000_000).regex(/^data:image\/(webp|png);base64,[A-Za-z0-9+/=]+$/);
 type ClipRow = {
   id: string; document_id: string; page: number; rect: number[]; path: string;
@@ -33,6 +35,7 @@ const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("position"), id, type: z.enum(["reader", "guide", "file"]), page }),
   z.object({ action: z.literal("done"), id, done: z.boolean() }),
   z.object({ action: z.literal("open"), id }),
+  z.object({ action: z.literal("marks"), id }),
   z.object({ action: z.literal("load"), id, page }),
   z.object({ action: z.literal("rename"), id, title: z.string().trim().min(1).max(180) }),
   z.object({ action: z.literal("add-page"), id }),
@@ -227,7 +230,7 @@ export async function POST(req: Request) {
       if (b.type === "reader") {
         const { data, error } = await visibleDocuments(user.id).eq("id", b.id).maybeSingle();
         if (error) throw error;
-        if (!data || !isNoteDocument(data.kind) || b.page > data.pages)
+        if (!data || !isNoteDocument(data.kind) || b.page > data.pages + (data.kind === "Handwritten" ? 0 : extraPdfPages))
           return fail("Note page unavailable.", 404);
       } else {
         const table = b.type === "guide" ? "materials" : "lecture_notes";
@@ -262,8 +265,13 @@ export async function POST(req: Request) {
         180,
       );
       if (error) throw error;
+      // Pages added after the PDF exist once they hold ink, on every device.
+      const { data: last, error: lastError } = await db.from("reader_marks").select("page")
+        .eq("user_id", user.id).eq("document_id", b.id).gt("page", doc.pages)
+        .order("page", { ascending: false }).limit(1).maybeSingle();
+      if (lastError) throw lastError;
       return Response.json(
-        { url: data.signedUrl },
+        { url: data.signedUrl, extra: last ? last.page - doc.pages : 0 },
         { headers: { "Cache-Control": "private, no-store" } },
       );
     }
@@ -387,10 +395,16 @@ export async function POST(req: Request) {
     const key = {
       user_id: user.id,
       document_id: b.id,
-      page: b.action === "done" ? 0 : b.page,
+      page: b.action === "done" || b.action === "marks" ? 0 : b.page,
     };
-    if (key.page > doc.pages) return fail("Invalid page.");
+    if (key.page > doc.pages + (doc.kind === "Handwritten" ? 0 : extraPdfPages)) return fail("Invalid page.");
     const marks = db.from("reader_marks");
+    if (b.action === "marks") {
+      const { data, error } = await marks.select("page,value")
+        .eq("user_id", user.id).eq("document_id", b.id).gt("page", 0).order("page");
+      if (error) throw error;
+      return Response.json({ pages: data }, { headers: { "Cache-Control": "private, no-store" } });
+    }
     if (b.action === "done") {
       const { error } = await marks.upsert({ ...key, value: b.done });
       if (error) throw error;

@@ -306,12 +306,16 @@ if (process.argv[1]?.endsWith("/notes-fixture.mjs")) {
         if (filter.startsWith("eq.")) return String(field === "materials.user_id" ? row.materials?.user_id : row[field]) === filter.slice(3);
         if (filter.startsWith("in.(")) return filter.slice(4, -1).split(",").includes(String(row[field]));
         if (filter === "not.is.null") return row[field] != null;
+        if (filter.startsWith("gt.")) return Number(row[field]) > Number(filter.slice(3));
         if (field === "or" && filter.includes("document_id.eq."))
           return filter.includes("(document_id.eq." + row.document_id) || filter.includes("source_document_id.eq." + row.source_document_id);
         if (field === "or") return row.published || filter.includes("owner_id.eq." + row.owner_id);
         return true;
       }));
       const single = request.headers.accept?.includes("vnd.pgrst.object");
+      const [orderBy, direction] = (url.searchParams.get("order") ?? "").split(".");
+      if (orderBy && method === "GET")
+        matching.sort((a, b) => (direction === "desc" ? -1 : 1) * (Number(a[orderBy]) - Number(b[orderBy])));
       if (method === "GET") return json(single ? matching[0] ?? null : matching);
       if (!tables[table]) return json({ message: "Unexpected fixture write to " + table }, 400);
       if (method === "DELETE") {

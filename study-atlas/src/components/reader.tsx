@@ -1,12 +1,13 @@
 "use client";
 import "./reader-folio.css";
-import { CornerUpLeft as BackToOrigin, BookOpen, Pencil, ChevronLeft, ChevronRight, NotebookPen, Link2, GripVertical, FilePlus2 } from "lucide-react";
+import { CornerUpLeft as BackToOrigin, BookOpen, Pencil, ChevronLeft, ChevronRight, NotebookPen, Link2, GripVertical, FilePlus2, Download } from "lucide-react";
+import { annotatedPdf } from "./annotated-pdf";
 import { PlacedClip } from "./placed-clip";
 import { LinkedNotePane } from "./linked-note";
 import { placeClip, type LinkedNote, type NewClip, type NoteClip } from "@/lib/note-clips";
 import {
   isLayout, flowOf, groupOf, groupsFor, rememberBitmap, cachedBitmap, rememberInk,
-  PagePreview, ViewMenu, cropClip, type ReaderLayout, type Rect,
+  PagePreview, ViewMenu, cropClip, type ReaderLayout, type Rect, type PageAction,
 } from "./reader-flow";
 import { penButton } from "@/lib/pen-button";
 import { useInkNavigation } from "./use-ink-navigation";
@@ -88,11 +89,17 @@ type Props = {
   initialBackground?: NoteBackground;
   /** Set when this reader is the note beside a module. */
   pane?: NotePane;
+  /** The document's title, used to name a downloaded copy. */
+  title?: string;
 };
-export function Reader({ owner, id, pages: serverPages, start, question, top, fullHeight, handwritten, initialBackground, pane }: Props) {
+/** Blank pages a reader may add after a PDF's own pages; the server allows the same. */
+const extraPdfPages = 100;
+export function Reader({ owner, id, pages: serverPages, start, question, top, fullHeight, handwritten, initialBackground, pane, title }: Props) {
   const router = useRouter();
   const [addedPages, setAddedPages] = useState(0);
-  const pages = Math.max(serverPages, addedPages);
+  // Blank pages after a PDF: written ones sync from the server, empty ones stay on this device.
+  const [extraPages, setExtraPages] = useState(0);
+  const pages = handwritten ? Math.max(serverPages, addedPages) : serverPages + extraPages;
   const [pdf, setPdf] = useState<PDFDocumentProxy>();
   const [error, setError] = useState("");
   const [page, setPage] = useState(start);
@@ -140,7 +147,7 @@ export function Reader({ owner, id, pages: serverPages, start, question, top, fu
     updateZoom(next);
     try { localStorage.setItem(zoomKey, String(next)); } catch { /* Not saved. */ }
   }
-  // Layout, focus and the side note belong to the full-height Notes editor only.
+  // Focus and the side note belong to the full-height Notes editor; layouts apply everywhere.
   const layoutKey = "study-atlas:reader-layout:" + owner;
   const [savedLayout, updateLayout] = useState<ReaderLayout>(() => {
     try {
@@ -148,7 +155,7 @@ export function Reader({ owner, id, pages: serverPages, start, question, top, fu
       return isLayout(saved) ? saved : "page";
     } catch { return "page"; }
   });
-  const layout: ReaderLayout = pane ? pane.layout : fullHeight ? savedLayout : "page";
+  const layout: ReaderLayout = pane ? pane.layout : savedLayout;
   function setLayout(next: ReaderLayout) {
     updateLayout(next);
     try { localStorage.setItem(layoutKey, next); } catch { /* Not saved. */ }
@@ -323,6 +330,44 @@ export function Reader({ owner, id, pages: serverPages, start, question, top, fu
       if (clip.sourceId) router.push(`/study/notes/${clip.sourceId}?page=${clip.sourcePage ?? 1}`);
     },
   } : undefined);
+  async function addPdfPage() {
+    if (extraPages >= extraPdfPages) throw new Error("No more pages can be added to this PDF.");
+    const next = extraPages + 1;
+    setExtraPages(next);
+    try { localStorage.setItem("study-atlas:extra-pages:" + owner + ":" + id, String(next)); } catch { /* Written pages still sync. */ }
+    memoryRef.current.keep = false;
+    setPage(serverPages + next);
+  }
+  // Full screen for the library reader; phones without the Fullscreen API get a fixed overlay.
+  const screenRef = useRef<HTMLDivElement>(null);
+  const [screen, setScreen] = useState<"off" | "native" | "overlay">("off");
+  useEffect(() => {
+    const sync = () => setScreen((current) =>
+      document.fullscreenElement && document.fullscreenElement === screenRef.current ? "native" : current === "native" ? "off" : current);
+    document.addEventListener("fullscreenchange", sync);
+    return () => document.removeEventListener("fullscreenchange", sync);
+  }, []);
+  useEffect(() => {
+    if (screen !== "overlay") return;
+    const root = document.documentElement;
+    root.dataset.readerScreen = "";
+    const leave = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !document.querySelector("dialog[open]")) setScreen("off");
+    };
+    window.addEventListener("keydown", leave);
+    return () => {
+      delete root.dataset.readerScreen;
+      window.removeEventListener("keydown", leave);
+    };
+  }, [screen]);
+  function toggleScreen() {
+    if (screen === "native") return void document.exitFullscreen().catch(() => setScreen("off"));
+    if (screen === "overlay") return setScreen("off");
+    const element = screenRef.current;
+    if (element && document.fullscreenEnabled && element.requestFullscreen)
+      element.requestFullscreen().catch(() => setScreen("overlay"));
+    else setScreen("overlay");
+  }
   async function addPage() {
     const { pages: next }: { pages: number } = await requestReader({ action: "add-page", id }, owner);
     setAddedPages(next);
@@ -352,7 +397,7 @@ export function Reader({ owner, id, pages: serverPages, start, question, top, fu
       document: PDFDocumentProxy | undefined;
     async function open() {
       const modulePath = "/pdf.min.mjs";
-      const [api, { url }] = await Promise.all([
+      const [api, { url, extra }] = await Promise.all([
         import(
           /* webpackIgnore: true */ /* turbopackIgnore: true */ modulePath
         ) as Promise<typeof import("pdfjs-dist")>,
@@ -366,6 +411,10 @@ export function Reader({ owner, id, pages: serverPages, start, question, top, fu
         disableStream: true,
       }).promise;
       if (stopped) return document.destroy();
+      let more = Number(extra) || 0;
+      try { more = Math.max(more, Number(localStorage.getItem("study-atlas:extra-pages:" + owner + ":" + id)) || 0); } catch { /* Server count stands. */ }
+      more = Math.min(extraPdfPages, Math.max(0, Math.floor(more)));
+      setExtraPages(more);
       // Explicit question and page links take precedence over draft recovery.
       if (
         !question &&
@@ -383,7 +432,7 @@ export function Reader({ owner, id, pages: serverPages, start, question, top, fu
           if (
             Number.isInteger(pendingPage) &&
             pendingPage >= 1 &&
-            pendingPage <= pages
+            pendingPage <= serverPages + more
           )
             setPage(pendingPage);
         } catch {
@@ -399,20 +448,20 @@ export function Reader({ owner, id, pages: serverPages, start, question, top, fu
       stopped = true;
       void document?.destroy();
     };
-  }, [id, owner, pages, question, prefs, handwritten]);
+  }, [id, owner, serverPages, question, prefs, handwritten]);
   useEffect(() => {
     if (!pdf || layout === "page") return;
     let stopped = false;
     (async () => {
       const list: number[] = [];
-      for (let n = 1; n <= pages && !stopped; n++) {
+      for (let n = 1; n <= pdf.numPages && !stopped; n++) {
         const size = (await pdf.getPage(n)).getViewport({ scale: 1 });
         list.push(size.width / size.height);
       }
       if (!stopped) setAspects(list);
     })().catch(() => { /* First-page proportions stay in use. */ });
     return () => { stopped = true; };
-  }, [pdf, pages, layout]);
+  }, [pdf, layout]);
   useEffect(() => {
     if (pane) return;
     const frame = requestAnimationFrame(() => updateStyles(loadTools(prefs)));
@@ -437,7 +486,9 @@ export function Reader({ owner, id, pages: serverPages, start, question, top, fu
         tool: reading ? "Scroll" : tool,
         pane,
         placed,
-        addPage: handwritten && fullHeight ? addPage : undefined,
+        addPage: handwritten && fullHeight ? addPage : pdf && !pane ? addPdfPage : undefined,
+        screen: fullHeight || pane ? undefined : { on: screen !== "off", toggle: toggleScreen },
+        title,
         setTool,
         eraserMode,
         setEraserMode,
@@ -466,7 +517,9 @@ export function Reader({ owner, id, pages: serverPages, start, question, top, fu
     />
   );
   // Notes beside a module belong to PDFs; a handwritten note is already a note.
-  if (!fullHeight || pane || handwritten) return reader;
+  if (pane || (handwritten && fullHeight)) return reader;
+  if (!fullHeight)
+    return <div ref={screenRef} className="reader-screen" data-screen={screen === "overlay" || undefined}>{reader}</div>;
   return (
     <div className="reader-frame" data-focus={focus || undefined}
       style={{ "--note-width": note.width + "%" } as React.CSSProperties}>
@@ -522,6 +575,8 @@ function Page({
   pane,
   placed,
   addPage,
+  screen,
+  title,
   flash,
   question,
   top,
@@ -562,6 +617,9 @@ function Page({
   pane?: NotePane;
   placed?: Placed;
   addPage?: () => Promise<void>;
+  /** Full screen for the library reader. */
+  screen?: { on: boolean; toggle: () => void };
+  title?: string;
   flash?: { rect: Rect; key: number };
   question?: string;
   top?: number;
@@ -570,6 +628,7 @@ function Page({
 }) {
   const [backgroundRefreshing, refreshBackground] = useTransition();
   const [backgroundBusy, setBackgroundBusy] = useState(false);
+  const [downloading, setDownloading] = useState(false);
   const [backgroundError, setBackgroundError] = useState("");
   async function changeBackground(next: NoteBackground) {
     setBackgroundBusy(true);
@@ -595,6 +654,9 @@ function Page({
   });
   const brush = tool === "Pen" || tool === "Highlight" ? tool : null;
   const canvas = useRef<HTMLCanvasElement>(null);
+  // Pages added after a PDF's own pages are blank paper.
+  const sheetPdf = pdf && page <= pdf.numPages ? pdf : undefined;
+  const sheetOf = (n: number) => (pdf && n <= pdf.numPages ? pdf : undefined);
   const marker = useRef<HTMLDivElement>(null);
   const draft = useRef<SVGPolylineElement>(null);
   const writing = useRef<{ pointer: number; stroke: Stroke; origin: [number,number]; pressure: number; samples: number } | null>(null);
@@ -671,13 +733,13 @@ function Page({
     const output = canvas.current;
     async function load() {
       const held = cachedBitmap(id + ":" + page);
-      if (held && output && pdf) {
+      if (held && output && sheetPdf) {
         output.width = held.width;
         output.height = held.height;
         output.getContext("2d")!.drawImage(held, 0, 0);
       }
       const [sheet, data] = await Promise.all([
-        pdf?.getPage(page),
+        sheetPdf?.getPage(page),
         requestReader({ action: "load", id, page }, owner),
       ]);
       if (stopped) return;
@@ -725,7 +787,7 @@ function Page({
     return () => {
       stopped = true;
     };
-  }, [pdf, id, page, owner, storageKey, accept]);
+  }, [sheetPdf, id, page, owner, storageKey, accept]);
 
   useEffect(() => {
     if (!dirty && !drawing) return;
@@ -845,7 +907,7 @@ function Page({
   useEffect(() => { busyRef.current = unsaved; }, [busyRef, unsaved]);
   const flow = flowOf(layout);
   const continuous = flow.scroll !== "page";
-  const aspect = (n: number) => aspects?.[n - 1] ?? aspects?.[0] ?? 1 / 1.414;
+  const aspect = (n: number) => aspects?.[n - 1] ?? aspects?.at(-1) ?? 1 / 1.414;
   // Scrolling layouts: keep the view still when the editable page follows the scroll,
   // and bring the page into view after a jump or a layout change.
   useLayoutEffect(() => {
@@ -1237,7 +1299,7 @@ function Page({
   function surface(sized: boolean) {
     return (
       <>
-        {pdf
+        {sheetPdf
           ? <canvas ref={canvas} className={sized ? "absolute inset-0 size-full" : "block w-full"} />
           : <div className={sized ? "note-paper absolute inset-0" : "note-paper aspect-[1/1.414] w-full"} data-background={initialBackground} />
         }
@@ -1416,6 +1478,25 @@ function Page({
       </>
     );
   }
+  const pageActions: PageAction[] = [];
+  if (addPage && !reading)
+    pageActions.push({
+      label: "Add page", title: "Add a page at the end", icon: FilePlus2, disabled: drawing || saving,
+      run: () => addPage().catch((error) => setMessage(error instanceof Error ? error.message : "Could not add a page.")),
+    });
+  if (pdf && !pane)
+    pageActions.push({
+      label: "Download with annotations", title: "Download this PDF with your annotations", icon: Download,
+      disabled: dirty || drawing || saving || downloading,
+      run: () => {
+        setDownloading(true);
+        setMessage("Preparing download…");
+        annotatedPdf({ id, owner, pages, title })
+          .then(() => setMessage("Downloaded"))
+          .catch((error) => setMessage(error instanceof Error ? error.message : "Could not prepare the download."))
+          .finally(() => setDownloading(false));
+      },
+    });
   return (
     <section data-reader-mode={fullHeight ? reading ? "read" : "markup" : undefined} data-ink-busy={dirty || drawing} className={fullHeight ? "flex min-h-0 min-w-0 flex-1 flex-col" : "min-w-0"}>
       <div className={fullHeight ? "note-tools" : "surface sticky top-0 z-20 shrink-0 flex flex-wrap items-center gap-1 !p-2 backdrop-blur-xl [&>button[aria-label]]:!px-0 [&>button[aria-label]]:size-11 [&>select]:!px-2"}>
@@ -1493,21 +1574,24 @@ function Page({
             </option>
           ))}
         </select>
+        {!fullHeight && !pane && (
+          <ViewMenu {...{ layout, setLayout, screen }} disabled={drawing} />
+        )}
         {fullHeight && !pane && (
           <>
-            <ViewMenu {...{ layout, setLayout, focus, setFocus }} disabled={drawing} />
+            <ViewMenu {...{ layout, setLayout, focus, setFocus }} actions={pdf ? pageActions : undefined} disabled={drawing} />
             {pdf && <button type="button" className="tool folio-reader-toggle" aria-pressed={noteOpen} aria-label="Note"
               title={noteOpen ? "Hide side note" : "Open a side note"} onClick={toggleNote}>
               <NotebookPen size={17} aria-hidden />
             </button>}
           </>
         )}
-        {addPage && !reading && (
-          <button type="button" className="tool" aria-label="Add page" title="Add a page at the end" disabled={drawing || saving}
-            onClick={() => addPage().catch((error) => setMessage(error instanceof Error ? error.message : "Could not add a page."))}>
-            <FilePlus2 size={17} aria-hidden />
+        {/* In Notes a PDF's toolbar is full, so these sit in View options instead. */}
+        {!(fullHeight && pdf) && pageActions.map(({ label, title: hint, icon: Icon, run, disabled }) => (
+          <button key={label} type="button" className="tool" aria-label={label} title={hint} disabled={disabled} onClick={run}>
+            <Icon size={17} aria-hidden />
           </button>
-        )}
+        ))}
         {!pdf && !reading && (
           <select aria-label="Page background" value={initialBackground} disabled={backgroundBusy || backgroundRefreshing || drawing}
             onChange={(event) => void changeBackground(event.target.value as NoteBackground)}>
@@ -1634,7 +1718,7 @@ function Page({
                     {surface(true)}
                   </div>
                 ) : (
-                  <PagePreview key={n} {...{ pdf, owner, id, n }} aspect={pdf ? aspect(n) : 1 / 1.414}
+                  <PagePreview key={n} pdf={sheetOf(n)} {...{ owner, id, n }} aspect={pdf ? aspect(n) : 1 / 1.414}
                     background={initialBackground} root={viewportRef} onActivate={activate} noteTarget={Boolean(pane)}>
                     {placed?.clips.filter((item) => item.page === n).map((item) => (
                       // eslint-disable-next-line @next/next/no-img-element

@@ -52,6 +52,7 @@ export async function DocumentView({
         id={id}
         start={start}
         pages={doc.pages}
+        title={doc.title}
         question={q?.label}
         top={q?.top}
         fullHeight={workspace}

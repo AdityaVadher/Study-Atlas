@@ -1,13 +1,9 @@
-# Study Atlas · 17 December 2026
+# Study Atlas · 18 December 2026
 
-`codex/welcome` merged into `main` at 790d434 and live on studyatlas.online (/welcome responds; Google sign-in stays off until GOOGLE_SIGN_IN_ENABLED=true). No provider changes or production data writes.
+Reader work is on `claude/project-thread-vvw7p9` (PR 5). The Redmi stylus fix (62adcce) is live on studyatlas.online. The Library PDF reader update is pushed but not merged yet. It adds blank pages after a PDF, page layouts, full screen and downloads with ink burned in (pdf-lib). In Notes, Add page and Download sit in View options so the toolbar stays on one row. No migration. Pages added after a PDF sync once they hold ink, and empty ones stay on the device.
 
-Email verification leads to /welcome. Optional name and daily focus goal feed Profile and Today. Skip setup leaves both untouched. Settings → Replay tutorial opens /?tour=1. The five illustrated steps use desktop navigation or phone tabs. The existing study plan stays at /onboarding.
+Evidence on Node 24: tsc, build, lint (one known warning), 52 unit tests, and reader-layouts.spec (10 passed). The new library test was repeated 5 times. notes.spec and continuity.spec pass apart from two older nav-count failures (notes.spec:560, :603).
 
-Google login uses Supabase PKCE with the existing session cookies. The project’s read-only settings showed email signup and confirmation enabled and Google disabled. See study-atlas/docs/supabase-user-data-setup.md for staging configuration. Real mail delivery, Google consent and physical phones remain unverified.
+Gaps: the Redmi pen, Fullscreen on iPad and the downloaded ink alignment on rotated PDFs have not been checked on real devices. Welcome onboarding is live, and Google sign-in stays off until it's enabled in Supabase and Vercel.
 
-Evidence on Node 24 after merging main: tsc, lint (one expected warning on the Google redirect), build, 52 unit tests and welcome.spec (4 passed) covering for email, Google simulation, goals, skipping and replay. Use npm run test:local -- welcome.spec from study-atlas/ with ports 3276/3277 free.
-
-Prior release dependencies remain. Check migrations 202612170003 and 202612170005 before deploying Course Track and reader changes. Physical pen review remains open.
-
-Next action — sign up on production with a disposable email to confirm the code arrives, then enable Google in Supabase and Vercel when ready.
+Next action: merge PR 5 to main with approval, then check the Production deploy and run `npm run test:production`.
