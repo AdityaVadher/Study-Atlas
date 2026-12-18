@@ -282,7 +282,7 @@ async function RecallOverview({
                 className="subject-progress"
                 data-subject-tone={g.icon ?? undefined}
               >
-                <summary className="subject-progress-row">
+                <summary className="subject-progress-row no-control-motion">
                   <div className="min-w-0">
                     <b>{g.code}</b>
                     {g.name !== g.code && (

@@ -64,3 +64,23 @@ test("cards are tagged from the card face and tagging can be turned off", async 
   await expect(page.locator("#study-question")).toBeVisible();
   await expect(strip).toHaveCount(0);
 });
+
+test("the subject arrow in Deck progress stays put on hover and opens the row", async ({ page }) => {
+  await page.goto("/analysis");
+  const row = page.locator(".subject-progress-row").first();
+  // Where the arrow's containing block starts decides where it lands; a hover transform must not change it.
+  const arrow = () => row.evaluate(el => {
+    const style = getComputedStyle(el, "::before");
+    let box = el;
+    while (box && getComputedStyle(box).position === "static" && getComputedStyle(box).transform === "none") box = box.parentElement;
+    const rect = box.getBoundingClientRect();
+    return { x: Math.round(rect.left + box.clientLeft + parseFloat(style.left)), y: Math.round(rect.top + box.clientTop + parseFloat(style.top)) };
+  });
+  await row.scrollIntoViewIfNeeded();
+  const still = await arrow();
+  await row.hover();
+  await page.waitForTimeout(300);
+  expect(await arrow()).toEqual(still);
+  await row.click();
+  await expect(page.locator(".subject-progress").first()).toHaveAttribute("open", "");
+});
