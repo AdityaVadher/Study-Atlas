@@ -9,6 +9,7 @@ import { CardArrow, CardFocus, CardGhost, GradeButtons, StarButton, nudgeAttr, u
 
 import { formatDistanceToNow } from "date-fns";
 import { createEmptyCard, fsrs, State, type Card as FsrsCard, type Grade } from "ts-fsrs";
+import { CardTags, useCardTags } from "./card-tags";
 import { McqBody } from "./mcq-body";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
@@ -151,6 +152,7 @@ export function FlashcardsStudio({ data, links, configuredSubjects, owner = "loc
   const ghostTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [focusCards, setFocusCards] = useState(false);
   const { starred, toggle: toggleStar } = useStarredCards(owner);
+  const { shown: tagsShown, setShown: setTagsShown } = useCardTags();
   const [error, setError] = useState<string | null>(null);
   const [isToolsOpen, setIsToolsOpen] = useState(data.allCards.length === 0);
   const [activeCardId, setActiveCardId] = useState<string | null>(null);
@@ -283,6 +285,10 @@ export function FlashcardsStudio({ data, links, configuredSubjects, owner = "loc
   const readOnly = !!histEntry;
   const viewCard = histEntry?.card ?? topCard;
   const viewRevealed = readOnly || revealed;
+  // A reviewed card is a snapshot, so read its tag from the live list. MCQs have no tag.
+  const tagStrip = tagsShown && viewCard && !viewCard.mcq
+    ? <CardTags rank={localAllCards.find(card => card.id === viewCard.id)?.rank ?? viewCard.rank} onTag={rank => moveCardRank(viewCard.id, rank)} />
+    : null;
   const viewGrade = histEntry ? histEntry.grade : picked && picked.id === topCard?.id ? picked.grade : null;
   const canPrev = histPos === null ? history.length > 0 : histPos > 0;
   function setRevealed(show: boolean) {
@@ -1033,6 +1039,7 @@ export function FlashcardsStudio({ data, links, configuredSubjects, owner = "loc
                       )}
                       {viewRevealed && viewCard && references(viewCard.id)}
                     </div>
+                    {tagStrip}
                   </div>
                 </div>
                 {viewCard && <CardArrow dir={1} onClick={goNext} />}
@@ -1057,7 +1064,7 @@ export function FlashcardsStudio({ data, links, configuredSubjects, owner = "loc
                 context={(viewCard.topic && viewCard.topic !== cardSubject(viewCard) ? cardSubject(viewCard) + " · " + viewCard.topic : cardSubject(viewCard)) + (readOnly ? " · Reviewed" : " · " + (doneInQueue + 1) + " of " + (doneInQueue + activeDeck.length))}
                 starred={starred.has(viewCard.id)} onToggleStar={() => toggleStar(viewCard.id)}
                 intervalFor={rating => nextIntervalLabel(viewCard, rating, new Date())}
-                chosen={mcqChoices.get(viewCard.id) ?? null} onChoose={chooseOption}
+                tags={tagStrip} chosen={mcqChoices.get(viewCard.id) ?? null} onChoose={chooseOption}
                 onReveal={reveal} onHide={() => setRevealed(false)} onSelect={selectGrade}
                 onNext={goNext} onPrev={goPrevious}
                 onClose={() => setFocusCards(false)} />
@@ -1137,15 +1144,18 @@ export function FlashcardsStudio({ data, links, configuredSubjects, owner = "loc
             {topCard && <p className="mt-3 text-sm text-[var(--muted)]">
               {topCard.deckTitle} · {originLabel(topCard)}{topCard.state === 0 && " · New"}
               {topCard.rank !== "N" && " · " + rankMeta[topCard.rank].hint}
-              {revealed && " · Swipe left for Again, right for Good."}
             </p>}
+            <label className="card-tags-setting">
+              <span>Tag cards while studying</span>
+              <input type="checkbox" role="switch" checked={tagsShown} onChange={event => setTagsShown(event.target.checked)} />
+            </label>
             <div className="recall-option-actions">
-              {topCard && !topCard.mcq && <button type="button" onClick={() => {
+              {topCard && !topCard.mcq && (tagsShown || !topCard.isOfficial) && <button type="button" onClick={() => {
                 options.current?.close();
                 setIsPreviewEditing(false);
                 setPreviewCard(topCard);
               }}>
-                <Tags aria-hidden size={18} /> {topCard.isOfficial ? "Tag this card" : "Tag or edit this card"}
+                <Tags aria-hidden size={18} /> {topCard.isOfficial ? "Card details" : "Edit this card"}
               </button>}
               <button type="button" onClick={() => {
                 options.current?.close();
@@ -1252,7 +1262,7 @@ export function FlashcardsStudio({ data, links, configuredSubjects, owner = "loc
                   Source: {sourceLine(previewCard)}
                 </p>
               ) : null}
-              {!isPreviewEditing ? (
+              {!isPreviewEditing && tagsShown ? (
                 <div className="mt-5 flex flex-wrap items-center gap-2">
                   <span className="mr-1 text-xs font-bold uppercase tracking-[0.18em] text-[#687875] dark:text-[var(--muted)]">Category</span>
                   {cardRanks.map((targetRank) => (

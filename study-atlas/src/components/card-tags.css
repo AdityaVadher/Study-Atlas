@@ -1,0 +1,26 @@
+.card-tags { flex: none; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 5px 12px 7px; }
+.card-tags > span { margin-inline-end: 4px; font-size: 12.5px; font-weight: 560; color: var(--muted); }
+:is(.recall-paper, .card-focus) .card-tags button {
+  display: grid; place-items: center; min-width: 34px; width: 34px; min-height: 30px; height: 30px; padding: 0;
+  border: 1px solid var(--border-soft); border-radius: 999px; background: transparent; color: var(--muted);
+  font-size: 12.5px; font-weight: 650; line-height: 1;
+}
+:is(.recall-paper, .card-focus) .card-tags button[aria-pressed=true] {
+  color: var(--foreground); border-color: transparent; background: color-mix(in srgb, var(--highlight) 24%, transparent);
+}
+@media (pointer: coarse) { :is(.recall-paper, .card-focus) .card-tags button { width: 44px; min-height: 40px; height: 40px; } }
+@media (hover: hover) { :is(.recall-paper, .card-focus) .card-tags button:not([aria-pressed=true]):hover { color: var(--foreground); background: var(--panel); } }
+
+.card-tags-setting { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; margin-top: 10px; font-size: .92rem; font-weight: 570; cursor: pointer; }
+.card-tags-setting input {
+  appearance: none; position: relative; flex: none; width: 42px; height: 25px; margin: 0; border-radius: 999px;
+  border: 1px solid var(--border-soft); background: var(--panel); cursor: pointer;
+}
+.card-tags-setting input::before {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 19px; height: 19px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 3px #171c3640;
+}
+.card-tags-setting input:checked { background: var(--highlight); border-color: transparent; }
+.card-tags-setting input:checked::before { transform: translateX(17px); }
+.card-tags-setting input:focus-visible { outline: 2px solid var(--highlight); outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) { .card-tags-setting input, .card-tags-setting input::before { transition: background-color .15s, transform .15s; } }

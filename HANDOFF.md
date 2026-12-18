@@ -2,6 +2,8 @@
 
 Cards has a Source filter in Today's review: All, Textbook, Past papers / RTP / MTP, and MCQs. Migration `202612180001` is applied live and the 1,675 kit cards are tagged (1,119 textbook, 556 exam). MCQs are answered on the card, then graded. Their schedule lives in `exam_question_progress`, so they don't count in the daily queue, streak or Analysis.
 
+Cards show S/A/B/C tags on the card face (`card-tags.tsx`), with an on/off switch in Today's review kept per device. MCQs have no tags.
+
 The link preview is now `src/app/opengraph-image.png`, and `icon1.png` (192px) joins the favicon. `/` no longer carries noindex, because Google reads the search icon from the home page.
 
 The Library PDF reader update (c2b2473) is on main.

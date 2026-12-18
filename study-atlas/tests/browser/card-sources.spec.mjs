@@ -48,3 +48,19 @@ test("an MCQ is marked when an option is tapped, then graded and scheduled", asy
   await focus.getByRole("button", { name: "Next card" }).click();
   await expect(page.getByRole("heading", { name: "Set complete" })).toBeVisible();
 });
+
+test("cards are tagged from the card face and tagging can be turned off", async ({ page }) => {
+  await page.goto("/study/flashcards");
+  const strip = page.getByRole("group", { name: "Tag this card" });
+  const saved = page.waitForRequest(request => request.method() === "PATCH" && request.url().includes("/api/cards/"));
+  await strip.getByRole("button", { name: "Tag A, High priority" }).click();
+  expect((await saved).postDataJSON()).toEqual({ rank: "A" });
+  await expect(strip.getByRole("button", { name: "Tag A, High priority" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Review options", exact: true }).click();
+  await page.getByRole("switch", { name: "Tag cards while studying" }).uncheck();
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect(strip).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator("#study-question")).toBeVisible();
+  await expect(strip).toHaveCount(0);
+});

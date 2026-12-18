@@ -133,7 +133,7 @@ export function useSwipe(onNext: () => void, onPrev: () => void) {
   };
 }
 
-export function CardFocus({ card, revealed, readOnly, grade, canPrev, busy, nudge, ghost, context, starred, chosen, intervalFor, onChoose, onReveal, onHide, onSelect, onNext, onPrev, onToggleStar, onClose }: {
+export function CardFocus({ card, revealed, readOnly, grade, canPrev, busy, nudge, ghost, context, starred, tags, chosen, intervalFor, onChoose, onReveal, onHide, onSelect, onNext, onPrev, onToggleStar, onClose }: {
   card: StudyCardRecord;
   revealed: boolean;
   readOnly: boolean;
@@ -144,6 +144,8 @@ export function CardFocus({ card, revealed, readOnly, grade, canPrev, busy, nudg
   ghost: Ghost | null;
   context: string;
   starred: boolean;
+  /** Tag strip, when tagging is on. */
+  tags: React.ReactNode;
   /** MCQ option picked on this card. */
   chosen: string | null;
   intervalFor: (rating: number) => string | null;
@@ -223,6 +225,7 @@ export function CardFocus({ card, revealed, readOnly, grade, canPrev, busy, nudg
                 )}
               </div>
             </div>
+            {tags}
             {revealed ? (
               <div className="card-focus-actions card-grades" data-nudge={nudgeAttr(nudge)}>
                 <GradeButtons selected={grade} readOnly={readOnly} busy={busy} intervalFor={intervalFor} onSelect={onSelect} />

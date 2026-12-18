@@ -168,7 +168,7 @@ test("study tools open from the work itself, not a second page bar", async ({ pa
         await expect(page.getByRole("dialog", { name: "Review options" })).toBeInViewport({ ratio: .99 });
         expect((await page.getByRole("dialog", { name: "Review options" }).boundingBox()).width).toBeLessThanOrEqual(440);
         await capture(page, "Options-" + width);
-        await button("Tag or edit this card").click();
+        await button("Edit this card").click();
         await expect(page.getByRole("dialog", { name: "Card details" })).toBeVisible();
         await button("Close").click();
         await expect(page.locator("#study-question")).toContainText("recoverable amount");

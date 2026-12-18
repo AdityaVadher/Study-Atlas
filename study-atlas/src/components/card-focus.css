@@ -45,7 +45,7 @@ dialog.card-focus::backdrop { background: var(--study-wash, var(--page-bg)); }
 .card-focus-cell > .card-focus-card { flex: 1; min-width: 0; z-index: 1; }
 @media (max-width: 639px) {
   .card-focus-deck { grid-template-columns: minmax(0, 1fr); }
-  .card-focus-deck > .card-arrow { display: none; }
+  .recall-paper .card-focus-deck > button.card-arrow { display: none; }
 }
 .card-focus-bar {
   flex: none;
@@ -245,3 +245,7 @@ html[data-theme=dark] .card-grades button[data-grade="1"] { color: #ffb4b0; }
 
 html[data-theme=dark] .card-focus-card { background: color-mix(in srgb, #2b2f45 94%, transparent); }
 html[data-theme=dark] dialog.card-focus, html[data-theme=dark] dialog.card-focus::backdrop { background: var(--page-bg); }
+
+/* Number keys sit apart from the grade name; touch screens have no use for them. */
+.card-focus .card-grades kbd { margin-inline-start: 6px; font: 500 12px/1 var(--folio-sans, inherit); opacity: .72; }
+@media (hover: none) { .card-focus .card-grades kbd { display: none; } }
