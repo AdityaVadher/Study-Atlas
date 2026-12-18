@@ -315,3 +315,18 @@ html[data-theme=dark] .recall-paper .recall-actions button[data-grade="1"] { col
   .recall-paper .recall-deck > button.card-arrow { display: none; }
   .recall-scroll { padding-inline: 12px; }
 }
+
+/* Source switch: one tap, the chosen part lifts. */
+.recall-source { min-width: 0; margin: 0; padding: 0; border: 0; }
+.recall-source legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-weight: 500; color: var(--muted); }
+.recall-source > div { display: flex; gap: 2px; padding: 4px; border-radius: 999px; border: 1px solid var(--border-soft); background: var(--panel); }
+.recall-source label { position: relative; flex: 1 1 auto; cursor: pointer; }
+.recall-source input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.recall-source span {
+  display: grid; place-items: center; min-height: 40px; padding: 0 8px; border-radius: 999px;
+  font-size: 13.5px; font-weight: 570; letter-spacing: -.015em; white-space: nowrap; color: var(--muted);
+}
+.recall-source input:checked + span { color: var(--foreground); background: var(--panel-strong); box-shadow: 0 1px 2px #171c361f, 0 3px 10px -4px #18244740; }
+html[data-theme=dark] .recall-source input:checked + span { background: color-mix(in srgb, var(--foreground) 16%, transparent); }
+.recall-source input:focus-visible + span { outline: 2px solid var(--highlight); outline-offset: 1px; }
+@media (prefers-reduced-motion: no-preference) { .recall-source span { transition: background-color .15s, color .15s; } }

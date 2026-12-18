@@ -10,7 +10,7 @@ test.beforeEach(async ({ request, context, baseURL }) => {
 async function chooseSource(page, label) {
   await page.getByRole("button", { name: "Review options", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Review options" });
-  await dialog.getByLabel("Source").selectOption({ label });
+  await dialog.getByRole("radio", { name: label, exact: true }).check();
   await dialog.getByRole("button", { name: "Done" }).click();
 }
 
@@ -19,7 +19,7 @@ test("the source filter separates textbook and past-paper cards", async ({ page 
   await chooseSource(page, "Textbook");
   await expect(page.locator("#study-question")).toHaveText("When is a lease classified as finance?");
   await expect(page.locator(".recall-count")).toContainText("1 of 1");
-  await chooseSource(page, "Past papers, RTP and MTP");
+  await chooseSource(page, "Past papers");
   await expect(page.locator("#study-question")).toHaveText("RTP: compute the lease liability.");
   await expect(page.locator(".recall-count")).toContainText("1 of 1");
 });

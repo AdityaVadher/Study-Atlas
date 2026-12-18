@@ -53,10 +53,10 @@ const HISTORY_LIMIT = 100;
 const MANAGE_PAGE_SIZE = 120;
 
 type SourceFilter = "all" | "textbook" | "exam" | "mcq";
-const sourceFilters: { value: SourceFilter; label: string }[] = [
-  { value: "all", label: "All cards" },
+const sourceFilters: { value: SourceFilter; label: string; title?: string }[] = [
+  { value: "all", label: "All" },
   { value: "textbook", label: "Textbook" },
-  { value: "exam", label: "Past papers, RTP and MTP" },
+  { value: "exam", label: "Past papers", title: "Past papers, RTP and MTP" },
   { value: "mcq", label: "MCQs" },
 ];
 
@@ -1113,16 +1113,17 @@ export function FlashcardsStudio({ data, links, configuredSubjects, owner = "loc
                   ))}
                 </select>
               </label>
-              <label className="grid min-w-0 gap-2 text-[13px] font-medium text-[color:var(--muted)]">
-                Source
-                <select
-                  value={source}
-                  onChange={(event) => changeSource(event.target.value as SourceFilter)}
-                  className="w-full min-w-0 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] px-4 py-3 text-base normal-case tracking-normal text-[color:var(--foreground)] transition focus:border-[color:var(--accent)] focus:ring-4 focus:ring-[color:var(--accent-soft)]"
-                >
-                  {sourceFilters.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
-                </select>
-              </label>
+              <fieldset className="recall-source">
+                <legend>Source</legend>
+                <div>
+                  {sourceFilters.map(({ value, label, title }) => (
+                    <label key={value} title={title}>
+                      <input type="radio" name="card-source" value={value} checked={source === value} onChange={() => changeSource(value)} />
+                      <span>{label}</span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
               <p className="text-xs leading-5 text-[color:var(--muted)]">
                 {isMcqMode ? "MCQs come in sets of 20 and keep their own review schedule." : practice
                   ? "Practice ratings don’t change your schedule."
