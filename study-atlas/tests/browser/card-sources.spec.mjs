@@ -1,0 +1,50 @@
+import { expect, test } from "@playwright/test";
+
+const fixture = "http://127.0.0.1:3277";
+
+test.beforeEach(async ({ request, context, baseURL }) => {
+  await request.post(fixture + "/reset?sources=1");
+  await context.addCookies([{ name: "study_atlas_supabase_access", value: "student-fixture", url: baseURL }]);
+});
+
+async function chooseSource(page, label) {
+  await page.getByRole("button", { name: "Review options", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Review options" });
+  await dialog.getByLabel("Source").selectOption({ label });
+  await dialog.getByRole("button", { name: "Done" }).click();
+}
+
+test("the source filter separates textbook and past-paper cards", async ({ page }) => {
+  await page.goto("/study/flashcards");
+  await chooseSource(page, "Textbook");
+  await expect(page.locator("#study-question")).toHaveText("When is a lease classified as finance?");
+  await expect(page.locator(".recall-count")).toContainText("1 of 1");
+  await chooseSource(page, "Past papers, RTP and MTP");
+  await expect(page.locator("#study-question")).toHaveText("RTP: compute the lease liability.");
+  await expect(page.locator(".recall-count")).toContainText("1 of 1");
+});
+
+test("an MCQ is marked when an option is tapped, then graded and scheduled", async ({ page }) => {
+  await page.goto("/study/flashcards");
+  await chooseSource(page, "MCQs");
+  await expect(page.locator("#study-question")).toHaveText("Which standard covers leases?");
+  await expect(page.locator(".recall-count")).toContainText("1 of 2");
+  await page.locator(".mcq-option", { hasText: "Ind AS 7" }).click();
+  await expect(page.locator(".mcq-result")).toHaveText("Not quite. The answer is (b).");
+  await expect(page.locator(".mcq-option[data-state=correct]")).toContainText("Ind AS 116");
+
+  const saved = page.waitForRequest(request => request.url().endsWith("/api/cards/mcq") && request.method() === "POST");
+  await page.getByRole("button", { name: "Again", exact: false }).first().click();
+  await page.getByRole("button", { name: "Next card" }).click();
+  expect((await saved).postDataJSON().rating).toBe(1);
+  expect((await (await saved).response()).status()).toBe(200);
+
+  await expect(page.locator("#study-question")).toHaveText("Which rate discounts the payments?");
+  await page.getByRole("button", { name: "Focus cards" }).click();
+  const focus = page.getByRole("dialog", { name: "Focus cards" });
+  await focus.locator(".mcq-option", { hasText: "Implicit rate" }).click();
+  await expect(focus.locator(".mcq-result")).toContainText("Correct.");
+  await page.keyboard.press("3");
+  await focus.getByRole("button", { name: "Next card" }).click();
+  await expect(page.getByRole("heading", { name: "Set complete" })).toBeVisible();
+});

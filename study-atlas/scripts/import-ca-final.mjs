@@ -214,6 +214,7 @@ async function main() {
       answer: row.answer,
       explanation: row.explanation || null,
       source_page: row.sourcePage,
+      source_kind: row.sourceKind,
       sort_order: index,
     };
     if (cardIds.has(row.cardKey)) {

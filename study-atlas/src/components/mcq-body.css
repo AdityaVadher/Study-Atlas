@@ -1,0 +1,23 @@
+.mcq-body { display: grid; gap: 14px; width: min(100%, 40rem); margin: 0 auto auto; text-align: start; overflow-wrap: anywhere; }
+.mcq-question { margin: 0; font: 480 clamp(18px, 1.7vw, 23px)/1.4 var(--folio-serif, Georgia, serif); letter-spacing: -.015em; white-space: pre-line; }
+.mcq-case { border: 1px solid var(--border-soft); border-radius: 12px; padding: 0 14px; font-size: 15px; line-height: 1.55; }
+.mcq-case summary { min-height: 44px; display: list-item; padding-block: 11px; cursor: pointer; font-weight: 570; font-size: 14px; }
+.mcq-case p { margin: 0 0 14px; white-space: pre-line; }
+.mcq-options { display: grid; gap: 8px; }
+.mcq-body button.mcq-option {
+  display: flex; align-items: flex-start; justify-content: flex-start; gap: 10px;
+  width: 100%; min-height: 44px; padding: 10px 12px;
+  border: 1px solid var(--border-soft); border-radius: 12px; background: transparent; color: inherit;
+  font-size: 15.5px; line-height: 1.45; text-align: start; opacity: 1;
+}
+.mcq-letter { flex: none; color: var(--muted); font-weight: 600; text-transform: uppercase; }
+.mcq-text { flex: 1; min-width: 0; white-space: pre-line; }
+.mcq-flag { flex: none; font-size: 12px; font-weight: 600; line-height: 1.9; white-space: nowrap; }
+.mcq-body button.mcq-option[data-state=correct] { border-color: #2f7d4f; background: color-mix(in srgb, #2f7d4f 16%, transparent); }
+.mcq-body button.mcq-option[data-state=wrong] { border-color: #b3402f; background: color-mix(in srgb, #b3402f 14%, transparent); }
+.mcq-result { margin: 0; font-size: 15px; font-weight: 570; }
+.mcq-body .tool { justify-self: start; }
+@media (hover: hover) { .mcq-body button.mcq-option:not(:disabled):hover { border-color: var(--highlight); background: var(--panel); } }
+.recall-paper .mcq-body #study-question, .card-focus-text #focus-question.mcq-question {
+  max-width: none; font-size: clamp(18px, 1.7vw, 23px); line-height: 1.4; letter-spacing: -.015em; text-wrap: pretty;
+}

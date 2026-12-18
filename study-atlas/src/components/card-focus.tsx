@@ -2,6 +2,7 @@
 
 import "./card-focus.css";
 import { ChevronLeft, ChevronRight, Star, X } from "lucide-react";
+import { McqBody } from "./mcq-body";
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 
 import { reviewRatings, type StudyCardRecord } from "@/lib/types";
@@ -132,7 +133,7 @@ export function useSwipe(onNext: () => void, onPrev: () => void) {
   };
 }
 
-export function CardFocus({ card, revealed, readOnly, grade, canPrev, busy, nudge, ghost, context, starred, intervalFor, onReveal, onHide, onSelect, onNext, onPrev, onToggleStar, onClose }: {
+export function CardFocus({ card, revealed, readOnly, grade, canPrev, busy, nudge, ghost, context, starred, chosen, intervalFor, onChoose, onReveal, onHide, onSelect, onNext, onPrev, onToggleStar, onClose }: {
   card: StudyCardRecord;
   revealed: boolean;
   readOnly: boolean;
@@ -143,7 +144,10 @@ export function CardFocus({ card, revealed, readOnly, grade, canPrev, busy, nudg
   ghost: Ghost | null;
   context: string;
   starred: boolean;
+  /** MCQ option picked on this card. */
+  chosen: string | null;
   intervalFor: (rating: number) => string | null;
+  onChoose: (letter: string) => void;
   onReveal: () => void;
   onHide: () => void;
   onSelect: (rating: number) => void;
@@ -169,7 +173,7 @@ export function CardFocus({ card, revealed, readOnly, grade, canPrev, busy, nudg
   function onPointerUp(event: React.PointerEvent) {
     const state = press.current;
     press.current = null;
-    if (!state || state.moved || readOnly) return;
+    if (!state || state.moved || readOnly || card.mcq) return;
     const now = event.timeStamp;
     const previous = lastTap.current;
     if (previous && now - previous.at < DOUBLE_TAP_MS) {
@@ -190,7 +194,7 @@ export function CardFocus({ card, revealed, readOnly, grade, canPrev, busy, nudg
           <div key={card.id} ref={pane} className="card-focus-card" tabIndex={-1} data-shuffle={ghost?.dir}
             data-nudge={nudgeAttr(nudge)} {...swipe}
             onPointerDown={event => {
-              if (event.button !== 0 || (event.target as HTMLElement).closest("button,a")) return;
+              if (event.button !== 0 || (event.target as HTMLElement).closest("button,a,summary")) return;
               press.current = { x: event.clientX, y: event.clientY, moved: false };
             }}
             onPointerMove={event => {
@@ -208,8 +212,10 @@ export function CardFocus({ card, revealed, readOnly, grade, canPrev, busy, nudg
             </header>
             <div className="card-focus-body">
               <div className="card-focus-text">
-                <h2 id="focus-question" data-long={card.prompt.length > 120 || card.prompt.includes("\n")}>{card.prompt}</h2>
-                {revealed && (
+                {card.mcq
+                  ? <McqBody card={card} chosen={chosen} revealed={revealed} disabled={readOnly || busy} onChoose={onChoose} questionId="focus-question" />
+                  : <h2 id="focus-question" data-long={card.prompt.length > 120 || card.prompt.includes("\n")}>{card.prompt}</h2>}
+                {revealed && !card.mcq && (
                   <div id="focus-answer">
                     <p>{card.answer}</p>
                     {card.explanation && <p>{card.explanation}</p>}
@@ -222,7 +228,7 @@ export function CardFocus({ card, revealed, readOnly, grade, canPrev, busy, nudg
                 <GradeButtons selected={grade} readOnly={readOnly} busy={busy} intervalFor={intervalFor} onSelect={onSelect} />
               </div>
             ) : (
-              <p className="card-focus-hint" data-nudge={nudgeAttr(nudge)}>Tap to show the answer</p>
+              <p className="card-focus-hint" data-nudge={nudgeAttr(nudge)}>{card.mcq ? "Tap an option to answer" : "Tap to show the answer"}</p>
             )}
           </div>
         </div>

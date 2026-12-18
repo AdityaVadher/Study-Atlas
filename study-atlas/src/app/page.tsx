@@ -21,8 +21,9 @@ import {
 import { formatDay } from "@/lib/format-date";
 
 export const metadata = {
+  // Indexable on purpose: signed-out visitors and crawlers are sent to /account, and Google reads
+  // the site's search icon from this address.
   title: "Today",
-  robots: { index: false, follow: false },
 };
 
 export default async function Home({searchParams}: {searchParams: Promise<{tour?: string}>}) {

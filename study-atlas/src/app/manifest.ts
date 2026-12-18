@@ -10,8 +10,8 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: absoluteUrl("/account"),
     scope: absoluteUrl("/"),
     display: "standalone",
-    background_color: "#e7f4f1",
-    theme_color: "#050807",
+    background_color: "#dfe2ef",
+    theme_color: "#dfe2ef",
     icons: [
       {
         src: "/brand/app-icon.png",

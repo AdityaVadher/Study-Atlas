@@ -53,6 +53,7 @@ import {
   deletePersonalCard,
   getStudyCardCounts,
   listDueStudyCards,
+  listPastPaperCardIds,
   listReviewDays,
   listStudyCards,
   reviewStudyCard,
@@ -1051,12 +1052,13 @@ export async function getLibraryPageDataForUser(userId: string): Promise<Library
 }
 
 export async function getFlashcardsPageDataForUser(userId: string): Promise<FlashcardsPageData> {
-  const [dueCards, cardCounts, allCards, materials, calendar] = await Promise.all([
+  const [dueCards, cardCounts, allCards, materials, calendar, pastPaperCardIds] = await Promise.all([
     timed("page.flashcards.dueCards", () => listDueStudyCards(userId, 200)),
     timed("page.flashcards.cardCounts", () => getStudyCardCounts(userId)),
     timed("page.flashcards.allCards", () => listStudyCards(userId)),
     timed("page.flashcards.materials", () => listSupabaseMaterials(userId)),
     timed("page.flashcards.calendar", () => getReviewCalendarDataForUser(userId)),
+    timed("page.flashcards.pastPaperCards", () => listPastPaperCardIds()),
   ]);
 
   return {
@@ -1067,6 +1069,7 @@ export async function getFlashcardsPageDataForUser(userId: string): Promise<Flas
       newPerDay: cardCounts.newPerDay,
     },
     allCards,
+    pastPaperCardIds,
     materials,
     calendar,
   };

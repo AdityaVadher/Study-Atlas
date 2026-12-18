@@ -60,6 +60,11 @@ function csvCell(value) {
   return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
+/** 'exam' when a card cites a past paper, RTP or MTP; every other kit card comes from the study material. */
+export function sourceKind(card) {
+  return (card.src ?? []).some((ref) => /^(RTP|MTP|Exam)\b/.test(ref)) ? "exam" : "textbook";
+}
+
 /** Rows for one subject. `book` maps card IDs to their study material passages. */
 export function subjectRows(subject, data, book = {}) {
   const titles = new Map((data.chapters ?? []).map((chapter) => [chapter.n, chapter.title]));
@@ -81,6 +86,7 @@ export function subjectRows(subject, data, book = {}) {
       answer: plainText(card.a),
       explanation,
       sourcePage: Number.isInteger(from) ? from : null,
+      sourceKind: sourceKind(card),
     };
   });
 }

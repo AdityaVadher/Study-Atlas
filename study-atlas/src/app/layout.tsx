@@ -36,21 +36,12 @@ export const metadata: Metadata = {
     description:
       "A personal study workspace for textbooks, past papers, flashcards, notes, summaries, and revision scheduling.",
     siteName: "Study Atlas",
-    images: [
-      {
-        url: absoluteUrl("/opengraph-image"),
-        width: 1200,
-        height: 630,
-        alt: "Study Atlas study workspace dashboard",
-      },
-    ],
   },
   twitter: {
     card: "summary_large_image",
     title: "Study Atlas",
     description:
       "A personal study workspace for textbooks, past papers, flashcards, notes, summaries, and revision scheduling.",
-    images: [absoluteUrl("/opengraph-image")],
   },
 };
 

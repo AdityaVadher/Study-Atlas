@@ -9,6 +9,7 @@ import { CardArrow, CardFocus, CardGhost, GradeButtons, StarButton, nudgeAttr, u
 
 import { formatDistanceToNow } from "date-fns";
 import { createEmptyCard, fsrs, State, type Card as FsrsCard, type Grade } from "ts-fsrs";
+import { McqBody } from "./mcq-body";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -18,6 +19,7 @@ import {
   reviewRatings,
   type CardRank,
   type FlashcardsPageData,
+  type McqSet,
   type StudyCardRecord,
 } from "@/lib/types";
 
@@ -49,6 +51,14 @@ const SHUFFLE_MS = 280;
 const NUDGE_MS = 700;
 const HISTORY_LIMIT = 100;
 const MANAGE_PAGE_SIZE = 120;
+
+type SourceFilter = "all" | "textbook" | "exam" | "mcq";
+const sourceFilters: { value: SourceFilter; label: string }[] = [
+  { value: "all", label: "All cards" },
+  { value: "textbook", label: "Textbook" },
+  { value: "exam", label: "Past papers, RTP and MTP" },
+  { value: "mcq", label: "MCQs" },
+];
 
 function originLabel(card: StudyCardRecord) {
   return card.isOfficial ? "Official" : card.origin === "ai" ? "AI" : "Yours";
@@ -116,6 +126,10 @@ export function FlashcardsStudio({ data, links, configuredSubjects, owner = "loc
   const [rankFilter, setRankFilter] = useState<CardRank | "all">("all");
   const [studySubject, setStudySubject] = useState(allStudySubjects);
   const [studyDeck, setStudyDeck] = useState("all");
+  const [source, setSource] = useState<SourceFilter>("all");
+  const [mcqSet, setMcqSet] = useState<(McqSet & { key: string; error?: string }) | null>(null);
+  const [mcqRound, setMcqRound] = useState(0);
+  const [mcqChoices, setMcqChoices] = useState<Map<string, string>>(() => new Map());
   const [practice, setPractice] = useState(false);
   const [manageLimit, setManageLimit] = useState(MANAGE_PAGE_SIZE);
   const [editing, setEditing] = useState<StudyCardRecord | null>(null);
@@ -175,10 +189,42 @@ export function FlashcardsStudio({ data, links, configuredSubjects, owner = "loc
         .map((card) => [deckKey(card), card.deckTitle] as const),
     ),
   );
+  const pastPaperIds = useMemo(() => new Set(data.pastPaperCardIds), [data.pastPaperCardIds]);
+  const isMcqMode = source === "mcq";
   const matchesFilters = (card: StudyCardRecord) =>
+    (source === "textbook" ? card.isOfficial && !pastPaperIds.has(card.id) :
+      source === "exam" ? pastPaperIds.has(card.id) : true) &&
     (studySubject === allStudySubjects || studySubjectKey(cardSubject(card)) === studySubject) &&
     (studyDeck === "all" || deckKey(card) === studyDeck);
-  const hasFilter = studySubject !== allStudySubjects || studyDeck !== "all";
+  const hasFilter = studySubject !== allStudySubjects || studyDeck !== "all" || source !== "all";
+  // MCQs live with the past papers, not in the card deck, so a set is fetched for the chosen scope.
+  const mcqParams = new URLSearchParams();
+  const mcqSubject = localAllCards.find(card => card.isOfficial && studySubjectKey(cardSubject(card)) === studySubject)?.subjectCode;
+  if (studySubject !== allStudySubjects) mcqParams.set("subject", mcqSubject ?? selectedPaper?.code ?? studySubject.slice(0, 20));
+  if (studyDeck.startsWith("ch:")) mcqParams.set("chapter", studyDeck.slice(3));
+  const mcqQuery = mcqParams.toString();
+  const mcqKey = isMcqMode ? mcqRound + "?" + mcqQuery : null;
+  const mcqLoaded = mcqSet?.key === mcqKey ? mcqSet : null;
+  const mcqCards = mcqLoaded?.cards ?? [];
+  useEffect(() => {
+    if (mcqKey === null) return;
+    const abort = new AbortController();
+    fetch("/api/cards/mcq?" + mcqQuery, { signal: abort.signal })
+      .then(async response => {
+        const body = (await response.json().catch(() => null)) as (McqSet & { error?: string }) | null;
+        if (!response.ok || !body) throw new Error(body?.error ?? "The MCQs could not be loaded.");
+        // A question can come round again in a later set, so it starts unanswered.
+        const fresh = (current: Set<string>) => new Set([...current].filter(id => !body.cards.some(card => card.id === id)));
+        setReviewedThisSessionIds(fresh);
+        setOpenAnswers(fresh);
+        setMcqSet({ ...body, key: mcqKey });
+      })
+      .catch((loadError: unknown) => {
+        if (abort.signal.aborted) return;
+        setMcqSet({ cards: [], available: 0, total: 0, key: mcqKey, error: loadError instanceof Error ? loadError.message : "The MCQs could not be loaded." });
+      });
+    return () => abort.abort();
+  }, [mcqKey, mcqQuery]);
   const remaining = localDueCards.filter(card => !reviewedThisSessionIds.has(card.id));
   const queue = practice ? localAllCards.filter(card => !practisedIds.has(card.id)) : remaining;
   // Today's server queue fills its new-card allowance from one paper first, so a
@@ -190,13 +236,13 @@ export function FlashcardsStudio({ data, links, configuredSubjects, owner = "loc
         .filter(card => card.state === 0 && !queuedIds.has(card.id) && !reviewedThisSessionIds.has(card.id) && matchesFilters(card))
         .slice(0, Math.max(0, data.counts.newPerDay - reviewedNewInScope - queue.filter(card => card.state === 0 && matchesFilters(card)).length))
     : [];
-  const activeDeck = [...queue.filter(matchesFilters), ...scopedNew];
+  const activeDeck = isMcqMode ? mcqCards.filter(card => !reviewedThisSessionIds.has(card.id)) : [...queue.filter(matchesFilters), ...scopedNew];
   // The server may return only the first 200 cards. Keep whole-library totals.
   const completed = data.dueCards.filter(card => reviewedThisSessionIds.has(card.id));
   const newDone = completed.filter(card => card.state === 0).length;
   const newCount = Math.max(0, data.counts.newAvailable - newDone);
   const dueCount = Math.max(0, data.counts.dueReviews - (completed.length - newDone));
-  const filtersHideQueue = hasFilter && !activeDeck.length && queue.length > 0;
+  const filtersHideQueue = !isMcqMode && hasFilter && !activeDeck.length && queue.length > 0;
   function changeSubject(subject: string) {
     decksBySubject.current.set(studySubject, studyDeck);
     const remembered = decksBySubject.current.get(subject);
@@ -214,6 +260,22 @@ export function FlashcardsStudio({ data, links, configuredSubjects, owner = "loc
   function clearFilters() {
     changeSubject(allStudySubjects);
     setStudyDeck("all");
+    setSource("all");
+  }
+  function changeSource(next: SourceFilter) {
+    setSource(next);
+    setHistPos(null);
+    setPicked(null);
+    if (next === "mcq") {
+      setPractice(false);
+      setPractisedIds(new Set());
+      setMcqRound(round => round + 1);
+    }
+  }
+  function chooseOption(letter: string) {
+    if (!topCard || readOnly || revealed) return;
+    setMcqChoices(current => new Map(current).set(topCard.id, letter));
+    reveal();
   }
   const topCard = activeDeck[0] ?? null;
   const revealed = !!topCard && openAnswers.has(topCard.id);
@@ -233,7 +295,7 @@ export function FlashcardsStudio({ data, links, configuredSubjects, owner = "loc
     });
   }
   const done = practice ? practisedIds.size : reviewedThisSessionIds.size;
-  const doneInQueue = practice
+  const doneInQueue = isMcqMode ? mcqCards.length - activeDeck.length : practice
     ? localAllCards.filter(card => practisedIds.has(card.id) && matchesFilters(card)).length
     : localAllCards.filter(card => reviewedThisSessionIds.has(card.id) && matchesFilters(card)).length;
   const filteredCards = useMemo(
@@ -255,7 +317,11 @@ export function FlashcardsStudio({ data, links, configuredSubjects, owner = "loc
       ),
     [localAllCards],
   );
-  const stats = selectedPaper ? [
+  const stats = isMcqMode ? [
+    ["In this set", activeDeck.length],
+    ["To answer", Math.max(0, (mcqLoaded?.available ?? 0) - doneInQueue)],
+    ["MCQs", mcqLoaded?.total ?? 0],
+  ] : selectedPaper ? [
     ["In this queue", activeDeck.length],
     ["Subject cards", cardsInScope],
   ] : [
@@ -523,10 +589,10 @@ export function FlashcardsStudio({ data, links, configuredSubjects, owner = "loc
     setActiveCardId(card.id);
     const durationMs = elapsedSince(cardShownAt.current);
     startTransition(() => {
-      void fetch("/api/review", {
+      void fetch(card.mcq ? "/api/cards/mcq" : "/api/review", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ cardId: card.id, rating, durationMs }),
+        body: JSON.stringify(card.mcq ? { questionId: card.id, rating } : { cardId: card.id, rating, durationMs }),
       })
         .then(async (response) => {
           const body = (await response.json().catch(() => null)) as { card?: StudyCardRecord; error?: string } | null;
@@ -537,7 +603,7 @@ export function FlashcardsStudio({ data, links, configuredSubjects, owner = "loc
           if (reviewedCard) {
             setCardUpdates((current) => new Map(current).set(reviewedCard.id, reviewedCard));
           }
-          setTimeout(() => router.refresh(), 0);
+          if (!card.mcq) setTimeout(() => router.refresh(), 0);
         })
         .catch((reviewError: unknown) => {
           setReviewedThisSessionIds((current) => {
@@ -566,7 +632,7 @@ export function FlashcardsStudio({ data, links, configuredSubjects, owner = "loc
   function askForGrade() {
     setNudge(current => ({
       n: (current?.n ?? 0) + 1,
-      msg: revealed ? "Pick Again, Hard, Good or Easy first" : "Show the answer and pick a grade",
+      msg: revealed ? "Pick Again, Hard, Good or Easy first" : topCard?.mcq ? "Pick an option first" : "Show the answer and pick a grade",
     }));
     if (nudgeTimer.current) clearTimeout(nudgeTimer.current);
     nudgeTimer.current = setTimeout(() => setNudge(null), NUDGE_MS);
@@ -899,7 +965,10 @@ export function FlashcardsStudio({ data, links, configuredSubjects, owner = "loc
                     {viewCard && <StarButton className="recall-star" starred={starred.has(viewCard.id)} onToggle={() => toggleStar(viewCard.id)} />}
                     {topCard && <progress className="recall-progress" aria-label="Cards reviewed" value={doneInQueue} max={doneInQueue + activeDeck.length} />}
                     <div className="recall-scroll" key={viewCard?.id ?? "complete"}>
-                      {viewCard ? (
+                      {viewCard?.mcq ? (
+                        <McqBody card={viewCard} chosen={mcqChoices.get(viewCard.id) ?? null} revealed={viewRevealed}
+                          disabled={readOnly || (isPending && activeCardId === viewCard.id)} onChoose={chooseOption} questionId="study-question" />
+                      ) : viewCard ? (
                         <button
                           type="button"
                           disabled={readOnly || (isPending && activeCardId === viewCard.id)}
@@ -924,7 +993,8 @@ export function FlashcardsStudio({ data, links, configuredSubjects, owner = "loc
                       ) : (
                   <div className="recall-empty grid min-h-52 content-center justify-items-center gap-3 text-center">
                     <h2 aria-live="polite" tabIndex={-1} ref={completionHeading}>
-                      {!localAllCards.length ? "No cards yet" :
+                      {isMcqMode ? (!mcqLoaded ? "Loading MCQs" : mcqLoaded.error ? "MCQs didn’t load" : doneInQueue ? "Set complete" : mcqLoaded.total ? "All caught up on these MCQs" : "No MCQs here") :
+                        !localAllCards.length ? "No cards yet" :
                         !cardsInScope ? "No cards for this subject" :
                         filtersHideQueue && doneInQueue ? "This queue is complete" :
                         filtersHideQueue ? "No cards match these filters" :
@@ -933,7 +1003,11 @@ export function FlashcardsStudio({ data, links, configuredSubjects, owner = "loc
                     {done > 0 && !filtersHideQueue && (
                       <p className="recall-meta">{done} {done === 1 ? "card" : "cards"} {practice ? "practised" : "reviewed"} this visit.</p>
                     )}
-                    {!localAllCards.length ? (
+                    {isMcqMode ? mcqLoaded && (
+                      <button type="button" className="action" onClick={() => mcqLoaded.error || doneInQueue ? setMcqRound(round => round + 1) : changeSource("all")}>
+                        {mcqLoaded.error ? "Try again" : doneInQueue ? "Next set" : "Show all cards"}
+                      </button>
+                    ) : !localAllCards.length ? (
                       <button type="button" className="action" onClick={() => { setMode("manage"); setIsToolsOpen(true); }}>
                         Create or import cards
                       </button>
@@ -983,6 +1057,7 @@ export function FlashcardsStudio({ data, links, configuredSubjects, owner = "loc
                 context={(viewCard.topic && viewCard.topic !== cardSubject(viewCard) ? cardSubject(viewCard) + " · " + viewCard.topic : cardSubject(viewCard)) + (readOnly ? " · Reviewed" : " · " + (doneInQueue + 1) + " of " + (doneInQueue + activeDeck.length))}
                 starred={starred.has(viewCard.id)} onToggleStar={() => toggleStar(viewCard.id)}
                 intervalFor={rating => nextIntervalLabel(viewCard, rating, new Date())}
+                chosen={mcqChoices.get(viewCard.id) ?? null} onChoose={chooseOption}
                 onReveal={reveal} onHide={() => setRevealed(false)} onSelect={selectGrade}
                 onNext={goNext} onPrev={goPrevious}
                 onClose={() => setFocusCards(false)} />
@@ -1038,8 +1113,18 @@ export function FlashcardsStudio({ data, links, configuredSubjects, owner = "loc
                   ))}
                 </select>
               </label>
+              <label className="grid min-w-0 gap-2 text-[13px] font-medium text-[color:var(--muted)]">
+                Source
+                <select
+                  value={source}
+                  onChange={(event) => changeSource(event.target.value as SourceFilter)}
+                  className="w-full min-w-0 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--panel)] px-4 py-3 text-base normal-case tracking-normal text-[color:var(--foreground)] transition focus:border-[color:var(--accent)] focus:ring-4 focus:ring-[color:var(--accent-soft)]"
+                >
+                  {sourceFilters.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+                </select>
+              </label>
               <p className="text-xs leading-5 text-[color:var(--muted)]">
-                {practice
+                {isMcqMode ? "MCQs come in sets of 20 and keep their own review schedule." : practice
                   ? "Practice ratings don’t change your schedule."
                   : `Up to ${data.counts.newPerDay} new cards a day.`}
               </p>
@@ -1054,7 +1139,7 @@ export function FlashcardsStudio({ data, links, configuredSubjects, owner = "loc
               {revealed && " · Swipe left for Again, right for Good."}
             </p>}
             <div className="recall-option-actions">
-              {topCard && <button type="button" onClick={() => {
+              {topCard && !topCard.mcq && <button type="button" onClick={() => {
                 options.current?.close();
                 setIsPreviewEditing(false);
                 setPreviewCard(topCard);

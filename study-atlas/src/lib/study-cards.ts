@@ -13,7 +13,7 @@ const DAY_OFFSET_MINUTES = 330;
 
 const PAGE_SIZE = 1000;
 
-const scheduler = fsrs({ enable_fuzz: true });
+export const scheduler = fsrs({ enable_fuzz: true });
 
 type StudyCardRow = {
   id: string;
@@ -44,7 +44,7 @@ type StudyCardRow = {
   created_at: string;
 };
 
-type ProgressRow = {
+export type ProgressRow = {
   due: string;
   stability: number;
   difficulty: number;
@@ -146,6 +146,23 @@ export async function listStudyCards(userId: string): Promise<StudyCardRecord[]>
     if (rows.length < PAGE_SIZE) {
       return cards;
     }
+  }
+}
+
+/** Official cards that cite a past paper, RTP or MTP. Every other official card is from the study material. */
+export async function listPastPaperCardIds(): Promise<string[]> {
+  const ids: string[] = [];
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error } = await client()
+      .from("study_cards")
+      .select("id")
+      .is("owner_id", null)
+      .eq("source_kind", "exam")
+      .order("id")
+      .range(from, from + PAGE_SIZE - 1);
+    if (error) throw new Error(error.message);
+    ids.push(...(data ?? []).map((row) => String(row.id)));
+    if ((data?.length ?? 0) < PAGE_SIZE) return ids;
   }
 }
 
@@ -363,7 +380,7 @@ export async function setCardRank(userId: string, cardId: string, rank: CardRank
   }
 }
 
-function toFsrsCard(progress: ProgressRow | null, now: Date): FsrsCard {
+export function toFsrsCard(progress: ProgressRow | null, now: Date): FsrsCard {
   // A progress row that only holds a rank (state New, never reviewed) schedules like an empty card.
   if (!progress || (progress.state === State.New && progress.reps === 0)) {
     return createEmptyCard(now);

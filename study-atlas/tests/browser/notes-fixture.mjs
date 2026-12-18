@@ -95,6 +95,9 @@ if (process.argv[1]?.endsWith("/notes-fixture.mjs")) {
       cards: [],
       card_reviews: [],
       card_progress: [],
+      study_cards: [],
+      exam_questions: [],
+      exam_question_progress: [],
     };
     storage.clear();
     storage.set(owner + "/" + pdfId + ".pdf", samplePdf());
@@ -225,6 +228,24 @@ if (process.argv[1]?.endsWith("/notes-fixture.mjs")) {
               rank: "N", created_at: new Date().toISOString(), due: new Date().toISOString(),
             })));
           }
+          if (url.searchParams.has("sources")) {
+            // Two official FR cards, one of them from a past paper, and two FR MCQs sharing a case.
+            const subject = { code: "FR", name: "Financial Reporting", courses: { is_published: true } };
+            const chapter = { id: crypto.randomUUID(), number: "2", title: "Leases" };
+            const official = ["When is a lease classified as finance?", "RTP: compute the lease liability."].map(prompt => ({
+              id: crypto.randomUUID(), is_official: true, subject_code: "FR", subject_name: subject.name,
+              chapter_id: chapter.id, chapter_number: "2", chapter_title: "Leases", topic: "Leases", prompt, answer: "See Ind AS 116.",
+              state: 0, rank: "N", created_at: new Date().toISOString(), due: new Date().toISOString(),
+            }));
+            tables.cards.push(...official);
+            tables.study_cards.push({ id: official[1].id, owner_id: null, source_kind: "exam" });
+            tables.exam_questions.push(...["Which standard covers leases?", "Which rate discounts the payments?"].map((body, i) => ({
+              id: crypto.randomUUID(), kind: "mcq", source_label: "RTP May 2026", number: String(i + 1), topic: "Leases", body,
+              options: i ? ["Implicit rate", "Prime rate", "Repo rate", "Tax rate"] : ["Ind AS 2", "Ind AS 116", "Ind AS 7", "Ind AS 1"],
+              correct_option: i ? "a" : "b", sort_order: i, chapter_id: chapter.id, created_at: new Date().toISOString(),
+              catalog_subjects: subject, catalog_chapters: chapter, exam_cases: { title: "Omega Ltd", body: "Omega leases a machine for five years." },
+            })));
+          }
           if (url.searchParams.has("scheduled")) {
             const scheduled = {
               id: crypto.randomUUID(), is_official: false, material_id: crypto.randomUUID(),
@@ -303,7 +324,7 @@ if (process.argv[1]?.endsWith("/notes-fixture.mjs")) {
       }
       const rows = tables[table] ?? [];
       const matching = rows.filter((row) => [...url.searchParams].every(([field, filter]) => {
-        if (filter.startsWith("eq.")) return String(field === "materials.user_id" ? row.materials?.user_id : row[field]) === filter.slice(3);
+        if (filter.startsWith("eq.")) return String(field.split(".").reduce((value, part) => value?.[part], row)) === filter.slice(3);
         if (filter.startsWith("in.(")) return filter.slice(4, -1).split(",").includes(String(row[field]));
         if (filter === "not.is.null") return row[field] != null;
         if (filter.startsWith("gt.")) return Number(row[field]) > Number(filter.slice(3));

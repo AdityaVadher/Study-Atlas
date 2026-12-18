@@ -116,6 +116,24 @@ export interface StudyCardRecord {
   lapses: number;
   lastReviewedAt: string | null;
   createdAt: string;
+  /** Set only on past-paper MCQs shown as cards. */
+  mcq?: McqDetails;
+}
+
+export interface McqDetails {
+  options: string[];
+  /** 'a'..'d', 'a/c' when ICAI accepts several, 'none' when it gave marks to all. */
+  correctOption: string | null;
+  caseTitle: string;
+  caseBody: string;
+  paperHref: string | null;
+}
+
+/** One set of MCQs for Cards. `available` counts everything due or unseen in the same scope. */
+export interface McqSet {
+  cards: StudyCardRecord[];
+  available: number;
+  total: number;
 }
 
 /** FSRS grades shown as the four review buttons. */
@@ -351,6 +369,8 @@ export interface FlashcardsPageData {
     newPerDay: number;
   };
   allCards: StudyCardRecord[];
+  /** Official cards from past papers, RTPs and MTPs; other official cards are textbook cards. */
+  pastPaperCardIds: string[];
   materials: MaterialRecord[];
   calendar: ReviewCalendarData;
 }
